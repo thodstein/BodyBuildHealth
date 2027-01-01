@@ -1,80 +1,133 @@
-/* arm-diag-lab.css — «Blackline Lab» для хабов «Арм» и «Армлифтинг» внутри
+/* arm-diag-lab.css — Training Ledger v2 для хабов «Арм» и «Армлифтинг» внутри
    «Студии диагностики» (ArmDiagnosticsHub + ArmliftingDiagnosticsHub).
 
-   Подключается после DiagnosticLab.css. ВСЕ селекторы scoped под
+   Все селекторы scoped под
    .diag-studio .ds-workspace — ARM-планировщик (.train-arm) и другие экраны
-   не затрагиваются. Цвета — только токены темы/студии (var(--dl-*)),
-   сырых accent-hex нет. Семантика ok/warn/danger сохранена через
-   --dl-ok / --dl-warn / --dl-danger. */
+   не затрагиваются. Цвета — только токены v2 (--surface-*, --ink*, --rule*,
+   --accent*, --ok/--warn/--danger/--info), без raw hex и без усиления каскада. */
 
-/* ── 1. Токены арм-хабов → лабораторная палитра ───────────────────────── */
+/* ── 1. Токены арм-хабов → v2 (Training Ledger) ───────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap {
-  --ad-bg: var(--dl-panel);
-  --ad-bg2: var(--dl-panel-2);
-  --ad-bg3: var(--dl-panel-3);
-  --ad-bg-deep: var(--dl-panel);
-  --ad-bg-solid: var(--dl-panel);
-  --ad-edge: var(--dl-line);
-  --ad-edge2: var(--dl-line-strong);
-  --ad-edge-solid: var(--dl-line-strong);
-  --ad-text: var(--dl-fg);
-  --ad-dim: var(--dl-muted);
-  --ad-faint: var(--dl-muted);
-  --ad-acc: var(--dl-accent);
-  --ad-acc-ink: var(--dl-accent-contrast);
-  --ad-amber: var(--dl-warn);
-  --ad-amber-soft: var(--dl-warn);
-  --ad-red: var(--dl-danger);
-  --ad-red-soft: var(--dl-danger);
-  --ad-green: var(--dl-ok);
-  --ad-green-soft: var(--dl-ok);
-  --ad-cyan: var(--dl-accent);
-  --ad-orange: var(--dl-warn);
-  --ad-ink-dark: var(--dl-accent-contrast);
-  --ad-field: var(--dl-panel-2);
-  --ad-r: var(--dl-radius);
-  --ad-r-sm: var(--dl-radius-sm);
+  --ad-bg: var(--surface-1);
+  --ad-bg2: var(--surface-2);
+  --ad-bg3: var(--surface-3);
+  --ad-bg-deep: var(--surface-canvas);
+  --ad-bg-solid: var(--surface-1);
+  --ad-edge: var(--rule);
+  --ad-edge2: var(--rule-strong);
+  --ad-edge-solid: var(--rule-strong);
+  --ad-text: var(--ink);
+  --ad-dim: var(--ink-dim);
+  --ad-faint: var(--ink-faint);
+  --ad-acc: var(--accent);
+  --ad-acc-ink: var(--accent-contrast);
+  --ad-amber: var(--warn);
+  --ad-amber-soft: var(--warn);
+  --ad-red: var(--danger);
+  --ad-red-soft: var(--danger);
+  --ad-green: var(--ok);
+  --ad-green-soft: var(--ok);
+  --ad-cyan: var(--info);
+  --ad-orange: var(--warn);
+  --ad-ink-dark: var(--accent-contrast);
+  --ad-field: var(--surface-2);
+  --ad-r: var(--radius-m);
+  --ad-r-sm: var(--radius-s);
   --ad-shadow: none;
-  --ad-sheet-bg: var(--dl-panel);
-  --ad-blue: var(--dl-accent);
-  --ad-c-blue: var(--dl-accent);
-  --ad-c-blue-strong: var(--dl-accent);
-  --ad-c-blue-light: var(--dl-accent);
-  --ad-c-purple: var(--dl-accent);
-  --ad-c-violet: var(--dl-accent);
-  --ad-c-cyan: var(--dl-accent);
-  --ad-c-sky: var(--dl-accent);
-  --ad-c-rose: var(--dl-muted);
-  --ad-c-pink: var(--dl-muted);
-  --ad-c-slate: var(--dl-muted);
-  --ad-c-muted: var(--dl-muted);
-  --ad-acc-deep: var(--dl-accent);
-  --ad-acc-deep-2: var(--dl-accent);
-  --ad-acc-deep-3: var(--dl-accent);
-  --ad-acc-deep-4: var(--dl-accent);
+  --ad-sheet-bg: var(--surface-1);
+  --ad-blue: var(--accent);
+  --ad-c-blue: var(--accent);
+  --ad-c-blue-strong: var(--accent);
+  --ad-c-blue-light: var(--accent);
+  --ad-c-purple: var(--accent);
+  --ad-c-violet: var(--accent);
+  --ad-c-cyan: var(--info);
+  --ad-c-sky: var(--info);
+  --ad-c-rose: var(--ink-dim);
+  --ad-c-pink: var(--ink-dim);
+  --ad-c-slate: var(--ink-dim);
+  --ad-c-muted: var(--ink-dim);
+  --ad-acc-deep: var(--accent);
+  --ad-acc-deep-2: var(--accent);
+  --ad-acc-deep-3: var(--accent);
+  --ad-acc-deep-4: var(--accent);
+  --ad-white: var(--ink);
+  --ad-black: var(--surface-canvas);
+  --ad-video-bg: var(--surface-canvas);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 2. Hero: компактная лабораторная шапка (dl-hero) ────────────────── */
+/* ── 2. Hero: серифная обложка Training Ledger ────────────────────────── */
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .dl-hero {
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
+  box-shadow: none;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
   min-width: 0;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .dl-hero .dl-title {
-  font-size: clamp(16px, 1.9vw, 18px);
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-ic {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  color: var(--accent);
+  line-height: 1;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .dl-hero .dl-hero-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  font-size: 18px;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-copy {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-head'] {
-  padding: 0 !important;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-eyebrow {
+  margin: 0 0 3px;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.8vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-desc {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side {
@@ -99,7 +152,7 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-stat-v {
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 800;
   line-height: 1.25;
@@ -107,58 +160,81 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-stat-sub {
-  color: var(--dl-muted);
-  font-size: 10px;
+  color: var(--ink-dim);
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .ad-score-ring {
-  width: 58px;
-  height: 58px;
-  background: var(--dl-panel-2);
-  border: 1px solid var(--dl-line);
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  max-width: 132px;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .ad-score-ring svg {
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-score-sub {
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-score-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-score-ring svg {
   width: 56px;
   height: 56px;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .dl-score {
-  align-items: center;
-  gap: 3px;
-  max-width: 132px;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-head'] {
+  padding: 0;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .dl-score .dl-score-sub {
-  font-size: 10px;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .dl-score .ad-tip {
-  width: auto;
-  max-width: 132px;
-  margin-top: 2px;
-  padding: 5px 7px;
-  font-size: 10px;
-  line-height: 1.35;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-callout strong,
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-callout b {
+  color: var(--ink);
+  font-weight: 800;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero-side .ad-tip {
-  width: 100%;
-  margin-top: 4px;
-}
-
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .dl-hero > .ad-sec {
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero > .ad-sec {
   margin-top: 0;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .dl-hero > .ad-banner {
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero > .ad-banner {
   margin-top: 0;
 }
 
-/* «Как пользоваться» — спокойный disclosure + .dl-callout */
+/* «Как пользоваться» — спокойный disclosure */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage {
   min-width: 0;
@@ -173,8 +249,9 @@
   padding: 4px 2px;
   list-style: none;
   cursor: pointer;
-  color: var(--dl-fg);
-  font-size: 11.5px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.25;
 }
@@ -187,12 +264,6 @@
   content: '';
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage > summary:focus-visible {
-  outline: 2px solid var(--dl-accent);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage-chev {
   display: inline-flex;
   flex: 0 0 auto;
@@ -200,25 +271,37 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--dl-line);
-  border-radius: 8px;
-  background: var(--dl-panel-3);
-  color: var(--dl-muted);
-  font-size: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  color: var(--ink-dim);
+  font-size: 11px;
   line-height: 1;
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage[open] .arm-usage-chev {
   transform: rotate(90deg);
 }
 
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage-title .lx-icon {
+  color: var(--accent);
+}
+
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage-meta {
   margin-left: auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 11px;
   font-weight: 700;
   text-align: right;
   text-overflow: ellipsis;
@@ -229,13 +312,13 @@
   margin-top: 4px;
 }
 
-/* Consent — спокойный callout, не яркая плашка */
+/* Consent — спокойный callout */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-consent-card {
   flex-direction: column;
   align-items: stretch;
   gap: 0;
-  padding: 11px 12px;
+  padding: 12px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-consent-card > [data-arm] {
@@ -243,32 +326,41 @@
   min-width: 0;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-consent-card .ad-chips {
-  margin-top: 8px;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-consent-text {
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-consent-note {
+  margin-top: 6px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 /* ── 3. Панели и секции ──────────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-card {
   min-width: 0;
-  margin: 0 !important;
-  padding: 13px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-top: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius) !important;
-  background: var(--dl-panel) !important;
-  box-shadow: none !important;
-  animation: none !important;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
+  box-shadow: none;
+  animation: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec {
   min-width: 0;
   margin-top: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  box-shadow: none !important;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  box-shadow: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-card > .ad-sec:first-child,
@@ -277,17 +369,23 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec .ad-sec {
-  background: var(--dl-panel);
+  background: var(--surface-1);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-t {
   margin: 0 0 6px;
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: -0.005em;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-t .lx-icon {
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--accent);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-hint {
@@ -296,16 +394,19 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   line-height: 1.45;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-head {
+  display: flex;
+  align-items: center;
   min-height: 44px;
   gap: 8px;
   margin: 0 0 2px;
-  color: var(--dl-fg);
+  color: var(--ink);
+  font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 800;
 }
@@ -315,33 +416,45 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-chev {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--dl-line);
-  border-radius: 8px;
-  background: var(--dl-panel-3);
-  color: var(--dl-muted);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  color: var(--ink-dim);
   font-size: 11px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-sum {
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-body {
+  min-width: 0;
+}
+
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-dot {
+  display: inline-block;
+  flex: 0 0 auto;
   width: 7px;
   height: 7px;
+  border-radius: 50%;
+  background: var(--rule-strong);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-dot[data-s='ok'] {
-  background: var(--dl-ok);
+  background: var(--ok);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-dot[data-s='warn'] {
-  background: var(--dl-warn);
+  background: var(--warn);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tabpanel {
@@ -349,77 +462,129 @@
   min-width: 0;
 }
 
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hub-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
 /* ── 4. Типографика, подписи, подсказки ──────────────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-muted {
-  color: var(--dl-muted);
-  font-size: 11.5px;
-  line-height: 1.48;
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-muted b,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-muted strong {
-  color: var(--dl-fg);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-fl {
   margin-bottom: 6px;
-  color: var(--dl-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   line-height: 1.25;
   text-transform: uppercase;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-field {
   gap: 6px;
-  color: var(--dl-muted);
-  font-size: 11.5px;
+  color: var(--ink-dim);
+  font-size: 12px;
   font-weight: 600;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tip {
   margin-top: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-xs);
-  background: var(--dl-panel-2);
-  color: var(--dl-muted);
-  font-size: 10.5px;
-  line-height: 1.48;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tip b,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tip strong {
-  color: var(--dl-fg);
+  color: var(--ink);
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-code {
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tip .lx-icon {
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-code,
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-finding {
+  color: var(--ink-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-finding[data-level='ok'] {
+  color: var(--ok);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-finding[data-level='warn'] {
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-finding[data-level='critical'] {
+  color: var(--danger);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-volbar {
   height: 5px;
   margin: 6px 0;
   border-radius: 999px;
-  background: var(--dl-line);
+  background: var(--surface-3);
+  overflow: hidden;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-volbar > span {
+  display: block;
+  width: var(--ad-w, 0%);
+  height: 100%;
   border-radius: 999px;
-  background: var(--dl-accent);
+  background: var(--accent);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
   height: 26px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-bars > [data-bar] {
+  height: var(--ad-h, 12px);
   border-radius: 2px;
+  background: var(--rule-strong);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-bars > [data-bar][data-last='true'] {
+  background: var(--accent);
 }
 
 /* ── 5. Чипы, теги, статистика ───────────────────────────────────────── */
@@ -432,11 +597,11 @@
   min-width: 0;
   min-height: 26px;
   padding: 3px 9px;
-  border: 1px solid var(--dl-line);
+  border: 1px solid var(--rule);
   border-radius: 999px;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
-  font-size: 10.5px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.28;
@@ -445,53 +610,63 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag[data-sev='ok'] {
-  border-color: var(--dl-ok);
-  background: var(--dl-ok-soft);
-  color: var(--dl-ok);
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag[data-sev='warn'] {
-  border-color: var(--dl-warn);
-  background: var(--dl-warn-soft);
-  color: var(--dl-warn);
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag[data-sev='bad'] {
-  border-color: var(--dl-danger);
-  background: var(--dl-danger-soft);
-  color: var(--dl-danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag[data-ch='table'],
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag.ad-angle {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-tag .lx-icon {
+  color: currentColor;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
   padding: 8px 13px;
-  border: 1px solid var(--dl-line);
+  border: 1px solid var(--rule);
   border-radius: 999px;
-  background: var(--dl-panel-2);
-  color: var(--dl-muted);
-  font-size: 11.5px;
-  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   white-space: nowrap;
   box-shadow: none;
+  cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip:hover {
-  border-color: var(--dl-accent-line);
-  color: var(--dl-fg);
+  border-color: var(--rule-strong);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip:active {
@@ -500,23 +675,37 @@
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-active='true'],
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[aria-pressed='true'] {
-  border-color: var(--dl-accent);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
-  font-weight: 800;
-  box-shadow: inset 0 0 0 1px var(--dl-accent-line) !important;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-tone='green'][data-active='true'] {
-  border-color: var(--dl-ok);
-  background: var(--dl-ok-soft);
-  color: var(--dl-ok);
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ok);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-tone='red'] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-tone='red'][data-active='true'] {
-  border-color: var(--dl-danger);
-  background: var(--dl-danger-soft);
-  color: var(--dl-danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-tone='green']:not([data-active='true']) {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip[data-dim='true'] {
@@ -551,11 +740,15 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-grid {
+  display: grid;
   gap: 8px;
 }
 
@@ -564,7 +757,10 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-list > * {
@@ -572,10 +768,13 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 10px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--dl-line);
-  font-size: 11.5px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-kv > span {
@@ -584,11 +783,11 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-kv > span:first-child {
-  color: var(--dl-muted);
+  color: var(--ink-dim);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-kv > span:last-child {
-  color: var(--dl-fg);
+  color: var(--ink);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -601,35 +800,49 @@
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat {
   min-width: 0;
   padding: 10px 11px;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  box-shadow: none !important;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat[data-kind] {
+  border-top: 2px solid var(--danger);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat[data-kind='moderate'] {
+  border-top-color: var(--ok);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat[data-kind='heavy'] {
+  border-top-color: var(--warn);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat-v {
-  color: var(--dl-fg);
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat-l {
   margin-top: 3px;
-  color: var(--dl-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   line-height: 1.25;
   text-transform: uppercase;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-stat-s {
   margin-top: 3px;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -644,33 +857,38 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hero-score {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-width: 46px;
   height: 46px;
   padding: 0 10px;
-  border: 1px solid var(--dl-accent-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  color: var(--accent);
   box-shadow: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hero-score > b {
   font-size: 16px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hero-score > span {
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  opacity: 0.8;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hero-name {
   min-width: 0;
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
@@ -678,13 +896,13 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hero-name > span {
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 6. Вкладки как .dl-tabs: горизонтальный скролл, pill 44px, lime-soft ── */
+/* ── 6. Вкладки: горизонтальный скролл, pill 44px, accent-soft ───────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hub-tabbar {
   display: flex;
@@ -697,7 +915,7 @@
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hub-tabbar .ad-steps {
   flex: 1 1 260px;
   min-width: 0;
-  margin-bottom: 0 !important;
+  margin-bottom: 0;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hub-tabbar > .ad-btn {
@@ -706,20 +924,20 @@
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-steps {
   display: flex;
-  flex-wrap: nowrap !important;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin: 0 !important;
-  padding: 2px 1px 5px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow-x: auto !important;
+  margin: 0;
+  padding: 2px 1px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scroll-snap-type: none !important;
+  scroll-snap-type: none;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -729,8 +947,8 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-steps > .ad-step {
-  flex: 0 0 auto !important;
-  scroll-snap-align: none !important;
+  flex: 0 0 auto;
+  scroll-snap-align: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-step {
@@ -739,28 +957,30 @@
   justify-content: center;
   gap: 5px;
   min-width: 44px;
-  min-height: 44px !important;
-  padding: 8px 13px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: 999px !important;
-  background: var(--dl-panel) !important;
-  color: var(--dl-muted) !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0 !important;
-  line-height: 1.15 !important;
+  letter-spacing: 0;
+  line-height: 1.15;
   white-space: nowrap;
   box-shadow: none;
+  cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-step:hover {
-  border-color: var(--dl-accent-line) !important;
-  color: var(--dl-fg) !important;
+  border-color: var(--rule-strong);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-step:active {
@@ -768,11 +988,11 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-step[data-active='true'] {
-  border-color: var(--dl-accent) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-  font-weight: 800;
-  box-shadow: inset 0 0 0 1px var(--dl-accent-line) !important;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-tabs'] {
@@ -803,7 +1023,7 @@
   margin-left: auto;
 }
 
-/* ── 7. Кнопки: lime primary / panel secondary / ghost ───────────────── */
+/* ── 7. Кнопки: accent primary / surface secondary / ghost ───────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn {
   display: inline-flex;
@@ -812,14 +1032,15 @@
   gap: 6px;
   min-width: 44px;
   max-width: 100%;
-  min-height: 44px !important;
+  min-height: 44px;
   padding: 9px 14px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
-  font-size: 11.5px !important;
-  font-weight: 800;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   line-height: 1.2;
@@ -829,14 +1050,14 @@
   box-shadow: none;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    opacity 0.14s ease,
-    transform 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--rule-strong);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn:active {
@@ -851,30 +1072,30 @@
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn[data-variant='primary'],
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn[data-variant='amber'] {
-  min-height: 44px !important;
+  min-height: 44px;
   border-color: transparent;
-  background: linear-gradient(135deg, var(--dl-accent), var(--accent-2, var(--dl-accent)));
-  color: var(--dl-accent-contrast);
-  font-size: 11.5px !important;
-  box-shadow: 0 4px 14px var(--accent-glow, rgba(0, 0, 0, 0.18));
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 12px;
+  box-shadow: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn[data-variant='ghost'] {
-  border-color: var(--dl-line);
+  border-color: var(--rule);
   background: transparent;
-  color: var(--dl-fg);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn[data-variant='dark'] {
-  border-color: var(--dl-line);
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border-color: var(--rule);
+  background: var(--surface-2);
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn[data-variant='danger'] {
-  border-color: var(--dl-danger);
-  background: var(--dl-danger-soft);
-  color: var(--dl-danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn-block {
@@ -882,49 +1103,57 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn.ad-btn-hero {
-  min-height: 48px !important;
-  border-radius: var(--dl-radius-sm) !important;
-  font-size: 12.5px !important;
+  min-height: 48px;
+  border-radius: var(--radius-m);
+  font-size: 13px;
 }
 
-/* ── 8. Баннеры, empty, тост ─────────────────────────────────────────── */
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn .lx-icon {
+  flex: none;
+}
+
+/* ── 8. Баннеры, empty, CTA ──────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner {
   margin: 8px 0 0;
   padding: 10px 12px;
-  border: 1px solid var(--dl-line);
-  border-left: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
-  font-size: 11.5px;
-  line-height: 1.48;
+  border: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
   box-shadow: none;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner[data-tone='info'] {
-  border-color: var(--dl-line);
-  background: var(--dl-panel-2);
+  border-color: var(--rule);
+  background: var(--surface-2);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner[data-tone='ok'] {
-  border-color: var(--dl-ok);
-  background: var(--dl-ok-soft);
+  border-color: var(--ok);
+  background: var(--ok-soft);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner[data-tone='warn'] {
-  border-color: var(--dl-warn);
-  background: var(--dl-warn-soft);
+  border-color: var(--warn);
+  background: var(--warn-soft);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner[data-tone='bad'] {
-  border-color: var(--dl-danger);
-  background: var(--dl-danger-soft);
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner .ad-muted {
-  color: var(--dl-muted);
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner b {
+  color: var(--ink);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-banner .ad-btn {
@@ -940,20 +1169,21 @@
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-empty {
   padding: 18px 14px;
-  border: 1px dashed var(--dl-line-strong) !important;
-  border-radius: var(--dl-radius) !important;
-  background: var(--dl-panel) !important;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
   text-align: center;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-empty-ic {
-  font-size: 26px;
+  color: var(--ink-dim);
+  font-size: 22px;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-empty-t {
   margin: 8px 0 4px;
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -962,9 +1192,9 @@
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-empty-s {
   margin: 0 auto 10px;
   max-width: 420px;
-  color: var(--dl-muted);
-  font-size: 11px;
-  line-height: 1.48;
+  color: var(--ink-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-cta {
@@ -974,99 +1204,124 @@
   gap: 8px;
   position: static;
   min-width: 0;
-  margin: 0 !important;
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius) !important;
-  background: var(--dl-panel) !important;
-  box-shadow: none !important;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
+  box-shadow: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-cta.lift-action-bar {
-  background: var(--dl-panel) !important;
-  border: 1px solid var(--dl-line) !important;
-  padding: 10px 12px !important;
+  background: var(--surface-1);
+  border: 1px solid var(--rule);
+  padding: 10px 12px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-actionbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-actionbar [data-arm='hub-apply-bottom'] {
+  flex: 1 1 190px;
+  min-width: 0;
 }
 
 /* ── 9. Поля, свитчи, селект-триггер ─────────────────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch {
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
   min-height: 48px;
   padding: 4px 2px;
-}
-
-.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch:focus-visible {
-  outline: 2px solid var(--dl-accent);
-  outline-offset: 2px;
-  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch-track {
+  display: inline-flex;
+  align-items: center;
   width: 46px;
   height: 28px;
   padding: 3px;
-  border: 1px solid var(--dl-line);
-  background: var(--dl-panel-3);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-3);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch[data-on='true'] .ad-switch-track {
   border-color: transparent;
-  background: var(--dl-accent);
+  background: var(--accent);
   box-shadow: none;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch-thumb {
+  display: block;
   width: 20px;
   height: 20px;
-  background: var(--dl-fg);
+  border-radius: 999px;
+  background: var(--ink);
   box-shadow: none;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch[data-on='true'] .ad-switch-thumb {
-  background: var(--dl-accent-contrast);
+  background: var(--accent-contrast);
   transform: translateX(18px);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch-label {
-  color: var(--dl-muted);
-  font-size: 11.5px;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch[data-on='true'] .ad-switch-label {
-  color: var(--dl-fg);
+  color: var(--ink);
   font-weight: 700;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sheet-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-height: 48px;
   padding: 10px 12px;
-  border: 1px solid var(--dl-line);
-  border-radius: 10px;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sheet-trigger .ad-fl {
   margin: 0;
-  font-size: 10px;
+  font-size: 10.5px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sheet-value {
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 12.5px;
   font-weight: 800;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sheet-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--dl-line);
-  border-radius: 8px;
-  background: var(--dl-panel-3);
-  color: var(--dl-muted);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-3);
+  color: var(--ink-dim);
 }
 
 /* ── 10. Армлифтинг: тайлы, поля-карточки, план-аудит, строки ────────── */
@@ -1084,44 +1339,50 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-tiles'] .ad-stat-l {
-  font-size: 10px;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-num {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-panel-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-num .ad-fl {
   margin: 0;
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-num-row {
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-num-clear {
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid var(--dl-line);
-  border-radius: 10px;
-  background: var(--dl-panel);
-  color: var(--dl-muted);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
+  color: var(--ink-dim);
+  cursor: pointer;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-group {
   margin: 12px 0 0;
-  color: var(--dl-accent);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.09em;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   line-height: 1.3;
   text-transform: uppercase;
 }
@@ -1131,7 +1392,7 @@
   min-width: 64px;
   flex: 1 1 64px;
   border-radius: 999px;
-  background: var(--dl-line);
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -1157,19 +1418,19 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-row-meta {
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-plan-audit'] {
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  color: var(--dl-fg);
-  font-size: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
@@ -1184,26 +1445,30 @@
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-audit-go'] {
   min-height: 44px;
-  padding: 9px 14px !important;
-  border: 1px solid transparent !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: linear-gradient(135deg, var(--dl-accent), var(--accent-2, var(--dl-accent))) !important;
-  color: var(--dl-accent-contrast) !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
   text-align: left;
+  cursor: pointer;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-worst'] {
   min-height: 44px;
-  padding: 9px 14px !important;
-  border: 1px solid var(--dl-accent-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
+  padding: 9px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
   text-align: left;
+  cursor: pointer;
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-export'] {
@@ -1223,12 +1488,12 @@
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-annual'] input {
-  width: 64px !important;
-  padding: 8px !important;
+  width: 64px;
+  padding: 8px;
   text-align: center;
 }
 
-/* ── 11. Арм: выбор упражнений, коррекция, бейджи покрытия ──────────── */
+/* ── 11. Арм: покрытие, выбор упражнений, коррекция ──────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='arm-coverage'] {
   display: flex;
@@ -1241,75 +1506,289 @@
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='arm-coverage'] .ad-chip {
   min-height: 44px;
   padding: 6px 11px;
+  border-color: var(--rule);
   border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='arm-coverage'] .ad-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='arm-coverage'] .ad-chip[data-covered='true'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='arm-coverage'] .ad-chip[data-worst='true'] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick {
+  min-width: 0;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-title {
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn--corr {
+  display: block;
+  min-height: 52px;
+  margin-top: 0;
+  padding: 8px 10px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn[data-selected='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-star {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface-1);
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn[data-selected='true'] .ad-pick-star {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-score {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn[data-selected='true'] .ad-pick-state {
+  color: var(--accent);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-top3'],
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='correction-top3'] {
   min-width: 0;
-  margin-top: 6px !important;
-  padding: 8px 10px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel) !important;
 }
 
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-pick'],
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='correction-pick'] {
-  border: 1px solid var(--dl-line) !important;
-  border-radius: 10px !important;
-  background: var(--dl-panel-2) !important;
-  color: var(--dl-fg) !important;
-}
-
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-pick'][data-selected='true'],
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='correction-pick'][data-selected='true'] {
-  border-color: var(--dl-accent) !important;
-  background: var(--dl-accent-soft) !important;
-  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
-}
-
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-pick'] > span[aria-hidden] {
-  border-color: var(--dl-accent-line) !important;
-  background: var(--dl-panel) !important;
-}
-
-.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-pick'][data-selected='true'] > span[aria-hidden] {
-  background: var(--dl-accent-soft) !important;
-}
-
-.diag-studio
-  .ds-workspace
-  .train-armdiag.ad-wrap
-  [data-arm='correction-pick']
-  > div
-  > span[data-arm='correction-star'] {
-  border-color: var(--dl-accent-line) !important;
-  background: var(--dl-panel) !important;
-}
-
-.diag-studio
-  .ds-workspace
-  .train-armdiag.ad-wrap
-  [data-arm='correction-pick'][data-selected='true']
-  > div
-  > span[data-arm='correction-star'] {
-  background: var(--dl-accent-soft) !important;
+.diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-top3'] {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='correction-session'],
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-corr-session {
+  min-width: 0;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-m);
+  background: var(--ok-soft);
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-corr-session-t {
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-corr-session-row {
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-corr-session-note {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-corr-session-hint {
+  margin-top: 4px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-bridge-preview'] {
   min-width: 0;
-  border: 1px solid var(--dl-ok) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-ok-soft) !important;
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-m);
+  background: var(--ok-soft);
 }
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='hub-strip'] {
   gap: 6px;
 }
 
-/* ── 12. Фокус с клавиатуры ──────────────────────────────────────────── */
+/* ── 12. Утилиты раскладки (вместо инлайн-стилей) ────────────────────── */
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-mt-4 {
+  margin-top: 4px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-mt-6 {
+  margin-top: 6px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-mt-8 {
+  margin-top: 8px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-mb-8 {
+  margin-bottom: 8px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-fs-11 {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-note-sm {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-li-sm {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-row-wrap {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-next-step {
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-wearable-import {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule-strong);
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-pain-reasons {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pose-video {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  margin-top: 8px;
+  border-radius: var(--radius-m);
+  background: var(--surface-canvas);
+  object-fit: contain;
+}
+
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-sr-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+/* ── 13. Фокус с клавиатуры ──────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-btn:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-chip:focus-visible,
@@ -1317,17 +1796,20 @@
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pill:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sec-head:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-sheet-trigger:focus-visible,
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-switch:focus-visible,
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-usage > summary:focus-visible,
+.diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-pick-btn:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='wp-pick']:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='correction-pick']:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-corr-star']:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-audit-go']:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-worst']:focus-visible,
 .diag-studio .ds-workspace .train-armdiag.ad-wrap .lift-num-clear:focus-visible {
-  outline: 2px solid var(--dl-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* ── 13. Тач-цели ≥ 44px для всех кнопок/дисклозуров внутри хаба ─────── */
+/* ── 14. Тач-цели ≥ 44px для всех кнопок/дисклозуров внутри хаба ─────── */
 
 .diag-studio .ds-workspace .train-armdiag.ad-wrap button {
   min-height: 44px;
@@ -1337,11 +1819,15 @@
   min-height: 44px;
 }
 
-/* ── 14. Адаптив ─────────────────────────────────────────────────────── */
+/* ── 15. Адаптив ─────────────────────────────────────────────────────── */
 
 @media (max-width: 640px) {
+  .diag-studio .ds-workspace .train-armdiag.ad-wrap .arm-hero {
+    padding: 14px 12px 12px;
+  }
+
   .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-card {
-    padding: 12px !important;
+    padding: 12px;
   }
 
   .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-hub-tabbar > .ad-btn {
@@ -1369,7 +1855,7 @@
   }
 
   .diag-studio .ds-workspace .train-armdiag.ad-wrap .ad-cta {
-    padding: 9px 10px !important;
+    padding: 9px 10px;
   }
 
   .diag-studio .ds-workspace .train-armdiag.ad-wrap [data-arm='lift-export'] .ad-btn:not(.ad-btn-hero) {

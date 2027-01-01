@@ -22,6 +22,17 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ruCount } from '../../../engines/ru-plural';
+import {
+  DIAG_DIRECTION_EN,
+  DIAG_DIRECTION_SHORT_EN,
+  DIAG_DIRECTION_SUBTITLE_EN,
+  DIAG_STAGE_EN,
+  DIAG_STAGE_SHORT_EN,
+  DIAG_TAB_EN,
+  diagCount,
+  useDiagT,
+} from './diagnostic-studio-i18n';
+import { Icon } from '../../kit/Icon';
 import type { DiagnosticsHubProps } from './DiagnosticsHub';
 import type { BBTab } from './bb-hub-state';
 import type { WLTab } from './WLDiagnosticsHub';
@@ -58,7 +69,6 @@ import { DiagnosticStageRail } from './DiagnosticStageRail';
 import { DiagnosticStagePanel } from './DiagnosticStagePanel';
 import { DiagnosticCasesPanel } from './DiagnosticCasesPanel';
 import './DiagnosticStudio.css';
-import './DiagnosticLab.css';
 import './DiagnosticStudioStages.css';
 
 // Хабы грузятся отдельными чанками: открыт только выбранный раздел.
@@ -125,6 +135,7 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
   movementProps,
 }) => {
   const safeInitial: DiagStudioTab = initialMode && isDiagStudioTab(initialMode) ? initialMode : 'overview';
+  const { locale, t } = useDiagT();
   const [mode, setMode] = useState<DiagStudioTab>(safeInitial);
   const [entry, setEntry] = useState<OpenEntry | null>(
     safeInitial !== 'overview' && safeInitial !== 'cases' ? { id: safeInitial, stage: validStage(initialStage) } : null,
@@ -377,92 +388,124 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
 
   return (
     <div className="diag-studio" data-testid="diagnostic-studio" data-diag-studio="root" data-diag-mode={mode}>
-      <div className="ds-sr-only" role="status" aria-live="polite" data-diag-live="1">
+      <div className="dg-sr-only" role="status" aria-live="polite" data-diag-live="1">
         {liveText}
       </div>
       {mode === 'overview' ? (
-        <header className="ds-hero">
-          <div className="ds-hero-main">
-            <div className="ds-hero-icon" aria-hidden="true">
-              🧭
+        <header className="dg-hero">
+          <div className="dg-hero-main">
+            <div className="dg-hero-icon" aria-hidden="true">
+              <Icon name="home" size={22} />
             </div>
-            <div className="ds-hero-text">
-              <div className="ds-eyebrow">ДИАГНОСТИЧЕСКАЯ СТУДИЯ</div>
-              <h2 className="ds-title">Студия диагностики</h2>
-              <p className="ds-subtitle">
-                Один вход в шесть диагностических направлений. Сначала факты, затем причина, затем коррекция — без
-                дублей и «чёрных ящиков».
+            <div className="dg-hero-text">
+              <div className="dg-overline">{t('ДИАГНОСТИЧЕСКАЯ СТУДИЯ', 'DIAGNOSTIC STUDIO')}</div>
+              <div className="dg-title" role="heading" aria-level={2}>
+                {t('Студия диагностики', 'Diagnostic Studio')}
+              </div>
+              <p className="dg-subtitle">
+                {t(
+                  'Один вход в шесть диагностических направлений. Сначала факты, затем причина, затем коррекция — без дублей и «чёрных ящиков».',
+                  'One entry point for six diagnostic directions. Facts first, then cause, then correction — no duplicates and no black boxes.',
+                )}
               </p>
-              <div className="ds-chips" aria-label="Сводка студии">
-                <span className="ds-chip">6 направлений</span>
-                <span className="ds-chip">6 этапов маршрута</span>
-                {cases.length ? <span className="ds-chip">кейсов: {cases.length}</span> : null}
-                <span className="ds-chip ds-chip--quiet">офлайн · данные на устройстве</span>
+              <div className="dg-chips" aria-label={t('Сводка студии', 'Studio summary')}>
+                <span className="dg-chip dg-chip--accent">{t('6 направлений', '6 directions')}</span>
+                <span className="dg-chip dg-chip--accent">{t('6 этапов маршрута', '6 route stages')}</span>
+                {cases.length ? <span className="dg-chip">{t('кейсов', 'cases')}: {cases.length}</span> : null}
+                <span className="dg-chip dg-chip--quiet">{t('офлайн · данные на устройстве', 'offline · data on device')}</span>
               </div>
             </div>
           </div>
           {lastMode && lastMode !== 'overview' ? (
-            <div className="ds-hero-actions">
-              <button type="button" className="ds-btn ds-btn--primary" data-diag="continue" onClick={continueLast}>
-                Продолжить: {studioTabLabel(lastMode)}
+            <div className="dg-hero-actions">
+              <button type="button" className="dg-btn dg-btn--primary" data-diag="continue" onClick={continueLast}>
+                {t('Продолжить', 'Continue')}: {locale === 'en' ? DIAG_TAB_EN[lastMode] || studioTabLabel(lastMode) : studioTabLabel(lastMode)}
               </button>
             </div>
           ) : null}
+          <dl className="dg-ruler" aria-label={t('Линейка показаний студии', 'Studio readings ruler')}>
+            <div className="dg-ruler-item">
+              <dt className="dg-ruler-label">{t('Направлений', 'Directions')}</dt>
+              <dd className="dg-ruler-value">{DIAG_DIRECTIONS.length}</dd>
+            </div>
+            <div className="dg-ruler-item">
+              <dt className="dg-ruler-label">{t('Этапов', 'Stages')}</dt>
+              <dd className="dg-ruler-value">{DIAG_STAGES.length}</dd>
+            </div>
+            <div className="dg-ruler-item">
+              <dt className="dg-ruler-label">{t('Кейсов', 'Cases')}</dt>
+              <dd className="dg-ruler-value">{cases.length}</dd>
+            </div>
+            <div className="dg-ruler-item">
+              <dt className="dg-ruler-label">{t('Хранение', 'Storage')}</dt>
+              <dd className="dg-ruler-value dg-ruler-value--text">{t('офлайн', 'offline')}</dd>
+            </div>
+          </dl>
         </header>
       ) : (
-        <div className="ds-crumb" data-diag="crumb">
+        <div className="dg-crumb" data-diag="crumb">
           <button
             type="button"
-            className="ds-btn ds-btn--ghost"
+            className="dg-btn dg-btn--ghost dg-crumb-back"
             data-diag="to-route"
             onClick={() => selectTab('overview')}
           >
-            ← Маршрут
+            <Icon name="chevronLeft" size={16} />
+            {t('Маршрут', 'Route')}
           </button>
-          <div className="ds-crumb-text">
-            <span className="ds-eyebrow">СТУДИЯ ДИАГНОСТИКИ</span>
-            <span className="ds-crumb-title">
+          <div className="dg-crumb-text">
+            <span className="dg-overline">{t('СТУДИЯ ДИАГНОСТИКИ', 'DIAGNOSTIC STUDIO')}</span>
+            <span className="dg-crumb-title">
               {activeMeta ? (
                 <>
-                  {activeMeta.icon} {activeMeta.title}
+                  <Icon name={activeMeta.iconName} size={20} />
+                  {locale === 'en' ? DIAG_DIRECTION_EN[activeMeta.id] || activeMeta.title : activeMeta.title}
                 </>
               ) : (
-                <>🗂️ Кейсы</>
+                <>
+                  <Icon name="file" size={20} />
+                  {t('Кейсы', 'Cases')}
+                </>
               )}
             </span>
           </div>
           {activeMeta ? (
-            <div className="ds-crumb-meta">
-              <span className="ds-chip ds-chip--quiet">
-                {ruCount(activeMeta.tabs.length, ['модуль', 'модуля', 'модулей'])}
+            <div className="dg-crumb-meta">
+              <span className="dg-chip dg-chip--quiet">
+                {diagCount(locale, activeMeta.tabs.length, ['модуль', 'модуля', 'модулей'], ['module', 'modules'])}
               </span>
-              {activeStageTabLabel ? <span className="ds-chip">этап → {activeStageTabLabel}</span> : null}
+              {activeStageTabLabel ? (
+                <span className="dg-chip dg-chip--accent">
+                  {locale === 'en' ? `stage → ${activeStageTabLabel}` : `этап → ${activeStageTabLabel}`}
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>
       )}
 
-      <div className="ds-tabs" role="tablist" aria-label="Разделы студии диагностики" onKeyDown={handleTabKeyDown}>
-        {DIAG_STUDIO_TABS.map((t) => {
-          const active = mode === t.id;
+      <div className="dg-tabs" role="tablist" aria-label={t('Разделы студии диагностики', 'Diagnostic studio sections')} onKeyDown={handleTabKeyDown}>
+        {DIAG_STUDIO_TABS.map((tab) => {
+          const active = mode === tab.id;
           return (
             <button
-              key={t.id}
+              key={tab.id}
               ref={(el) => {
-                tabRefs.current[t.id] = el;
+                tabRefs.current[tab.id] = el;
               }}
               type="button"
               role="tab"
-              id={`diag-studio-tab-${t.id}`}
+              id={`diag-studio-tab-${tab.id}`}
               aria-selected={active}
-              aria-controls={active ? `diag-studio-panel-${t.id}` : undefined}
+              aria-controls={active ? `diag-studio-panel-${tab.id}` : undefined}
               tabIndex={active ? 0 : -1}
-              className={`ds-tab ${active ? 'ds-tab--active' : ''}`}
-              data-diag-tab={t.id}
+              className={`dg-tab ${active ? 'dg-tab--active' : ''}`}
+              data-diag-tab={tab.id}
               data-active={active ? '1' : '0'}
-              onClick={() => selectTab(t.id)}
+              onClick={() => selectTab(tab.id)}
             >
-              <span aria-hidden="true">{t.icon}</span> {t.label}
+              <Icon name={tab.iconName} size={16} className="dg-tab-icon" />
+              <span className="dg-tab-label">{locale === 'en' ? DIAG_TAB_EN[tab.id] || tab.label : tab.label}</span>
             </button>
           );
         })}
@@ -473,103 +516,113 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
           ref={(el) => {
             panelRef.current = el;
           }}
-          className="ds-overview"
+          className="dg-overview"
           role="tabpanel"
           id="diag-studio-panel-overview"
           aria-labelledby="diag-studio-tab-overview"
           tabIndex={-1}
           data-diag-panel="overview"
         >
-          <div className="ds-card ds-chain-card">
-            <div className="ds-section-head">
+          <div className="dg-card dg-chain-card">
+            <div className="dg-section-head">
               <div>
-                <h3 className="ds-h3">Маршрут: от факта к действию</h3>
-                <p className="ds-hint">
-                  Нажми этап, чтобы подсветить его во всех направлениях. Внутри карточек — только то, что уже
-                  реализовано.
+                <div className="dg-h3" role="heading" aria-level={3}>
+                  {t('Маршрут: от факта к действию', 'Route: from fact to action')}
+                </div>
+                <p className="dg-hint">
+                  {t(
+                    'Нажми этап, чтобы подсветить его во всех направлениях. Внутри карточек — только то, что уже реализовано.',
+                    'Tap a stage to highlight it across all directions. Cards show only what is already implemented.',
+                  )}
                 </p>
               </div>
               {stageFocus ? (
                 <button
                   type="button"
-                  className="ds-btn ds-btn--soft"
+                  className="dg-btn dg-btn--soft"
                   data-diag="clear-stage"
                   onClick={() => setStageFocus(null)}
                 >
-                  Сбросить этап
+                  {t('Сбросить этап', 'Clear stage')}
                 </button>
               ) : null}
             </div>
-            <div className="ds-chain" role="group" aria-label="Этапы диагностического маршрута">
+            <div className="dg-chain" role="group" aria-label={t('Этапы диагностического маршрута', 'Diagnostic route stages')}>
               {DIAG_STAGES.map((stage) => {
                 const active = stageFocus === stage.id;
                 return (
                   <button
                     key={stage.id}
                     type="button"
-                    className={`ds-stage ${active ? 'ds-stage--active' : ''}`}
+                    className={`dg-stage ${active ? 'dg-stage--active' : ''}`}
                     aria-pressed={active}
                     data-diag-stage={stage.id}
                     data-active={active ? '1' : '0'}
                     onClick={() => setStageFocus((prev) => (prev === stage.id ? null : stage.id))}
                   >
-                    <span className="ds-stage-top">
-                      <span className="ds-stage-num">{stage.num}</span>
-                      <span className="ds-stage-icon" aria-hidden="true">
-                        {stage.icon}
+                    <span className="dg-stage-top">
+                      <span className="dg-stage-num">{stage.num}</span>
+                      <span className="dg-stage-icon" aria-hidden="true">
+                        <Icon name={stage.iconName} size={18} />
                       </span>
                     </span>
-                    <span className="ds-stage-label">{stage.label}</span>
-                    <span className="ds-stage-short">{stage.short}</span>
+                    <span className="dg-stage-label">{t(stage.label, DIAG_STAGE_EN[stage.id])}</span>
+                    <span className="dg-stage-short">{t(stage.short, DIAG_STAGE_SHORT_EN[stage.id])}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="ds-dirs-head">
+          <div className="dg-dirs-head">
             <div>
-              <h3 className="ds-h3">Направления</h3>
-              <p className="ds-hint">
-                Шесть рабочих пространств под своими задачами. Внутренние вкладки и сохранённые данные остались
-                прежними.
+              <div className="dg-h3" role="heading" aria-level={3}>
+                {t('Направления', 'Directions')}
+              </div>
+              <p className="dg-hint">
+                {t(
+                  'Шесть рабочих пространств под своими задачами. Внутренние вкладки и сохранённые данные остались прежними.',
+                  'Six workspaces for their own tasks. Internal tabs and saved data stay unchanged.',
+                )}
               </p>
             </div>
-            <span className="ds-count" aria-label={`Направлений: ${DIAG_DIRECTIONS.length}`}>
+            <span className="dg-count" aria-label={`${t('Направлений', 'Directions')}: ${DIAG_DIRECTIONS.length}`}>
               {DIAG_DIRECTIONS.length}
             </span>
           </div>
 
-          <div className="ds-dirs">
+          <div className="dg-dirs">
             {DIAG_DIRECTIONS.map((dir, dirIndex) => {
               const ctaTab = stageTabFor(dir.id, stageFocus);
               const ctaLabel = stageFocus
                 ? ctaTab
-                  ? `Открыть: ${stageTabLabelFor(dir.id, stageFocus)}`
-                  : `Открыть: ${dir.title}`
-                : 'Открыть направление';
+                  ? `${t('Открыть', 'Open')}: ${stageTabLabelFor(dir.id, stageFocus)}`
+                  : `${t('Открыть', 'Open')}: ${locale === 'en' ? DIAG_DIRECTION_EN[dir.id] || dir.title : dir.title}`
+                : t('Открыть направление', 'Open direction');
               return (
                 <article
                   key={dir.id}
-                  className={`ds-card ds-dir ${stageFocus ? 'ds-dir--focused' : ''}`}
+                  className={`dg-card dg-dir ${stageFocus ? 'dg-dir--focused' : ''}`}
                   data-diag-direction={dir.id}
                 >
-                  <div className="ds-dir-head">
-                    <div className="ds-dir-icon" aria-hidden="true">
-                      {dir.icon}
+                  <div className="dg-dir-head">
+                    <div className="dg-dir-icon" aria-hidden="true">
+                      <Icon name={dir.iconName} size={20} />
                     </div>
-                    <div className="ds-dir-title-wrap">
-                      <div className="ds-dir-meta">
-                        <span className="ds-dir-code">LAB-{String(dirIndex + 1).padStart(2, '0')}</span>
-                        <span className="ds-dir-badge">
-                          {ruCount(dir.tabs.length, ['модуль', 'модуля', 'модулей'])}
+                    <div className="dg-dir-title-wrap">
+                      <div className="dg-dir-meta">
+                        <span className="dg-dir-code">LAB-{String(dirIndex + 1).padStart(2, '0')}</span>
+                        <span className="dg-dir-badge">
+                          {diagCount(locale, dir.tabs.length, ['модуль', 'модуля', 'модулей'], ['module', 'modules'])}
                         </span>
                       </div>
-                      <h4 className="ds-dir-title">{dir.title}</h4>
-                      <p className="ds-dir-short">{dir.short}</p>
+                      <div className="dg-dir-title" role="heading" aria-level={4}>
+                        {t(dir.title, DIAG_DIRECTION_EN[dir.id])}
+                      </div>
+                      <p className="dg-dir-short">{t(dir.short, DIAG_DIRECTION_SHORT_EN[dir.id])}</p>
                     </div>
                   </div>
-                  <div className="ds-route-grid" role="group" aria-label={`Этапы: ${dir.title}`}>
+                  <div className="dg-route-grid" role="group" aria-label={`${t('Этапы', 'Stages')}: ${locale === 'en' ? DIAG_DIRECTION_EN[dir.id] || dir.title : dir.title}`}>
                     {DIAG_STAGES.map((stage) => {
                       const note = dir.notes[stage.id];
                       const tabLabel = stageTabLabelFor(dir.id, stage.id);
@@ -578,28 +631,28 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
                         <button
                           key={stage.id}
                           type="button"
-                          className={`ds-cell ${highlighted ? 'ds-cell--focus' : ''}`}
+                          className={`dg-cell ${highlighted ? 'dg-cell--focus' : ''}`}
                           data-diag-cell={stage.id}
                           data-active={highlighted ? '1' : '0'}
-                          aria-label={`${dir.title} · ${stage.label}: ${note}. Открыть`}
+                          aria-label={`${locale === 'en' ? DIAG_DIRECTION_EN[dir.id] || dir.title : dir.title} · ${t(stage.label, DIAG_STAGE_EN[stage.id])}: ${note}. ${t('Открыть', 'Open')}`}
                           onClick={() => openDirection(dir.id, stage.id)}
                         >
-                          <span className="ds-cell-head">
-                            <span className="ds-cell-step">{stage.num}</span>
-                            <span className="ds-cell-label">{stage.label}</span>
+                          <span className="dg-cell-head">
+                            <span className="dg-cell-step">{stage.num}</span>
+                            <span className="dg-cell-label">{t(stage.label, DIAG_STAGE_EN[stage.id])}</span>
                             {tabLabel && tabLabel !== stage.label ? (
-                              <span className="ds-cell-tab">{tabLabel}</span>
+                              <span className="dg-cell-tab">{tabLabel}</span>
                             ) : null}
                           </span>
-                          <span className="ds-cell-note">{note}</span>
+                          <span className="dg-cell-note">{note}</span>
                         </button>
                       );
                     })}
                   </div>
-                  <div className="ds-dir-foot">
+                  <div className="dg-dir-foot">
                     <button
                       type="button"
-                      className="ds-btn ds-btn--card ds-btn--wide"
+                      className="dg-btn dg-btn--card dg-btn--wide"
                       data-diag-cta={dir.id}
                       onClick={() => openDirection(dir.id, stageFocus)}
                     >
@@ -611,11 +664,15 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
             })}
           </div>
 
-          <div className="ds-note" role="note">
-            <span aria-hidden="true">🛡️</span>
+          <div className="dg-callout dg-note" role="note" data-tone="warn">
+            <span className="dg-note-icon" aria-hidden="true">
+              <Icon name="shield" size={18} />
+            </span>
             <span>
-              Студия помогает разобрать движение и нагрузку, но не ставит диагноз и не заменяет врача. Красные флаги,
-              острая боль, травма или неврологические симптомы — повод остановиться и обратиться к специалисту.
+              {t(
+                'Студия помогает разобрать движение и нагрузку, но не ставит диагноз и не заменяет врача. Красные флаги, острая боль, травма или неврологические симптомы — повод остановиться и обратиться к специалисту.',
+                'The studio helps analyse movement and load but does not diagnose or replace a doctor. Red flags, acute pain, injury or neurological symptoms are reasons to stop and consult a specialist.',
+              )}
             </span>
           </div>
         </section>
@@ -624,7 +681,7 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
           ref={(el) => {
             panelRef.current = el;
           }}
-          className="ds-workspace ds-workspace--cases"
+          className="ds-workspace dg-workspace dg-workspace--cases"
           role="tabpanel"
           id="diag-studio-panel-cases"
           aria-labelledby="diag-studio-tab-cases"
@@ -643,48 +700,54 @@ export const DiagnosticStudioHub: React.FC<DiagnosticStudioHubProps> = ({
           ref={(el) => {
             panelRef.current = el;
           }}
-          className="ds-workspace"
+          className="ds-workspace dg-workspace"
           role="tabpanel"
           id={`diag-studio-panel-${mode}`}
           aria-labelledby={`diag-studio-tab-${mode}`}
           tabIndex={-1}
           data-diag-panel={mode}
         >
-          <div className="ds-note ds-note--compact" role="note" data-diag="safety-note">
-            <span aria-hidden="true">🛡️</span>
+          <div className="dg-callout dg-note dg-note--compact" role="note" data-diag="safety-note" data-tone="warn">
+            <span className="dg-note-icon" aria-hidden="true">
+              <Icon name="shield" size={16} />
+            </span>
             <span>
-              Скрининг и разбор — не диагноз. Красные флаги, острая боль, травма или неврологические симптомы —
-              остановиться и обратиться к врачу.
+              {t(
+                'Скрининг и разбор — не диагноз. Красные флаги, острая боль, травма или неврологические симптомы — остановиться и обратиться к врачу.',
+                'Screening and analysis are not a diagnosis. Red flags, acute pain, injury or neurological symptoms — stop and see a doctor.',
+              )}
             </span>
           </div>
-          {directionMode ? (
-            <DiagnosticStageRail direction={directionMode} activeStage={activeStage} onSelect={toggleStage} />
-          ) : null}
-          {directionMode && activeStage ? (
-            <DiagnosticStagePanel
-              direction={directionMode}
-              stage={activeStage}
-              snapshot={snapState.snapshot}
-              loading={snapState.loading}
-              error={snapState.error}
-              onRefresh={refreshSnapshot}
-              onClose={() => toggleStage(activeStage)}
-              onOpenTab={openHubTab}
-              onOpenExercise={(exerciseId) => {
-                openExerciseLab(exerciseId);
-              }}
-              onOpenBiomechanics={openBiomechanicsLab}
-              onOpenVideo={openVideoLabHub}
-              caseId={activeDirectionCase?.id ?? null}
-              onSaveToCase={saveSnapshotToCase}
-              caseBusy={caseBusy}
-              caseNote={caseNote}
-              onOpenCases={() => selectTab('cases')}
-            />
-          ) : null}
+          <div className="dg-stage-layout" data-stage-open={activeStage ? '1' : '0'}>
+            {directionMode ? (
+              <DiagnosticStageRail direction={directionMode} activeStage={activeStage} onSelect={toggleStage} />
+            ) : null}
+            {directionMode && activeStage ? (
+              <DiagnosticStagePanel
+                direction={directionMode}
+                stage={activeStage}
+                snapshot={snapState.snapshot}
+                loading={snapState.loading}
+                error={snapState.error}
+                onRefresh={refreshSnapshot}
+                onClose={() => toggleStage(activeStage)}
+                onOpenTab={openHubTab}
+                onOpenExercise={(exerciseId) => {
+                  openExerciseLab(exerciseId);
+                }}
+                onOpenBiomechanics={openBiomechanicsLab}
+                onOpenVideo={openVideoLabHub}
+                caseId={activeDirectionCase?.id ?? null}
+                onSaveToCase={saveSnapshotToCase}
+                caseBusy={caseBusy}
+                caseNote={caseNote}
+                onOpenCases={() => selectTab('cases')}
+              />
+            ) : null}
+          </div>
           <React.Suspense
             fallback={
-              <div className="ds-loading" role="status" data-diag="loading">
+              <div className="dg-loading" role="status" data-diag="loading">
                 Загрузка модуля диагностики…
               </div>
             }

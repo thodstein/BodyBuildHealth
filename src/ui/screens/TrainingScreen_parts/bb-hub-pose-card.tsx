@@ -2,9 +2,9 @@
  * bb-hub-pose-card.tsx — BB-G-05: видео-разбор позы в «Скрининге» (АПК-первый).
  *
  * Как работает в АПК (по образцу мастера движений — VideoCaptureCard):
- *  1) «📷 Снять видео» = системная камера телефона через `<input capture="environment">`.
+ *  1) «Снять видео» = системная камера телефона через `<input capture="environment">`.
  *     В WebView getUserMedia часто недоступен, поэтому съёмка — всегда системная.
- *  2) Видео открывается на весь экран (портал в body, как в мастере).
+ *  2) Видео открывается на весь экран (fixed-оверлей поверх хаба, как в мастере).
  *  3) «Разобрать» — кадры → BlazePose → метрики ракурса (движок bb-pose-metrics).
  * Выбор из галереи и живая камера (там, где getUserMedia есть) — дополнительный путь.
  *
@@ -17,7 +17,7 @@
 import { copyOrShareText } from '../../../core/apk-share';
 import { registerBackInterceptor } from '../../../core/native-bridge';
 import React, { useEffect, useRef, useState } from 'react';
-import ReactDOM from 'react-dom';
+import { Icon } from '../../kit/Icon';
 import { isNativeApp } from '../../../core/app-platform';
 import {
   analyzeBbPoseFrames,
@@ -45,15 +45,6 @@ import {
   type BbPoseSummary,
   type BbPoseView,
 } from '../../../engines/bb/bb-pose-metrics.engine';
-
-const ACCENT = 'var(--accent, #00e68a)';
-const WARN = 'var(--warning, #f59e0b)';
-const ERR = 'var(--danger, #f87171)';
-
-const btn = (bg: string, border: string, color: string): React.CSSProperties => ({
-  minHeight: 44, padding: '10px 14px', borderRadius: 12, background: bg,
-  border: `1px solid ${border}`, color, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-});
 
 export interface BbPoseCardProps {
   view: BbPoseView;
@@ -293,7 +284,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
       } else {
         onResult(s);
         setStatus(s.quality === 'low' ? BB_POSE_STATUS_RU.lowQuality : '');
-        setToast?.(s.quality === 'low' ? BB_POSE_STATUS_RU.lowQuality : '✅ Видео разобрано — проверь результат');
+        setToast?.(s.quality === 'low' ? BB_POSE_STATUS_RU.lowQuality : 'Видео разобрано — проверь результат');
       }
     } catch {
       setStatus(BB_POSE_STATUS_RU.badVideo);
@@ -331,7 +322,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
         }
       }, 300);
     } catch {
-      setStatus('Камера недоступна — снимите видео системной камерой (кнопка «📷 Снять видео»).');
+      setStatus('Камера недоступна — снимите видео системной камерой (кнопка «Снять видео»).');
     }
   };
 
@@ -351,13 +342,12 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
 
   const lines = bbPoseLines(result);
   const canApply = bbPoseHasPatch(result);
-  const color = result?.framesPosed === 0 ? ERR : result?.quality === 'low' ? WARN : ACCENT;
 
   return (
-    <div data-bb="pose-capture" className="dl-card bb-lab-pose">
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)' }}>🎥 Видео-разбор позы (OHS)</div>
-        <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+    <div data-bb="pose-capture" className="bb-lab-card bb-lab-pose">
+      <div className="bb-lab-row bb-lab-mb6">
+        <div className="bb-lab-block-title bb-lab-mb0"><Icon name="camera" size={16} /> Видео-разбор позы (OHS)</div>
+        <div className="bb-lab-pose-views">
           {(['front', 'side'] as BbPoseView[]).map((v) => (
             <button
               key={v}
@@ -365,24 +355,19 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
               data-bb={v === 'front' ? 'pose-view-front' : 'pose-view-side'}
               aria-pressed={view === v}
               onClick={() => onView(v)}
-              style={{
-                ...btn(view === v ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.05)',
-                  view === v ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.14)',
-                  view === v ? ACCENT : 'var(--text, #fff)'),
-                minHeight: 40, padding: '8px 10px', fontSize: 11,
-              }}
+              className="bb-lab-pose-view"
             >{v === 'front' ? 'Спереди' : 'Сбоку'}</button>
           ))}
         </div>
       </div>
 
-      <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', lineHeight: 1.45, marginBottom: 6 }} data-bb="pose-view-note">
+      <div className="bb-lab-micro bb-lab-mb6" data-bb="pose-view-note">
         {BB_POSE_VIEW_NOTE[view]} {BB_POSE_2D_NOTE}
       </div>
 
       {/* Второй ракурс не теряется: его итог виден и открывается одной кнопкой. */}
       {other?.summary && (
-        <div data-bb="pose-other-view" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginBottom: 6 }}>
+        <div data-bb="pose-other-view" className="bb-lab-pose-other bb-lab-mb6">
           <span>
             {other.view === 'front' ? 'Спереди' : 'Сбоку'}: разобрано · {other.summary.framesPosed} из {other.summary.framesTotal} кадров · качество: {BB_POSE_QUALITY_RU[other.summary.quality]}
             {other.applied ? ' · перенесено в скрининг' : ''}
@@ -391,94 +376,98 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
             type="button"
             data-bb="pose-other-open"
             onClick={() => onView(other.view)}
-            style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)'), minHeight: 36, padding: '6px 8px', fontSize: 10 }}
+            className="bb-lab-btn bb-lab-btn--sm"
           >Открыть</button>
         </div>
       )}
 
-      <div style={{ fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.45, marginBottom: 6 }}>
+      <div className="bb-lab-line bb-lab-mb6">
         <b>{guide.title}.</b> {guide.cam} · {guide.dist} · {guide.height}
       </div>
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+      <div className="bb-lab-row bb-lab-mb6">
         {/* АПК: системная камера телефона — надёжный путь в WebView */}
-        <label data-bb="pose-camera" aria-label={isNative ? 'Снять видео на камеру телефона' : 'Снять видео на камеру'} style={{ ...btn('linear-gradient(135deg,var(--bb-tint-0ea5e9, #0ea5e9),var(--bb-tint-0284c7, #0284c7))', 'rgba(56,189,248,0.4)', 'var(--text, #fff)'), flex: '1 1 170px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          📷 Снять видео
+        <label data-bb="pose-camera" aria-label={isNative ? 'Снять видео на камеру телефона' : 'Снять видео на камеру'} className="bb-lab-btn bb-lab-btn--primary bb-lab-pose-camera">
+          <Icon name="camera" size={16} /> Снять видео
           <input
             type="file"
             accept="video/*"
             capture="environment"
             aria-label="Видео с камеры телефона"
-            style={{ display: 'none' }}
+            className="bb-lab-file-input"
             disabled={busy}
             onChange={(e) => { handleFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
           />
         </label>
-        <label data-bb="pose-gallery" aria-label="Выбрать видео из галереи" style={{ ...btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)'), flex: '0 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          🎬 Из галереи
+        <label data-bb="pose-gallery" aria-label="Выбрать видео из галереи" className="bb-lab-btn bb-lab-btn--sm bb-lab-pose-gallery">
+          <Icon name="play" size={16} /> Из галереи
           <input
             type="file"
             accept="video/*"
             aria-label="Видеофайл из галереи"
-            style={{ display: 'none' }}
+            className="bb-lab-file-input"
             disabled={busy}
             onChange={(e) => { handleFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
           />
         </label>
         {canLive && !isNative && (
           live
-            ? <button type="button" data-bb="pose-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.12)', 'rgba(239,68,68,0.3)', ERR)}>⏹ Стоп и разобрать ({livePosed})</button>
-            : <button type="button" data-bb="pose-live" onClick={startLive} disabled={busy} style={btn('rgba(56,189,248,0.15)', 'rgba(56,189,248,0.3)', 'var(--info, #38bdf8)')}>📹 Живая камера</button>
+            ? <button type="button" data-bb="pose-stop" onClick={stopLiveAndAnalyze} className="bb-lab-btn bb-lab-btn--danger"><Icon name="pause" size={16} /> Стоп и разобрать ({livePosed})</button>
+            : <button type="button" data-bb="pose-live" onClick={startLive} disabled={busy} className="bb-lab-btn bb-lab-btn--info"><Icon name="camera" size={16} /> Живая камера</button>
         )}
       </div>
 
       {isNative && (
-        <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, lineHeight: 1.4 }}>
+        <div className="bb-lab-micro bb-lab-mt4">
           АПК: откроется системная камера телефона. Снимите 5 повторов в полный рост — видео покажется на весь экран, разбор появится ниже.
         </div>
       )}
 
       {/* Видео (в карточке — компактно; полный экран — кнопкой) */}
       {source && (
-        <div style={{ marginTop: 6 }} data-bb="pose-video-wrap">
-          <video ref={videoRef} src={source.url} data-bb="pose-video" playsInline muted controls style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: 'var(--bb-tint-000, #000)' }} />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-            <button type="button" data-bb="pose-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.14)', 'rgba(0,230,138,0.35)', ACCENT)}>
-              {busy ? `🔍 Разбор… ${progress}%` : '🔍 Разобрать видео'}
+        <div className="bb-lab-mt6" data-bb="pose-video-wrap">
+          <video ref={videoRef} src={source.url} data-bb="pose-video" playsInline muted controls className="bb-lab-pose-video" />
+          <div className="bb-lab-row bb-lab-mt6">
+            <button type="button" data-bb="pose-analyze" onClick={runAnalysis} disabled={busy} className="bb-lab-btn bb-lab-btn--primary">
+              {busy
+                ? <><Icon name="search" size={16} /> Разбор… {progress}%</>
+                : <><Icon name="search" size={16} /> Разобрать видео</>}
             </button>
-            <button type="button" data-bb="pose-stage-open" onClick={() => setStage('file')} style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.14)', 'var(--text, #fff)')}>⛶ На весь экран</button>
+            <button type="button" data-bb="pose-stage-open" onClick={() => setStage('file')} className="bb-lab-btn bb-lab-btn--sm">
+              <Icon name="eye" size={16} /> На весь экран
+            </button>
           </div>
         </div>
       )}
 
       {busy && (
-        <div role="status" data-bb="pose-progress" style={{ marginTop: 6, fontSize: 11, color: 'var(--info, #38bdf8)' }}>
-          ⏳ {BB_POSE_STATUS_RU.busy} {progress}%
+        <div role="status" data-bb="pose-progress" className="bb-lab-pose-progress bb-lab-mt6">
+          <Icon name="timer" size={16} /> {BB_POSE_STATUS_RU.busy} {progress}%
         </div>
       )}
       {status && (
-        <div role="status" data-bb="pose-status" style={{ marginTop: 6, fontSize: 11, color: ERR }}>
+        <div role="status" data-bb="pose-status" className="bb-lab-pose-status bb-lab-mt6">
           {status}
         </div>
       )}
 
       {lines.length > 0 && (
-        <div data-bb="pose-result" style={{ marginTop: 8, padding: 8, borderRadius: 8, background: 'rgba(0,230,138,0.05)', border: `1px solid ${color}33` }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color }}>
-            📊 {view === 'front' ? 'Фронтально' : 'Сбоку'} · качество: {BB_POSE_QUALITY_RU[result!.quality]}
+        <div data-bb="pose-result" className="bb-lab-pose-result bb-lab-mt6" data-tone={result?.framesPosed === 0 ? 'danger' : result?.quality === 'low' ? 'warn' : 'accent'}>
+          <div className="bb-lab-block-title bb-lab-mb0" data-tone={result?.framesPosed === 0 ? 'danger' : result?.quality === 'low' ? 'warn' : 'accent'}>
+            <Icon name="chart" size={16} /> {view === 'front' ? 'Фронтально' : 'Сбоку'} · качество: {BB_POSE_QUALITY_RU[result!.quality]}
           </div>
-          <ul style={{ margin: '4px 0 0', paddingLeft: 16, fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
+          <ul className="bb-lab-list bb-lab-mt4">
             {lines.map((l, i) => <li key={i}>{l}</li>)}
           </ul>
-          <div style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{BB_POSE_APPLY_NOTE}</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <div className="bb-lab-micro bb-lab-mt4">{BB_POSE_APPLY_NOTE}</div>
+          <div className="bb-lab-row bb-lab-mt6">
             <button
               type="button"
               data-bb="pose-apply"
               onClick={onApply}
               disabled={!canApply || applied}
-              style={btn(applied ? 'rgba(255,255,255,0.04)' : 'rgba(0,230,138,0.14)', 'rgba(0,230,138,0.35)', applied ? 'var(--text-soft, #94a3b8)' : ACCENT)}
-            >{applied ? '✓ Перенесено в скрининг' : '→ В скрининг'}</button>
+              className="bb-lab-btn bb-lab-btn--soft"
+            >{applied ? <><Icon name="check" size={16} /> Перенесено в скрининг</> : '→ В скрининг'}</button>
             <button
               type="button"
               data-bb="pose-copy"
@@ -486,61 +475,61 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
                 try {
                   const text = `Видео-разбор (${view === 'front' ? 'фронтально' : 'сбоку'}): ${lines.join(' · ')}`;
                   const res = await copyOrShareText(text, 'Видео-разбор позы');
-                  flash(res === 'failed' ? 'Не удалось скопировать' : '📋 Скопировано');
+                  flash(res === 'failed' ? 'Не удалось скопировать' : 'Скопировано');
                 } catch { flash('Не удалось скопировать'); }
               }}
-              style={btn('rgba(255,255,255,0.06)', 'rgba(255,255,255,0.12)', 'var(--text, #fff)')}
-            >📋 Копировать</button>
-            {shareMsg && <span role="status" style={{ fontSize: 10, color: 'var(--text, #fff)', alignSelf: 'center' }}>{shareMsg}</span>}
+              className="bb-lab-btn"
+            ><Icon name="file" size={16} /> Копировать</button>
+            {shareMsg && <span role="status" className="bb-lab-pose-share">{shareMsg}</span>}
           </div>
         </div>
       )}
 
-      {/* Полноэкранное видео (портал в body) */}
-      {stage && typeof document !== 'undefined' && ReactDOM.createPortal(
-        <div data-bb="pose-stage" role="dialog" aria-modal="true" aria-label="Видео разбора позы"
-          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'var(--bb-tint-000, #000)', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', paddingTop: 'max(12px, env(safe-area-inset-top))', background: 'linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0))' }}>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {stage === 'live' ? `📹 Камера — кадров с позой: ${livePosed}` : `🎬 ${source?.name || 'Видео приседа'}`}
+      {/* Полноэкранное видео разбора (fixed-оверлей внутри хаба) */}
+      {stage && typeof document !== 'undefined' && (
+        <div data-bb="pose-stage" role="dialog" aria-modal="true" aria-label="Видео разбора позы" className="bb-lab-pose-stage">
+          <div className="bb-lab-pose-stage__head">
+            <div className="bb-lab-pose-stage__title">
+              {stage === 'live' ? `Камера — кадров с позой: ${livePosed}` : (source?.name || 'Видео приседа')}
             </div>
-            <button type="button" data-bb="pose-stage-close" aria-label="Закрыть видео" onClick={closeStage} style={btn('rgba(255,255,255,0.1)', 'rgba(255,255,255,0.2)', 'var(--text, #fff)')}>✕</button>
+            <button type="button" data-bb="pose-stage-close" aria-label="Закрыть видео" onClick={closeStage} className="bb-lab-btn bb-lab-btn--sm"><Icon name="x" size={16} /></button>
           </div>
-          <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="bb-lab-pose-stage__body">
             <video
               ref={stageVideoRef}
               autoPlay
               playsInline
               muted
               controls={stage === 'file'}
-              style={{ width: '100%', height: '100%', objectFit: 'contain', background: 'var(--bb-tint-000, #000)' }}
+              className="bb-lab-pose-stage__video"
             />
             <canvas
               ref={stageCanvasRef}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+              className="bb-lab-pose-stage__canvas"
             />
           </div>
-          <div style={{ padding: 12, paddingBottom: 'max(16px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 8, background: 'linear-gradient(0deg, rgba(0,0,0,0.92), rgba(0,0,0,0))' }}>
+          <div className="bb-lab-pose-stage__foot">
             {status && (
-              <div role="status" style={{ fontSize: 11.5, color: ERR, textAlign: 'center', fontWeight: 700 }}>{status}</div>
+              <div role="status" className="bb-lab-pose-stage__status">{status}</div>
             )}
             {stage === 'live' && (
-              <button type="button" data-bb="pose-stage-stop" onClick={stopLiveAndAnalyze} style={btn('rgba(239,68,68,0.2)', 'rgba(239,68,68,0.4)', 'var(--text, #fff)')}>⏹ Стоп и разобрать</button>
+              <button type="button" data-bb="pose-stage-stop" onClick={stopLiveAndAnalyze} className="bb-lab-btn bb-lab-btn--danger"><Icon name="pause" size={16} /> Стоп и разобрать</button>
             )}
             {stage === 'file' && (
-              <button type="button" data-bb="pose-stage-analyze" onClick={runAnalysis} disabled={busy} style={btn('rgba(0,230,138,0.2)', 'rgba(0,230,138,0.45)', 'var(--text, #fff)')}>
-                {busy ? `⏳ Разбор… ${progress}%` : '🔍 Разобрать видео'}
+              <button type="button" data-bb="pose-stage-analyze" onClick={runAnalysis} disabled={busy} className="bb-lab-btn bb-lab-btn--primary">
+                {busy
+                  ? <><Icon name="timer" size={16} /> Разбор… {progress}%</>
+                  : <><Icon name="search" size={16} /> Разобрать видео</>}
               </button>
             )}
             {lines.length > 0 && (
-              <div style={{ fontSize: 11, color: ACCENT, textAlign: 'center', lineHeight: 1.4 }}>
+              <div className="bb-lab-pose-stage__lines">
                 {lines.slice(0, 3).join(' · ')}
               </div>
             )}
-            <div style={{ fontSize: 10, color: 'var(--text, #fff)', textAlign: 'center', lineHeight: 1.4 }}>{guide.cam} · {guide.dist}</div>
+            <div className="bb-lab-pose-stage__hint">{guide.cam} · {guide.dist}</div>
           </div>
-        </div>,
-        document.body,
+        </div>
       )}
     </div>
   );

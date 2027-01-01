@@ -48,6 +48,42 @@ export const DIAG_STAGE_SHORT_EN: Record<DiagStageId, string> = {
   retest: 'Retest and before/after comparison, not a one-off verdict.',
 };
 
+
+/** Английские подписи 8 подвкладок студии (RU — в `DIAG_STUDIO_TABS`). */
+export const DIAG_TAB_EN: Record<string, string> = {
+  overview: 'Route',
+  cases: 'Cases',
+  bb: 'BB',
+  movement: 'PL · Movement',
+  wl: 'Weightlifting',
+  strongman: 'Strongman',
+  arm: 'Armwrestling',
+  armlift: 'Armlifting',
+};
+
+/** Английские короткие описания направлений (RU — `short` в `DIAG_DIRECTIONS`). */
+export const DIAG_DIRECTION_SHORT_EN: Record<DiagDirectionId, string> = {
+  bb: 'Movements, weak zones, proportions and stimulus',
+  movement: '12 lifts: phases, angles, bar path, VBT',
+  wl: 'Snatch, clean, jerk, basics, VBT/FvR and video',
+  strongman: 'Press, carries, loads, grip, mobility',
+  arm: 'Grip, wrist/rotation, pressure, strength, recovery',
+  armlift: 'Implements, weakest link, cause, correction',
+};
+
+/** Английские подзаголовки направлений (RU — `subtitle` в `DIAG_DIRECTIONS`). */
+export const DIAG_DIRECTION_SUBTITLE_EN: Record<DiagDirectionId, string> = {
+  bb: 'Screening, weak zones, exercise breakdown, stimulus map, proportions and volume · corrections go to the BB plan.',
+  movement:
+    'Movement wizard: pick a lift, mark the phase and limiters — get angles, bar path, speed and targeted corrections.',
+  wl: 'Snatch, clean and jerk phases, basics, VBT/FvR, video, mobility and correction with transfer to the WL constructor.',
+  strongman:
+    'Press, carries, loads, grip/core, mobility, video and correction with transfer to the Strongman constructor.',
+  arm: 'Grip, strength, wrist/rotation, pressure, tendon/recovery and correction with transfer to the Arm constructor.',
+  armlift:
+    'Implement measurements, weakest-link diagnostics, cause, correction and transfer to the Arm constructor.',
+};
+
 /** Перевод строки по текущему locale (чистая функция — для тестов и моделей). */
 export function diagText(locale: Locale, ru: string, en: string): string {
   return locale === 'en' ? en : ru;

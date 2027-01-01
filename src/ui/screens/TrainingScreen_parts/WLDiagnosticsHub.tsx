@@ -4,6 +4,7 @@
  *  + LIMITER-коррекции + траектория/углы вручную (Enode) + apply в StrengthSportConstructor (weightlifting)
  */
 import React, { useMemo, useState, useEffect } from 'react';
+import { Icon, type IconName } from '../../kit/Icon';
 import { WL_WEAKPOINT_LABELS, WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { TA_BIOMECH, diagnoseTAWeakPoint, autoValidateAnglesFromPose, autoOHSFromPose, diagnoseJerkDip } from '../../../engines/strength-sport/strength-sport-biomechanics.engine';
 import { diagnoseBarPath, type BarPathDeviation, BAR_PATH_LABELS } from '../../../engines/strength-sport/strength-sport-diagnostics';
@@ -13,6 +14,7 @@ import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { optimalFvSlopeForPmax, vbtEwma, TA_PEAK_VELOCITY_ZONES, taVthresNorms, computeFvR2, taZoneForVelocity, thresholdForTALift, velocityTypeForLift, diagnoseVelocityLossSS, vbtRecommendationSS } from '../../../engines/strength-sport/strength-sport-vbt.engine';
 import { applyToPlanner } from './planner-bridge';
 import './wl-diag-lab.css';
+import { useDiagT } from './diagnostic-studio-i18n';
 import { isSystemVelocitySuspect } from '../../../engines/strength-sport/strength-sport-ta-velocity-guard.engine';
 import { attemptBaseDivergence, SNATCH_PREDICTORS, CJ_PREDICTORS } from '../../../engines/strength-sport/strength-sport-ta-strength-base.engine';
 import { diagnosePullPhaseProfile } from '../../../engines/strength-sport/strength-sport-ta-pull-phase.engine';
@@ -247,15 +249,15 @@ const DEFAULT_STATE: WLState = {
   annualEndWeek: '',
 };
 
-const TAB_DEFS: Array<{ id: WLTab; label: string; icon: string; desc: string }> = [
-  { id: 'snatch', label: 'Рывок', icon: '🏋️', desc: '5 фаз + углы' },
-  { id: 'clean', label: 'Взятие', icon: '🏋️‍♂️', desc: '3 фазы + ISPP' },
-  { id: 'jerk', label: 'Толчок', icon: '🦾', desc: '3 фазы + drive' },
-  { id: 'aux', label: 'База', icon: '🦵', desc: 'присед/тяги/жим' },
-  { id: 'vbt', label: 'VBT/FvR', icon: '⚡', desc: 'пик-зоны + FvR2' },
-  { id: 'video', label: 'Видео', icon: '📹', desc: 'Траектория/углы вручную' },
-  { id: 'mobility', label: 'Мобильность', icon: '🧘', desc: 'OHS 6 + асимметрия' },
-  { id: 'correction', label: 'Коррекция', icon: '🛠️', desc: 'упражнения + дозы' },
+const TAB_DEFS: Array<{ id: WLTab; label: string; icon: IconName; desc: string }> = [
+  { id: 'snatch', label: 'Рывок', icon: 'kettlebell', desc: '5 фаз + углы' },
+  { id: 'clean', label: 'Взятие', icon: 'dumbbell', desc: '3 фазы + ISPP' },
+  { id: 'jerk', label: 'Толчок', icon: 'zap', desc: '3 фазы + drive' },
+  { id: 'aux', label: 'База', icon: 'layers', desc: 'присед/тяги/жим' },
+  { id: 'vbt', label: 'VBT/FvR', icon: 'activity', desc: 'пик-зоны + FvR2' },
+  { id: 'video', label: 'Видео', icon: 'camera', desc: 'Траектория/углы вручную' },
+  { id: 'mobility', label: 'Мобильность', icon: 'move', desc: 'OHS 6 + асимметрия' },
+  { id: 'correction', label: 'Коррекция', icon: 'target', desc: 'упражнения + дозы' },
 ];
 
 const WL_TAB_PANEL_META: Record<WLTab, { kicker: string; title: string; hint: string }> = {
@@ -306,7 +308,19 @@ export interface WLDiagnosticsHubProps {
   initialTab?: WLTab;
 }
 
+const WL_TAB_EN: Record<string, string> = {
+  snatch: 'Snatch',
+  clean: 'Clean',
+  jerk: 'Jerk',
+  aux: 'Basics',
+  vbt: 'VBT/FvR',
+  video: 'Video',
+  mobility: 'Mobility',
+  correction: 'Correction',
+};
+
 export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }) => {
+  const { t: dgT, locale: dgLocale } = useDiagT();
   const [state, setState] = useState<WLState>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -338,6 +352,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
     initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'snatch',
   );
   const [toast, setToast] = useState<string>('');
+  const [toastTone, setToastTone] = useState<'ok' | 'warn'>('ok');
+  const showToast = (msg: string, tone: 'ok' | 'warn' = 'ok') => { setToastTone(tone); setToast(msg); };
   // Импорт Kinovea CSV удалён 2026-09-27 — новых треков в историю не пишется.
   // Ранее сохранённые треки (loadBarTracking) всё ещё читаются для PCI/тренда.
   // Нонс перечитывания плана ТА из хранилища (инъекция/откат меняют его мимо мемов)
@@ -543,8 +559,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
   }, [progHist, progSexEff, progCycleEff]);
   const takeProgSnapshot = () => {
     if (!progCalc) {
-      setToast('Введи вес + рывок + толчок — снимать нечего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Введи вес + рывок + толчок — снимать нечего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const entry: TAProgressEntry = {
@@ -556,8 +572,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try { saveTAProgress(next); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок ${entry.date}: сумма ${progCalc.total} · Sinclair ${progCalc.sinclair ?? '—'}`);
-    setTimeout(() => setToast(''), 2500);
+    showToast(`Снимок ${entry.date}: сумма ${progCalc.total} · Sinclair ${progCalc.sinclair ?? '—'}`);
+    setTimeout(() => showToast(''), 2500);
   };
 
   const jerkDip = useMemo(() => {
@@ -768,8 +784,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
   const jerkTrend = useMemo(() => { try { return splitJerkTrend(jerkHist); } catch { return null; } }, [jerkHist]);
   const takeJerkSnapshot = () => {
     if (!jerkAsym) {
-      setToast('Введи оба максимума ножниц — снимать нечего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Введи оба максимума ножниц — снимать нечего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const entry: SplitJerkSnapshot = {
@@ -781,8 +797,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try { localStorage.setItem('he_ta_split_jerk_hist', JSON.stringify(next)); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок ножниц ${entry.date} сохранён`);
-    setTimeout(() => setToast(''), 2000);
+    showToast(`Снимок ножниц ${entry.date} сохранён`);
+    setTimeout(() => showToast(''), 2000);
   };
 
   // V4-C: история OHS-скринингов
@@ -807,8 +823,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
   const takePowerSnapshot = () => {
     const w = state.pullPowerW ? parseFloat(state.pullPowerW) : NaN;
     if (!Number.isFinite(w) || w <= 0) {
-      setToast('Введи мощность 2-й тяги (Вт) — снимать нечего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Введи мощность 2-й тяги (Вт) — снимать нечего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const entry = { date: localIsoDate(), watts: Math.round(w) };
@@ -817,12 +833,12 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try { saveTAPullPower(next); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок мощности ${entry.date}: ${entry.watts}Вт`);
-    setTimeout(() => setToast(''), 2000);
+    showToast(`Снимок мощности ${entry.date}: ${entry.watts}Вт`);
+    setTimeout(() => showToast(''), 2000);
   };  const takePhaseSnapshot = () => {
     if (!weakPoints.length) {
-      setToast('Выбери 1-3 слабые фазы — снимать нечего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Выбери 1-3 слабые фазы — снимать нечего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const entry: TAPhaseSnapshot = { date: localIsoDate(), weakPoints: [...weakPoints] };
@@ -831,8 +847,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try { saveTAPhaseHistory(next); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок фаз ${entry.date}: ${entry.weakPoints.join(', ')}`);
-    setTimeout(() => setToast(''), 2000);
+    showToast(`Снимок фаз ${entry.date}: ${entry.weakPoints.join(', ')}`);
+    setTimeout(() => showToast(''), 2000);
   };
   const takeOhsSnapshot = () => {
     const entry: OHSSnapshot = {
@@ -844,8 +860,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try { localStorage.setItem(TA_OHS_HIST_KEY, JSON.stringify(next)); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок OHS ${entry.date}: ${entry.score}/6 сохранён`);
-    setTimeout(() => setToast(''), 2000);
+    showToast(`Снимок OHS ${entry.date}: ${entry.score}/6 сохранён`);
+    setTimeout(() => showToast(''), 2000);
   };
 
   const scoring = useMemo(() => scoreTA({
@@ -863,7 +879,7 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
 
   const score = scoring.score;
   const level = scoring.level;
-  const sColor = level === 'ok' ? 'var(--dl-ok)' : level === 'warn' ? 'var(--dl-warn)' : 'var(--dl-danger)';
+
 
   // E1: аудит текущего плана ТА (he_strength_sport_plan_v1) — покрытие фаз
   // E4: сам план отдельно — для симуляции Δ
@@ -899,8 +915,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       if (arr.includes(wp)) return s;
       return { ...s, [key]: [...arr, wp].slice(0, 2) };
     });
-    setToast(`🎯 Худшая фаза плана: ${wp} — открыта на разбор`);
-    setTimeout(() => setToast(''), 2500);
+    showToast(`Худшая фаза плана: ${wp} — открыта на разбор`);
+    setTimeout(() => showToast(''), 2500);
   };
 
   // E13: IMTP/RFD-профиль (вес: ручной ввод → профиль)
@@ -977,7 +993,7 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       return ymaxVerdict(y, bw, progSexEff);
     } catch { return null; }
   }, [state.yMaxCm, state.progBw, profileWeightKg, progSexEff]);
-  // Wave-0 Э0.7: глиф по факту зоны, а не «⚠» перед вердиктом «в норме весовой»
+  // Wave-0 Э0.7: глиф по факту зоны, а не предупреждение перед вердиктом «в норме весовой»
   const ymaxZone = useMemo(() => {
     try {
       const y = parseFloat(state.yMaxCm);
@@ -1124,14 +1140,14 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
     if (!top.length) return null;
     const pref = (state.preferredCorr || {})[wp];
     return (
-      <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.14)' }}>
-        <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>🏋️ Топ-3 коррекции {pref ? '· ⭐ выбрана' : '· нажми ⭐ — пойдёт первой в план'}</div>
+      <div className="wl-card wl-card--compact wl-card--tip wl-mt-6">
+        <div className="wl-subhead wl-tone-info wl-mb-4"><Icon name="target" size={13} aria-hidden /> Топ-3 коррекции {pref ? '· выбрана' : '· нажми на звезду — пойдёт первой в план'}</div>
         {top.map(c => {
           const d = planData ? simulateTACorrection(planData, { weakPoint: wp, corrId: c.id, sets: c.protocol.sets, reps: c.protocol.reps }) : null;
           return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-            <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={pref === c.id} style={{ minWidth: 44, minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: pref === c.id ? '#3b82f6' : 'transparent', color: pref === c.id ? '#fff' : '#60a5fa', fontSize: 11, fontWeight: 800 }}>{pref === c.id ? '⭐' : '☆'}</button>
-            <div style={{ flex: 1, fontSize: 10, color: '#fff' }}>{c.name} <span style={{ color: '#60a5fa', fontWeight: 700 }}>{c.protocol.sets}×{c.protocol.reps} @{c.protocol.pct}%</span>{d ? <span style={{ color: '#fff' }}> · Δ {d.summary}</span> : null}</div>
+          <div key={c.id} className="wl-row wl-mt-3">
+            <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={pref === c.id} aria-label={`Выбрать ${c.name}`} className="wl-star"><Icon name="star" size={15} aria-hidden /></button>
+            <div className="wl-grow wl-note">{c.name} <span className="wl-inline wl-strong wl-tone-info">{c.protocol.sets}×{c.protocol.reps} @{c.protocol.pct}%</span>{d ? <span className="wl-inline"> · Δ {d.summary}</span> : null}</div>
           </div>
           );
         })}
@@ -1178,13 +1194,13 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
   const handleInjectToPlan = () => {
     const zones = weakPoints.slice(0, 3);
     if (!zones.length) {
-      setToast('Выбери 1-3 слабые фазы — нечего вставлять');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Выбери 1-3 слабые фазы — нечего вставлять');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     if (!planData) {
-      setToast('Нет плана ТА — собери в ТА-конструкторе, потом вставляй коррекции');
-      setTimeout(() => setToast(''), 2500);
+      showToast('Нет плана ТА — собери в ТА-конструкторе, потом вставляй коррекции');
+      setTimeout(() => showToast(''), 2500);
       return;
     }
     const protocols: Record<string, { sets?: number; reps?: number; pct?: number }> = {};
@@ -1223,13 +1239,13 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
         dayMap: specPreview ? specPreview.dayMap : undefined,
       });
     } catch {
-      setToast('Ошибка инъекции — план не тронут');
-      setTimeout(() => setToast(''), 2500);
+      showToast('Ошибка инъекции — план не тронут');
+      setTimeout(() => showToast(''), 2500);
       return;
     }
     if (!r.injected) {
-      setToast(`⊘ Не вставлено (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-      setTimeout(() => setToast(''), 3000);
+      showToast(`Не вставлено (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`, 'warn');
+      setTimeout(() => showToast(''), 3000);
       setState(s => ({ ...s, lastInjectNotes: r.notes || [] }));
       return;
     }
@@ -1241,15 +1257,15 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       const out = j && j.weeksData ? r.plan : { ...(j || {}), plan: r.plan };
       localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(out));
     } catch {
-      setToast('Не влезло в хранилище — очисти старые планы');
-      setTimeout(() => setToast(''), 2500);
+      showToast('Не влезло в хранилище — очисти старые планы');
+      setTimeout(() => showToast(''), 2500);
       return;
     }
     setHasInjectPrev(true);
     setPlanNonce(n => n + 1);
     setState(s => ({ ...s, lastInjectNotes: r.notes || [] }));
-    setToast(`✓ Вставлено коррекций: ${r.injected} (нед: ${r.plan.weeksData.length}, скип-бюджет: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-    setTimeout(() => setToast(''), 3000);
+    showToast(`Вставлено коррекций: ${r.injected} (нед: ${r.plan.weeksData.length}, скип-бюджет: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
+    setTimeout(() => showToast(''), 3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'strength' } as any));
       localStorage.setItem('he_training_planning_track', 'strength');
@@ -1264,50 +1280,51 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
     try {
       if (!rollbackTAPlanInject()) {
         setHasInjectPrev(false);
-        setToast(hadPrev ? 'План пересобран после инъекции — откат недоступен' : 'Снапшота нет — откатывать нечего');
-        setTimeout(() => setToast(''), 2500);
+        showToast(hadPrev ? 'План пересобран после инъекции — откат недоступен' : 'Снапшота нет — откатывать нечего');
+        setTimeout(() => showToast(''), 2500);
         return;
       }
     } catch { /* noop */ }
     setHasInjectPrev(false);
     setPlanNonce(n => n + 1);
-    setToast('↩ План восстановлен до инъекции');
-    setTimeout(() => setToast(''), 2500);
+    showToast('План восстановлен до инъекции');
+    setTimeout(() => showToast(''), 2500);
   };
 
   // E15: календарь спец-блока (.ics)
   const handleExportIcs = () => {
     if (!specPreview || !specPreview.weeks.length) {
-      setToast('Выбери слабые фазы — календарь строить не из чего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Выбери слабые фазы — календарь строить не из чего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const ics = buildTAIcs(specPreview);
     if (!ics) {
-      setToast('Календарь не построен');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Календарь не построен');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     saveTextFileApk(`ta-spec-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8')
       .then((o) => {
-        setToast(
+        showToast(
           o === 'failed'
-            ? '⚠ ICS календарь не сохранён'
+            ? 'ICS календарь не сохранён'
             : `${shareOutcomeLabel(o)} · ICS календарь (${specPreview.totalWeeks} нед)`,
+          o === 'failed' ? 'warn' : 'ok',
         );
-        setTimeout(() => setToast(''), 2000);
+        setTimeout(() => showToast(''), 2000);
       })
       .catch(() => {
-        setToast('⚠ ICS календарь не сохранён');
-        setTimeout(() => setToast(''), 2000);
+        showToast('ICS календарь не сохранён', 'warn');
+        setTimeout(() => showToast(''), 2000);
       });
   };
 
   // E16: годовой синк (overlay своим ключом, чужой annual не трогаем)
   const handleAnnualSync = () => {
     if (!specPreview || !specPreview.weeks.length) {
-      setToast('Выбери слабые фазы — синкать нечего');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Выбери слабые фазы — синкать нечего');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
     const start = parseInt(state.annualStartWeek, 10);
@@ -1319,18 +1336,18 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       : undefined;
     const weeks = buildTAAnnualOverlay(specPreview, { startWeek, ...(totalYearWeeks != null ? { totalYearWeeks } : {}) });
     if (!weeks || !saveTAAnnualOverlay(weeks, startWeek)) {
-      setToast('Годовой синк не записан');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Годовой синк не записан');
+      setTimeout(() => showToast(''), 2000);
       return;
     }
-    setToast(`📦 Оверлей ТА сохранён локально: нед ${startWeek}–${startWeek + weeks.length - 1} · he_ta_annual_sync_v1. Годовой план из циклов читает его: фокус-недели попадут в блоки года при сборке.`);
-    setTimeout(() => setToast(''), 2500);
+    showToast(`Оверлей ТА сохранён локально: нед ${startWeek}–${startWeek + weeks.length - 1} · he_ta_annual_sync_v1. Годовой план из циклов читает его: фокус-недели попадут в блоки года при сборке.`);
+    setTimeout(() => showToast(''), 2500);
   };
 
   const applyToConstructor = () => {
     if (weakPoints.length === 0) {
-      setToast('Слабые фазы не выбраны — нечего применять');
-      setTimeout(() => setToast(''), 2500);
+      showToast('Слабые фазы не выбраны — нечего применять');
+      setTimeout(() => showToast(''), 2500);
       return;
     }
     // Include numeric biomech + scoring metadata for builder
@@ -1385,8 +1402,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       } as any,
       source: 'intellectual',
     });
-    setToast(`✓ Применено в ТА-конструктор: ${weakPoints.map(w => WL_WEAKPOINT_LABELS[w] || w).join(', ')} (score ${score})`);
-    setTimeout(() => setToast(''), 3000);
+    showToast(`Применено в ТА-конструктор: ${weakPoints.map(w => WL_WEAKPOINT_LABELS[w] || w).join(', ')} (score ${score})`);
+    setTimeout(() => showToast(''), 3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'strength' } as any));
       localStorage.setItem('he_training_planning_track', 'strength');
@@ -1409,12 +1426,12 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       else p.personal = personal;
       localStorage.setItem('he_profile_v2', JSON.stringify(p));
       try { window.dispatchEvent(new CustomEvent('profile-updated')); } catch {}
-      setToast('✓ Размах/плечи → профиль');
-      setTimeout(() => setToast(''), 2000);
+      showToast('Размах/плечи → профиль');
+      setTimeout(() => showToast(''), 2000);
     } catch {
       // Wave-0 Э0.4: был пустой catch — пользователь не видел, что запись в профиль не вышла
-      setToast('⚠ Не записано в профиль — хранилище переполнено');
-      setTimeout(() => setToast(''), 3000);
+      showToast('Не записано в профиль — хранилище переполнено', 'warn');
+      setTimeout(() => showToast(''), 3000);
     }
   };
 
@@ -1441,12 +1458,12 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       p.settings.training.mobilityRestrictions = uniq;
       localStorage.setItem('he_profile_v2', JSON.stringify(p));
       try { window.dispatchEvent(new CustomEvent('profile-updated')); } catch {}
-      setToast(`✓ Мобильность ${uniq.join(', ') || 'OK'} → профиль (учтётся в ТА-плане)`);
-      setTimeout(() => setToast(''), 2500);
+      showToast(`Мобильность ${uniq.join(', ') || 'OK'} → профиль (учтётся в ТА-плане)`);
+      setTimeout(() => showToast(''), 2500);
     } catch {
       // Wave-0 Э0.4: был пустой catch при обещании «учтётся в ТА-плане»
-      setToast('⚠ Ограничения НЕ записаны в профиль — они не учтутся в плане');
-      setTimeout(() => setToast(''), 3500);
+      showToast('Ограничения НЕ записаны в профиль — они не учтутся в плане', 'warn');
+      setTimeout(() => showToast(''), 3500);
     }
   };
 
@@ -1487,9 +1504,9 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       try {
         if (ohsRiskRank) {
           const parts: string[] = [];
-          if (ohsRiskRank.high.length) parts.push(`🔴 ${ohsRiskRank.high.join(', ')}`);
-          if (ohsRiskRank.med.length) parts.push(`🟡 ${ohsRiskRank.med.join(', ')}`);
-          if (ohsRiskRank.low.length) parts.push(`🟢 ${ohsRiskRank.low.join(', ')}`);
+          if (ohsRiskRank.high.length) parts.push(`высокий риск: ${ohsRiskRank.high.join(', ')}`);
+          if (ohsRiskRank.med.length) parts.push(`средний риск: ${ohsRiskRank.med.join(', ')}`);
+          if (ohsRiskRank.low.length) parts.push(`низкий риск: ${ohsRiskRank.low.join(', ')}`);
           if (parts.length) hubNotes.push(`OHS риск: ${parts.join(' · ')}`);
         }
       } catch { /* noop */ }
@@ -1564,16 +1581,16 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
     try {
       const html = buildWLDiagnosticsHtml(exportSnap());
       const o = await saveTextFileApk(`ta-diagnostics-${localIsoDate()}.html`, html, 'text/html;charset=utf-8');
-      setToast(shareOutcomeLabel(o));
-      setTimeout(() => setToast(''), 2000);
-    } catch { setToast('⚠ HTML не собран'); setTimeout(() => setToast(''), 2000); }
+      showToast(shareOutcomeLabel(o), o === 'failed' ? 'warn' : 'ok');
+      setTimeout(() => showToast(''), 2000);
+    } catch { showToast('HTML не собран', 'warn'); setTimeout(() => showToast(''), 2000); }
   };
   const handleExportCsv = async () => {
     try {
       const o = await saveCsvApk(`ta-diagnostics-${localIsoDate()}.csv`, buildWLCsv(exportSnap()));
-      setToast(shareOutcomeLabel(o));
-      setTimeout(() => setToast(''), 2000);
-    } catch { setToast('⚠ CSV не собран'); setTimeout(() => setToast(''), 2000); }
+      showToast(shareOutcomeLabel(o), o === 'failed' ? 'warn' : 'ok');
+      setTimeout(() => showToast(''), 2000);
+    } catch { showToast('CSV не собран', 'warn'); setTimeout(() => showToast(''), 2000); }
   };
 
   // V4-C: печать сводки (то же HTML, что в экспорте; W6: APK-шапка со скором)
@@ -1585,11 +1602,11 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
         buildWLDiagnosticsHtml(exportSnap(), { apkHeader: true }),
         `ta-diagnostics-${localIsoDate()}.html`,
       );
-      setToast(shareOutcomeLabel(o));
-      setTimeout(() => setToast(''), 2500);
+      showToast(shareOutcomeLabel(o), o === 'failed' ? 'warn' : 'ok');
+      setTimeout(() => showToast(''), 2500);
     } catch {
-      setToast('Печать недоступна — скачай HTML');
-      setTimeout(() => setToast(''), 2500);
+      showToast('Печать недоступна — скачай HTML');
+      setTimeout(() => showToast(''), 2500);
     }
   };
 
@@ -1616,87 +1633,87 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
   }, [weakPoints]);
 
   return (
-    <div className="dl-hub train-wldiag">
+    <div className="wl-lab train-wldiag">
       {/* Header */}
-      <header className="dl-hero wl-hero">
-        <div className="dl-hero-top">
-          <div className="dl-hero-icon" aria-hidden="true">🏋️</div>
-          <div className="dl-hero-copy">
-            <div className="dl-eyebrow">Тяжёлая атлетика · хаб движения PRO</div>
-            <h3 className="dl-title">ТА-диагностика — хаб движения PRO</h3>
-            <p className="dl-desc">Рывок 5 фаз + взятие 3 + толчок 3 + база 5 × числовые углы + bar path PRO (Vorobyev типы, SRD) + VBT пиковые зоны + FvR2 + OHS 6 + траектория/углы вручную.</p>
+      <header className="wl-hero">
+        <div className="wl-hero-top">
+          <div className="wl-hero-icon" aria-hidden="true"><Icon name="kettlebell" size={22} aria-hidden /></div>
+          <div className="wl-hero-copy">
+            <div className="wl-eyebrow">Тяжёлая атлетика · хаб движения PRO</div>
+            <div className="wl-title" role="heading" aria-level={3}>{dgT('ТА-диагностика — хаб движения PRO', 'Weightlifting diagnostics — movement PRO hub')}</div>
+            <p className="wl-desc">Рывок 5 фаз + взятие 3 + толчок 3 + база 5 × числовые углы + bar path PRO (Vorobyev типы, SRD) + VBT пиковые зоны + FvR2 + OHS 6 + траектория/углы вручную.</p>
           </div>
-          <div className="dl-hero-side">
-            <div className="dl-score">
-              <div className="wl-score-ring" style={{ background: `conic-gradient(${sColor} ${score}%, var(--dl-line) 0)` }}>{score}</div>
-              <div className="dl-score-sub wl-score-level" data-level={level}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
+          <div className="wl-hero-side">
+            <div className="wl-score">
+              <div className="wl-score-ring" data-level={level}>{score}</div>
+              <div className="wl-score-sub wl-score-level" data-level={level}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
             </div>
           </div>
         </div>
-        <div className="dl-chips wl-hero-chips" aria-label="Сводка ТА-диагностики">
-          <span className={`dl-chip ${acwr?.zone === 'dangerous' ? 'dl-chip--danger' : acwr?.zone === 'caution' ? 'dl-chip--warn' : acwr ? 'dl-chip--ok' : ''}`}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span className={`dl-chip ${weakPoints.length ? 'dl-chip--accent' : ''}`}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая фаза', 'слабые фазы', 'слабых фаз']) : 'баланс'}</span>
-          <span className={`dl-chip ${state.barPath ? 'dl-chip--warn' : ''}`}>{state.barPath ? BAR_PATH_LABELS[state.barPath as BarPathDeviation] : 'bar path —'}</span>
-          <span className={`dl-chip ${vbtZone ? 'dl-chip--ok' : ''}`}>{vbtZone ? `VBT ${vbtZone}` : 'VBT —'}</span>
-          <span className={`dl-chip ${ohs.level === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
-          {scoring.floors.length > 0 && <span className="dl-chip dl-chip--danger">floor: {scoring.floors[0]}</span>}
+        <div className="wl-chips wl-hero-chips" aria-label="Сводка ТА-диагностики">
+          <span className={`wl-chip ${acwr?.zone === 'dangerous' ? 'wl-chip--danger' : acwr?.zone === 'caution' ? 'wl-chip--warn' : acwr ? 'wl-chip--ok' : ''}`}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? <span className="wl-dot" data-tone={acwr.zone === 'dangerous' ? 'danger' : acwr.zone === 'caution' ? 'warn' : 'ok'} aria-hidden="true" /> : ''}</span>
+          <span className={`wl-chip ${weakPoints.length ? 'wl-chip--accent' : ''}`}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая фаза', 'слабые фазы', 'слабых фаз']) : 'баланс'}</span>
+          <span className={`wl-chip ${state.barPath ? 'wl-chip--warn' : ''}`}>{state.barPath ? BAR_PATH_LABELS[state.barPath as BarPathDeviation] : 'bar path —'}</span>
+          <span className={`wl-chip ${vbtZone ? 'wl-chip--ok' : ''}`}>{vbtZone ? `VBT ${vbtZone}` : 'VBT —'}</span>
+          <span className={`wl-chip ${ohs.level === 'ok' ? 'wl-chip--ok' : 'wl-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
+          {scoring.floors.length > 0 && <span className="wl-chip wl-chip--danger">floor: {scoring.floors[0]}</span>}
         </div>
-        {diaryWeaks.length > 0 && <div className="wl-hero-line">📓 Дневник группы: {diaryWeaks.map(w => `${w.label} ${w.deltaPct}%`).join(', ')}</div>}
-        {diaryPhases.length > 0 && <div className="wl-hero-line">📓 Дневник фазы (reps≤2 → max moment, 3-5 → mid): {diaryPhases.map(wp => WL_WEAKPOINT_LABELS[wp as WLWeakPoint] || wp).join(' · ')} <span>(phaseForReps)</span></div>}
-        <div className="dl-callout wl-hero-hint"><span>Выбери слабые фазы (числовые углы + биомеханика) + bar path с метриками (SRD 4/6см) + VBT/FvR2 → получи RSS-скор, verification и точечные коррекции. Кнопка <b>«Применить в ТА-конструктор»</b> отправит фазы с biomech в планировщик (mode:weightlifting).</span></div>
-        {limiterForPhase.length > 0 && <div className="dl-callout dl-callout--accent"><span>💡 Лимитеры для {WL_WEAKPOINT_LABELS[weakPoints[0]]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
-        {toast && <div className={`dl-callout wl-toast ${toast.startsWith('⚠') || toast.startsWith('⊘') ? 'dl-callout--warn' : 'dl-callout--ok'}`} role="status"><span>{toast}</span></div>}
+        {diaryWeaks.length > 0 && <div className="wl-hero-line"><Icon name="notebook" size={14} aria-hidden /> Дневник группы: {diaryWeaks.map(w => `${w.label} ${w.deltaPct}%`).join(', ')}</div>}
+        {diaryPhases.length > 0 && <div className="wl-hero-line"><Icon name="notebook" size={14} aria-hidden /> Дневник фазы (reps≤2 → max moment, 3-5 → mid): {diaryPhases.map(wp => WL_WEAKPOINT_LABELS[wp as WLWeakPoint] || wp).join(' · ')} <span>(phaseForReps)</span></div>}
+        <div className="wl-callout wl-hero-hint"><span>Выбери слабые фазы (числовые углы + биомеханика) + bar path с метриками (SRD 4/6см) + VBT/FvR2 → получи RSS-скор, verification и точечные коррекции. Кнопка <b>«Применить в ТА-конструктор»</b> отправит фазы с biomech в планировщик (mode:weightlifting).</span></div>
+        {limiterForPhase.length > 0 && <div className="wl-callout wl-callout--accent"><span><Icon name="info" size={14} aria-hidden /> Лимитеры для {WL_WEAKPOINT_LABELS[weakPoints[0]]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
+        {toast && <div className={`wl-callout wl-toast ${toastTone === 'warn' ? 'wl-callout--warn' : 'wl-callout--ok'}`} role="status"><span>{toast}</span></div>}
       </header>
 
       {/* Tabs */}
-      <div className="dl-tabs wl-tabs" role="group" aria-label="Модули ТА-диагностики">
+      <div className="wl-tabs" role="group" aria-label={dgT('Модули ТА-диагностики', 'Weightlifting diagnostic modules')}>
         {TAB_DEFS.map(t => (
-          <button type="button" key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} className={`dl-tab ${tab === t.id ? 'is-active' : ''}`} style={{ minHeight: 44 }}>
-            {t.icon} {t.label}
+          <button type="button" key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} className={`wl-tab ${tab === t.id ? 'is-active' : ''}`}>
+            <Icon name={t.icon} size={16} aria-hidden /> {dgLocale === 'en' ? WL_TAB_EN[t.id] ?? t.label : t.label}
           </button>
         ))}
       </div>
 
-      <div className="dl-actionbar wl-applybar">
-        <div className="dl-actionbar__grow wl-applybar-copy">
-          <div className="dl-kicker">Мост в конструктор</div>
+      <div className="wl-actionbar wl-applybar">
+        <div className="wl-actionbar-grow wl-applybar-copy">
+          <div className="wl-kicker">Мост в конструктор</div>
           <p className="wl-applybar-hint">Выбранные фазы, причины и коррекции уходят в ТА-конструктор (weightlifting).</p>
         </div>
-        <button type="button" data-wl="apply" onClick={applyToConstructor} className="dl-btn dl-btn--primary wl-apply-btn" style={{ minHeight: 44 }}>→ Применить в ТА-конструктор</button>
+        <button type="button" data-wl="apply" onClick={applyToConstructor} className="wl-btn wl-btn--primary wl-apply-btn">→ Применить в ТА-конструктор</button>
       </div>
 
-      <section className="dl-panel wl-panel" aria-label={`Модуль: ${WL_TAB_PANEL_META[tab].title}`}>
-        <div className="dl-panel__head wl-panel-head">
+      <section className="wl-panel" aria-label={`Модуль: ${WL_TAB_PANEL_META[tab].title}`}>
+        <div className="wl-panel-head">
           <div className="wl-panel-head-copy">
-            <div className="dl-kicker">{WL_TAB_PANEL_META[tab].kicker}</div>
-            <h4 className="dl-panel-title">{WL_TAB_PANEL_META[tab].title}</h4>
-            <p className="dl-panel-hint">{WL_TAB_PANEL_META[tab].hint}</p>
+            <div className="wl-kicker">{WL_TAB_PANEL_META[tab].kicker}</div>
+            <div className="wl-panel-title" role="heading" aria-level={4}>{WL_TAB_PANEL_META[tab].title}</div>
+            <p className="wl-panel-hint">{WL_TAB_PANEL_META[tab].hint}</p>
           </div>
         </div>
         {tab === 'snatch' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">Рывок — 5 фаз (числовые углы + биомеханика)</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div className="wl-section-title">Рывок — 5 фаз (числовые углы + биомеханика)</div>
+            <div className="wl-row wl-mb-8">
               {(['snatch_off_floor', 'snatch_mid', 'snatch_pull_under', 'snatch_catch', 'snatch_overhead'] as WLWeakPoint[]).map(wp => (
-                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('snatch', wp)} aria-pressed={state.snatchWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.snatchWeak.includes(wp) ? '#3b82f6' : '#1f3a5f', background: state.snatchWeak.includes(wp) ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.snatchWeak.includes(wp) ? '#3b82f6' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('snatch', wp)} aria-pressed={state.snatchWeak.includes(wp)} className="wl-pill">{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.snatchWeak.map(wp => {
               const bio = diagnoseTAWeakPoint(wp);
               return (
-                <div key={wp} style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{WL_WEAKPOINT_LABELS[wp]} <span style={{ color: '#fff' }}>· {bio?.joint} {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}° · {bio?.keyJoint}</span></div>
-                  <div style={{ fontSize: 10, color: '#fff' }}>{bio?.weakMuscles.join(', ')} {bio?.references.join(' · ') ? `· ${bio?.references.join(', ')}` : ''}</div>
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 4, lineHeight: 1.4 }}>{bio?.biomechanicalReason}</div>
-                  <div style={{ fontSize: 11, color: '#5ee', marginTop: 4 }}>{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')} {bio?.loadCues ? `· ${bio?.loadCues}` : ''}</div>
-                  {(() => { const c = causeFor(wp); return c ? <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔍 Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
+                <div key={wp} className="wl-card wl-mb-6">
+                  <div className="wl-subhead">{WL_WEAKPOINT_LABELS[wp]} <span className="wl-inline">· {bio?.joint} {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}° · {bio?.keyJoint}</span></div>
+                  <div className="wl-note">{bio?.weakMuscles.join(', ')} {bio?.references.join(' · ') ? `· ${bio?.references.join(', ')}` : ''}</div>
+                  <div className="wl-note wl-mt-4">{bio?.biomechanicalReason}</div>
+                  <div className="wl-note wl-tone-info wl-mt-4">{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')} {bio?.loadCues ? `· ${bio?.loadCues}` : ''}</div>
+                  {(() => { const c = causeFor(wp); return c ? <div className="wl-note wl-tone-warn wl-mt-4"><Icon name="search" size={13} aria-hidden /> Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
                   {top3Block(wp)}
                 </div>
               );
             })}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>Bar path — рывок (Vorobyev типы + метрики)</div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead">Bar path — рывок (Vorobyev типы + метрики)</div>
+              <div className="wl-row wl-mt-6">
                 <PopupSelect label="Движение" value={state.barLift} onChange={v => setState(s => ({ ...s, barLift: v }))} options={[
                   { id: 'snatch', label: 'Рывок' }, { id: 'clean', label: 'Взятие' }, { id: 'jerk', label: 'Толчок' }, { id: 'squat', label: 'Присед' },
                 ]} />
@@ -1705,11 +1722,11 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                   { id: 'forward', label: 'Уход вперёд' }, { id: 'backward', label: 'Уход назад' }, { id: 'loop', label: 'Петля' },
                   { id: 'early_pull', label: 'Ранняя тяга' }, { id: 'soft_lockout', label: 'Мягкий замок' },
                 ]} />
-                <input data-wl="num" placeholder="xLoop см" value={state.xLoopCm} onChange={e => setState(s => ({ ...s, xLoopCm: e.target.value }))} style={{ width: 84, minHeight: 44, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16 }} />
-                <input data-wl="num" placeholder="vmax м/с" value={state.peakVelMs} onChange={e => setState(s => ({ ...s, peakVelMs: e.target.value }))} style={{ width: 84, minHeight: 44, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16 }} />
+                <input data-wl="num" placeholder="xLoop см" value={state.xLoopCm} onChange={e => setState(s => ({ ...s, xLoopCm: e.target.value }))} className="wl-input wl-input--narrow" />
+                <input data-wl="num" placeholder="vmax м/с" value={state.peakVelMs} onChange={e => setState(s => ({ ...s, peakVelMs: e.target.value }))} className="wl-input wl-input--narrow" />
               </div>
-              {barPathDiag?.weak && <div style={{ fontSize: 11, color: '#f59e0b', marginTop: 6 }}>→ {WL_WEAKPOINT_LABELS[barPathDiag.weak]} · {barPathDiag.corrections.join(' · ')}</div>}
-              {barMetricsDiag && <div style={{ fontSize: 10, color: barMetricsDiag.severity === 'ok' ? '#22c55e' : barMetricsDiag.severity === 'warn' ? '#f59e0b' : '#ef4444', marginTop: 4 }}>{barMetricsDiag.text} {barMetrics?.xLoop ? `(SRD ${isRealChange(barMetrics.xLoop) ? 'реально' : 'в пределах шума'})` : ''}</div>}
+              {barPathDiag?.weak && <div className="wl-note wl-tone-warn wl-mt-6">→ {WL_WEAKPOINT_LABELS[barPathDiag.weak]} · {barPathDiag.corrections.join(' · ')}</div>}
+              {barMetricsDiag && <div className={`wl-note wl-mt-4 ${(barMetricsDiag.severity === 'ok' ? 'wl-tone-ok' : (barMetricsDiag.severity === 'warn' ? 'wl-tone-warn' : 'wl-tone-danger'))}`}>{barMetricsDiag.text} {barMetrics?.xLoop ? `(SRD ${isRealChange(barMetrics.xLoop) ? 'реально' : 'в пределах шума'})` : ''}</div>}
               {(() => {
                 try {
                   if (!barMetricsDiag || barMetricsDiag.severity === 'ok') return null;
@@ -1719,9 +1736,9 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                   const uniq = [...new Set(names)].slice(0, 3);
                   if (!uniq.length) return null;
                   return (
-                    <div data-wl="corrective-snatch" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
-                      🛠️ Петля → ошибка: {t.tags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
-                      <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                    <div data-wl="corrective-snatch" className="wl-card wl-card--tip wl-note wl-mt-6">
+                      <Icon name="target" size={13} aria-hidden /> Петля → ошибка: {t.tags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
+                      <button type="button" onClick={() => setTab('correction')} className="wl-btn wl-btn--info wl-btn--block wl-mt-6">→ Открыть Коррекцию</button>
                     </div>
                   );
                 } catch { return null; }
@@ -1730,106 +1747,106 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 const liftKey = ((state.barLift as string) || 'snatch') as keyof typeof TA_PEAK_VELOCITY_ZONES;
                 const hasZone = Boolean(TA_PEAK_VELOCITY_ZONES[liftKey] ?? TA_PEAK_VELOCITY_ZONES.snatch);
                 return (
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
+                  <div className="wl-note wl-mt-4">
                     Метрика: xLoop {videoQuality.flag === 'rough' ? '≈' : ''}{barMetrics.xLoop}см yMax {barMetrics.yMax}см vmax {barMetrics.vMax} м/с{' '}
                     {hasZone ? `· зона ${taZoneForVelocity(barMetrics.vMax, liftKey as any)}` : ''}
                   </div>
                 );
               })()}
-              {ymaxNote && <div data-wl="ymax-norm" data-wl-zone={ymaxZone} style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>{ymaxZone === 'ok' ? '📏' : '⚠️'} {ymaxNote}</div>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 10, color: '#fff' }}>Уход, мс<br /><input data-wl="turnover" value={state.turnoverMs} onChange={e => setState(s => ({ ...s, turnoverMs: e.target.value }))} placeholder="420" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Сед, колено °<br /><input data-wl="turnover" value={state.catchKneeDeg} onChange={e => setState(s => ({ ...s, catchKneeDeg: e.target.value }))} placeholder="75" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Мощн. 2-й тяги, Вт<br /><input data-wl="turnover" value={state.pullPowerW} onChange={e => setState(s => ({ ...s, pullPowerW: e.target.value }))} placeholder="1800" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+              {ymaxNote && <div data-wl="ymax-norm" data-wl-zone={ymaxZone} className="wl-note wl-mt-4">{ymaxZone === 'ok' ? <Icon name="ruler" size={13} aria-hidden /> : <Icon name="alertTriangle" size={13} aria-hidden />} {ymaxNote}</div>}
+              <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+                <label className="wl-field">Уход, мс<br /><input data-wl="turnover" value={state.turnoverMs} onChange={e => setState(s => ({ ...s, turnoverMs: e.target.value }))} placeholder="420" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Сед, колено °<br /><input data-wl="turnover" value={state.catchKneeDeg} onChange={e => setState(s => ({ ...s, catchKneeDeg: e.target.value }))} placeholder="75" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Мощн. 2-й тяги, Вт<br /><input data-wl="turnover" value={state.pullPowerW} onChange={e => setState(s => ({ ...s, pullPowerW: e.target.value }))} placeholder="1800" className="wl-mt-4 wl-input" /></label>
               </div>
-              {turnoverNote && <div data-wl="turnover-note" style={{ fontSize: 10, color: turnoverNote.overpull ? '#f59e0b' : '#22c55e', marginTop: 4 }}>🌀 {turnoverNote.text}</div>}
-              {pullBalanceNote && <div data-wl="pull-balance" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>⚖️ {pullBalanceNote}</div>}
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
-                <button type="button" data-wl="power-snap" onClick={takePowerSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.2)', color: '#f59e0b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>⚡ Снимок мощности</button>
-                {powerTrend ? <span data-wl="power-trend" style={{ fontSize: 10, color: '#fff' }}>{powerTrend.text}</span> : <span style={{ fontSize: 10, color: '#fff' }}>2+ замера покажут динамику Вт</span>}
+              {turnoverNote && <div data-wl="turnover-note" className={`wl-note wl-mt-4 ${(turnoverNote.overpull ? 'wl-tone-warn' : 'wl-tone-ok')}`}><Icon name="refresh" size={13} aria-hidden /> {turnoverNote.text}</div>}
+              {pullBalanceNote && <div data-wl="pull-balance" className="wl-note wl-mt-4"><Icon name="scale" size={13} aria-hidden /> {pullBalanceNote}</div>}
+              <div className="wl-row wl-mt-6">
+                <button type="button" data-wl="power-snap" onClick={takePowerSnapshot} className="wl-btn wl-btn--warn"><Icon name="zap" size={14} aria-hidden /> Снимок мощности</button>
+                {powerTrend ? <span data-wl="power-trend" className="wl-inline">{powerTrend.text}</span> : <span className="wl-inline">2+ замера покажут динамику Вт</span>}
               </div>
-              {profileSex === 'female' && <div style={{ fontSize: 10, color: '#f9a8d4', marginTop: 4 }}>♀ Норма фазы по уровню ({femaleLevelOf(taLevel)}): финал-ускорение {femalePhaseNorm(femaleLevelOf(taLevel)).finalAccS.join('–')}с · таз {femalePhaseNorm(femaleLevelOf(taLevel)).hipAmortDeg.join('–')}° (Slobozhanskyi 2025)</div>}
+              {profileSex === 'female' && <div className="wl-note wl-tone-info wl-mt-4">Норма фазы по уровню ({femaleLevelOf(taLevel)}): финал-ускорение {femalePhaseNorm(femaleLevelOf(taLevel)).finalAccS.join('–')}с · таз {femalePhaseNorm(femaleLevelOf(taLevel)).hipAmortDeg.join('–')}° (Slobozhanskyi 2025)</div>}
               {profileSex === 'female' && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
-                  <label style={{ fontSize: 10, color: '#fff' }}>Финал-ускорение, с<br /><input data-wl="fem-fact" value={state.femFinalAcc} onChange={e => setState(s => ({ ...s, femFinalAcc: e.target.value }))} placeholder="0.95" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                  <label style={{ fontSize: 10, color: '#fff' }}>Таз в амортизации, °<br /><input data-wl="fem-fact" value={state.femHipDeg} onChange={e => setState(s => ({ ...s, femHipDeg: e.target.value }))} placeholder="136" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+                <div className="wl-grid wl-grid--2 wl-mt-6">
+                  <label className="wl-field">Финал-ускорение, с<br /><input data-wl="fem-fact" value={state.femFinalAcc} onChange={e => setState(s => ({ ...s, femFinalAcc: e.target.value }))} placeholder="0.95" className="wl-mt-4 wl-input" /></label>
+                  <label className="wl-field">Таз в амортизации, °<br /><input data-wl="fem-fact" value={state.femHipDeg} onChange={e => setState(s => ({ ...s, femHipDeg: e.target.value }))} placeholder="136" className="wl-mt-4 wl-input" /></label>
                 </div>
               )}
-              {femVerdict && <div data-wl="fem-verdict" style={{ fontSize: 10, color: femVerdict.startsWith('✓') ? '#22c55e' : '#f59e0b', marginTop: 4 }}>{femVerdict}</div>}
+              {femVerdict && <div data-wl="fem-verdict" className={`wl-note wl-mt-4 ${(femVerdict.startsWith('\u2713') ? 'wl-tone-ok' : 'wl-tone-warn')}`}>{femVerdict}</div>}
             </div>
           </div>
         )}
 
         {tab === 'clean' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">Взятие — 3 фазы + ISPP (предиктор 81%)</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div className="wl-section-title">Взятие — 3 фазы + ISPP (предиктор 81%)</div>
+            <div className="wl-row wl-mb-8">
               {(['clean_off_floor', 'clean_mid', 'clean_catch'] as WLWeakPoint[]).map(wp => (
-                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('clean', wp)} aria-pressed={state.cleanWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.cleanWeak.includes(wp) ? '#22c55e' : '#1f3a5f', background: state.cleanWeak.includes(wp) ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.cleanWeak.includes(wp) ? '#22c55e' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('clean', wp)} aria-pressed={state.cleanWeak.includes(wp)} className="wl-pill">{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.cleanWeak.map(wp => {
               const bio = diagnoseTAWeakPoint(wp);
               return (
-                <div key={wp} style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{WL_WEAKPOINT_LABELS[wp]} <span style={{ color: '#fff' }}>· {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}°</span></div>
-                  <div style={{ fontSize: 10, color: '#fff' }}>{bio?.weakMuscles.join(', ')}</div>
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>{bio?.biomechanicalReason}</div>
-                  <div style={{ fontSize: 11, color: '#5ee' }}>{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')}</div>
-                  {(() => { const c = causeFor(wp); return c ? <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔍 Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
+                <div key={wp} className="wl-card wl-mb-6">
+                  <div className="wl-subhead">{WL_WEAKPOINT_LABELS[wp]} <span className="wl-inline">· {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}°</span></div>
+                  <div className="wl-note">{bio?.weakMuscles.join(', ')}</div>
+                  <div className="wl-note wl-mt-4">{bio?.biomechanicalReason}</div>
+                  <div className="wl-note wl-tone-info">{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')}</div>
+                  {(() => { const c = causeFor(wp); return c ? <div className="wl-note wl-tone-warn wl-mt-4"><Icon name="search" size={13} aria-hidden /> Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
                   {top3Block(wp)}
                 </div>
               );
             })}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>IMTP кг<br /><input value={state.imtpKg} onChange={e => setState(s => ({ ...s, imtpKg: e.target.value }))} placeholder="250" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>ISPP кг<br /><input value={state.isppKg} onChange={e => setState(s => ({ ...s, isppKg: e.target.value }))} placeholder="220" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-grid wl-grid--2 wl-grid--gap8 wl-mt-8">
+              <label className="wl-field">IMTP кг<br /><input value={state.imtpKg} onChange={e => setState(s => ({ ...s, imtpKg: e.target.value }))} placeholder="250" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">ISPP кг<br /><input value={state.isppKg} onChange={e => setState(s => ({ ...s, isppKg: e.target.value }))} placeholder="220" className="wl-mt-4 wl-input" /></label>
             </div>
-            {isppRatio != null && <div style={{ fontSize: 10, color: isppRatio < 0.85 ? '#f59e0b' : '#22c55e', marginTop: 4 }}>ISPP/IMTP {(isppRatio * 100).toFixed(0)}% {isppRatio < 0.85 ? '— слабый отрыв (приоритет дефицит)' : '— норма'}</div>}
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>ISPP предиктор 81% дисп. рывка/толчка (Essex). Норма ISPP ≥85% IMTP.</div>
+            {isppRatio != null && <div className={`wl-note wl-mt-4 ${(isppRatio < 0.85 ? 'wl-tone-warn' : 'wl-tone-ok')}`}>ISPP/IMTP {(isppRatio * 100).toFixed(0)}% {isppRatio < 0.85 ? '— слабый отрыв (приоритет дефицит)' : '— норма'}</div>}
+            <div className="wl-note wl-mt-4">ISPP предиктор 81% дисп. рывка/толчка (Essex). Норма ISPP ≥85% IMTP.</div>
             {pullPhase.weakestSubPhase !== 'unknown' && (
-              <div data-wl="pull-phase" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
-                <div style={{ fontSize: 10, color: '#fff' }}>🔬 Тяга: слабее {pullPhase.weakestSubPhase === 'first' ? 'первая (изометрия)' : pullPhase.weakestSubPhase === 'second' ? 'вторая (скорость)' : 'передача (transition)'} — {pullPhase.text}</div>
+              <div data-wl="pull-phase" className="wl-card wl-card--tip wl-mt-6">
+                <div className="wl-note"><Icon name="flask" size={13} aria-hidden /> Тяга: слабее {pullPhase.weakestSubPhase === 'first' ? 'первая (изометрия)' : pullPhase.weakestSubPhase === 'second' ? 'вторая (скорость)' : 'передача (transition)'} — {pullPhase.text}</div>
                 {pullPhase.linkWeak && (
                   <button type="button" data-wl="pull-phase-open" onClick={() => {
                     const grp = hubTabForPhase(pullPhase.linkWeak as WLWeakPoint) as 'snatch' | 'clean' | 'jerk' | 'aux';
                     setTab(grp);
                     toggleWeak(grp, pullPhase.linkWeak as WLWeakPoint);
-                  }} style={{ marginTop: 6, minHeight: 44, padding: '10px 14px', borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                    🎯 Открыть фазу на разбор
+                  }} className="wl-btn wl-btn--info wl-mt-6">
+                    <Icon name="target" size={14} aria-hidden /> Открыть фазу на разбор
                   </button>
                 )}
               </div>
             )}
             {/* E13: IMTP/RFD-профиль */}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>IMTP/RFD — профиль силы vs взрыва{profileWeightKg ? ` · вес ${profileWeightKg}кг` : ' · вес задай в профиле'}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>RFD Н/с (0–200мс)<br /><input value={state.imtpRfd} onChange={e => setState(s => ({ ...s, imtpRfd: e.target.value }))} placeholder="7000" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Длительность с<br /><input value={state.imtpDur} onChange={e => setState(s => ({ ...s, imtpDur: e.target.value }))} placeholder="4" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Вес кг<br /><input value={state.imtpBw} onChange={e => setState(s => ({ ...s, imtpBw: e.target.value }))} placeholder={profileWeightKg ? String(profileWeightKg) : '90'} style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>IFP кг (первая тяга)<br /><input data-wl="ifp" value={state.ifpKg} onChange={e => setState(s => ({ ...s, ifpKg: e.target.value }))} placeholder="180" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Импульс Н·с (0–200)<br /><input data-wl="impulse" value={state.imtpImpulse} onChange={e => setState(s => ({ ...s, imtpImpulse: e.target.value }))} placeholder="650" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>IPST кг (transition)<br /><input data-wl="ipst" value={state.ipstKg} onChange={e => setState(s => ({ ...s, ipstKg: e.target.value }))} placeholder="200" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead">IMTP/RFD — профиль силы vs взрыва{profileWeightKg ? ` · вес ${profileWeightKg}кг` : ' · вес задай в профиле'}</div>
+              <div className="wl-grid wl-grid--auto-fit wl-grid--gap8 wl-mt-6">
+                <label className="wl-field">RFD Н/с (0–200мс)<br /><input value={state.imtpRfd} onChange={e => setState(s => ({ ...s, imtpRfd: e.target.value }))} placeholder="7000" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Длительность с<br /><input value={state.imtpDur} onChange={e => setState(s => ({ ...s, imtpDur: e.target.value }))} placeholder="4" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Вес кг<br /><input value={state.imtpBw} onChange={e => setState(s => ({ ...s, imtpBw: e.target.value }))} placeholder={profileWeightKg ? String(profileWeightKg) : '90'} className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">IFP кг (первая тяга)<br /><input data-wl="ifp" value={state.ifpKg} onChange={e => setState(s => ({ ...s, ifpKg: e.target.value }))} placeholder="180" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Импульс Н·с (0–200)<br /><input data-wl="impulse" value={state.imtpImpulse} onChange={e => setState(s => ({ ...s, imtpImpulse: e.target.value }))} placeholder="650" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">IPST кг (transition)<br /><input data-wl="ipst" value={state.ipstKg} onChange={e => setState(s => ({ ...s, ipstKg: e.target.value }))} placeholder="200" className="wl-mt-4 wl-input" /></label>
               </div>
               <button type="button" data-wl="imtp-dip" onClick={() => setState(s => ({ ...s, imtpCountermove: !s.imtpCountermove }))} aria-pressed={state.imtpCountermove} aria-label="Был dip перед тягой"
-                style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, width: '100%', marginTop: 6, padding: '8px 10px', borderRadius: 12, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 700, background: state.imtpCountermove ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.04)', border: state.imtpCountermove ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.1)', color: '#fff' }}>
-                <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, background: state.imtpCountermove ? '#ef4444' : 'rgba(255,255,255,0.1)', color: '#fff' }}>{state.imtpCountermove ? '✓' : ''}</span>
-                <span style={{ lineHeight: 1.25 }}>Был dip/пружина перед тягой (инвалидирует тест)</span>
+                className="wl-toggle wl-toggle--danger">
+                <span aria-hidden className="wl-check">{state.imtpCountermove ? <Icon name="check" size={14} aria-hidden /> : null}</span>
+                <span className="wl-tight">Был dip/пружина перед тягой (инвалидирует тест)</span>
               </button>
-              {imtpResult && <div style={{ fontSize: 10, color: imtpResult.profile === 'balanced' ? '#22c55e' : '#f59e0b', marginTop: 6 }}>{imtpResult.relForce != null ? `${imtpResult.relForce}×BW · ` : ''}{imtpResult.verdict}</div>}
-              {imtpResult?.warnings.map((w, i) => <div key={i} style={{ fontSize: 10, color: '#ef4444', marginTop: 4 }}>⚠️ {w}</div>)}
-              {impulseNote && <div data-wl="impulse-norm" style={{ fontSize: 10, color: impulseNote.startsWith('Импульс') && impulseNote.includes('ниже') ? '#f59e0b' : '#22c55e', marginTop: 4 }}>⚡ {impulseNote}</div>}
-              {imtpResult?.chainNote && <div data-wl="iso-chain" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>⛓️ {imtpResult.chainNote}</div>}
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>📋 Протокол: {IMTP_PROTOCOL_CHECKLIST.join(' · ')}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{IMTP_CLEAN_TRANSFER_NOTE}</div>
-              <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>Выносливость силы 10×5с/10с (опция, Grover 2024)</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
-                  <label style={{ fontSize: 10, color: '#fff' }}>Первые 3 пика (Н, через запятую)<br /><input data-wl="endur" value={state.endurFirst} onChange={e => setState(s => ({ ...s, endurFirst: e.target.value }))} placeholder="4000,3950,3900" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                  <label style={{ fontSize: 10, color: '#fff' }}>Последние 3 пика (Н)<br /><input data-wl="endur" value={state.endurLast} onChange={e => setState(s => ({ ...s, endurLast: e.target.value }))} placeholder="3200,3150,3100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+              {imtpResult && <div className={`wl-note wl-mt-6 ${(imtpResult.profile === 'balanced' ? 'wl-tone-ok' : 'wl-tone-warn')}`}>{imtpResult.relForce != null ? `${imtpResult.relForce}×BW · ` : ''}{imtpResult.verdict}</div>}
+              {imtpResult?.warnings.map((w, i) => <div key={i} className="wl-note wl-tone-danger wl-mt-4"><Icon name="alertTriangle" size={13} aria-hidden /> {w}</div>)}
+              {impulseNote && <div data-wl="impulse-norm" className={`wl-note wl-mt-4 ${(impulseNote.startsWith('Импульс') && impulseNote.includes('ниже') ? 'wl-tone-warn' : 'wl-tone-ok')}`}><Icon name="zap" size={13} aria-hidden /> {impulseNote}</div>}
+              {imtpResult?.chainNote && <div data-wl="iso-chain" className="wl-note wl-mt-4"><Icon name="layers" size={13} aria-hidden /> {imtpResult.chainNote}</div>}
+              <div className="wl-note wl-mt-6"><Icon name="list" size={13} aria-hidden /> Протокол: {IMTP_PROTOCOL_CHECKLIST.join(' · ')}</div>
+              <div className="wl-note wl-mt-2">{IMTP_CLEAN_TRANSFER_NOTE}</div>
+              <div className="wl-card wl-card--quiet wl-mt-6">
+                <div className="wl-subhead">Выносливость силы 10×5с/10с (опция, Grover 2024)</div>
+                <div className="wl-grid wl-grid--2 wl-mt-6">
+                  <label className="wl-field">Первые 3 пика (Н, через запятую)<br /><input data-wl="endur" value={state.endurFirst} onChange={e => setState(s => ({ ...s, endurFirst: e.target.value }))} placeholder="4000,3950,3900" className="wl-mt-4 wl-input" /></label>
+                  <label className="wl-field">Последние 3 пика (Н)<br /><input data-wl="endur" value={state.endurLast} onChange={e => setState(s => ({ ...s, endurLast: e.target.value }))} placeholder="3200,3150,3100" className="wl-mt-4 wl-input" /></label>
                 </div>
-                {endurBlock && <div style={{ fontSize: 10, color: endurBlock.limited ? '#f59e0b' : '#22c55e', marginTop: 4 }}>{endurBlock.text}</div>}
+                {endurBlock && <div className={`wl-note wl-mt-4 ${(endurBlock.limited ? 'wl-tone-warn' : 'wl-tone-ok')}`}>{endurBlock.text}</div>}
               </div>
             </div>
           </div>
@@ -1837,59 +1854,59 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
 
         {tab === 'jerk' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">Толчок — 3 фазы (dip 8-12см критичен)</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div className="wl-section-title">Толчок — 3 фазы (dip 8-12см критичен)</div>
+            <div className="wl-row wl-mb-8">
               {(['jerk_dip', 'jerk_drive', 'jerk_lockout'] as WLWeakPoint[]).map(wp => (
-                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('jerk', wp)} aria-pressed={state.jerkWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.jerkWeak.includes(wp) ? '#a855f7' : '#1f3a5f', background: state.jerkWeak.includes(wp) ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.jerkWeak.includes(wp) ? '#a855f7' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('jerk', wp)} aria-pressed={state.jerkWeak.includes(wp)} className="wl-pill">{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.jerkWeak.map(wp => {
               const bio = diagnoseTAWeakPoint(wp);
-              return <div key={wp} style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 6 }}><div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{WL_WEAKPOINT_LABELS[wp]} <span style={{ color: '#fff' }}>· {bio?.angleRangeDeg.join('-')}°</span></div><div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>{bio?.biomechanicalReason}</div><div style={{ fontSize: 11, color: '#5ee' }}>{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')}</div>{(() => { const c = causeFor(wp); return c ? <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔍 Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}{top3Block(wp)}</div>;
+              return <div key={wp} className="wl-card wl-mb-6"><div className="wl-subhead">{WL_WEAKPOINT_LABELS[wp]} <span className="wl-inline">· {bio?.angleRangeDeg.join('-')}°</span></div><div className="wl-note wl-mt-4">{bio?.biomechanicalReason}</div><div className="wl-note wl-tone-info">{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')}</div>{(() => { const c = causeFor(wp); return c ? <div className="wl-note wl-tone-warn wl-mt-4"><Icon name="search" size={13} aria-hidden /> Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}{top3Block(wp)}</div>;
             })}
             {/* E7: jerk dip метрики (Zhang: оптимум 8-12см за 0.15-0.25с) */}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>Dip-метрика толчка</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>Глубина dip см<br /><input value={state.jerkDipCm} onChange={e => setState(s => ({ ...s, jerkDipCm: e.target.value }))} placeholder="10" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Время dip мс<br /><input value={state.jerkDipMs} onChange={e => setState(s => ({ ...s, jerkDipMs: e.target.value }))} placeholder="200" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead">Dip-метрика толчка</div>
+              <div className="wl-grid wl-grid--2 wl-grid--gap8 wl-mt-6">
+                <label className="wl-field">Глубина dip см<br /><input value={state.jerkDipCm} onChange={e => setState(s => ({ ...s, jerkDipCm: e.target.value }))} placeholder="10" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Время dip мс<br /><input value={state.jerkDipMs} onChange={e => setState(s => ({ ...s, jerkDipMs: e.target.value }))} placeholder="200" className="wl-mt-4 wl-input" /></label>
               </div>
-              {jerkDip && <div style={{ fontSize: 10, color: jerkDip.isOptimal ? '#22c55e' : '#f59e0b', marginTop: 6 }}>Dip {jerkDip.dipCm}см за {jerkDip.dipTimeMs}мс · скорость {jerkDip.dipVelocityMs} м/с{jerkDip.drivePowerW ? ` · drive ~${jerkDip.drivePowerW}Вт` : ''} — {jerkDip.recommendation}</div>}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>Увод назад в catch, см<br /><input data-wl="jerk-drive" value={state.jerkCatchBackCm} onChange={e => setState(s => ({ ...s, jerkCatchBackCm: e.target.value }))} placeholder="5" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
-                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkDipFast: !s.jerkDipFast }))} aria-pressed={state.jerkDipFast} aria-label="Быстрое сгибание коленей в dip" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkDipFast ? '#ef4444' : '#1f3a5f', background: state.jerkDipFast ? 'rgba(239,68,68,0.12)' : '#0a1629', color: state.jerkDipFast ? '#ef4444' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkDipFast ? '✓ ' : ''}Быстрый dip</button>
-                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkHipFast: !s.jerkHipFast }))} aria-pressed={state.jerkHipFast} aria-label="Взрывное разгибание таза в drive" style={{ minHeight: 44, padding: '10px 12px', borderRadius: 999, border: '1px solid', borderColor: state.jerkHipFast ? '#22c55e' : '#1f3a5f', background: state.jerkHipFast ? 'rgba(34,197,94,0.12)' : '#0a1629', color: state.jerkHipFast ? '#22c55e' : '#fff', fontSize: 10, cursor: 'pointer' }}>{state.jerkHipFast ? '✓ ' : ''}Взрыв таза</button>
+              {jerkDip && <div className={`wl-note wl-mt-6 ${(jerkDip.isOptimal ? 'wl-tone-ok' : 'wl-tone-warn')}`}>Dip {jerkDip.dipCm}см за {jerkDip.dipTimeMs}мс · скорость {jerkDip.dipVelocityMs} м/с{jerkDip.drivePowerW ? ` · drive ~${jerkDip.drivePowerW}Вт` : ''} — {jerkDip.recommendation}</div>}
+              <div className="wl-grid wl-grid--2 wl-mt-6">
+                <label className="wl-field">Увод назад в catch, см<br /><input data-wl="jerk-drive" value={state.jerkCatchBackCm} onChange={e => setState(s => ({ ...s, jerkCatchBackCm: e.target.value }))} placeholder="5" className="wl-mt-4 wl-input" /></label>
+                <div className="wl-row wl-row--end">
+                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkDipFast: !s.jerkDipFast }))} aria-pressed={state.jerkDipFast} aria-label="Быстрое сгибание коленей в dip" className="wl-pill">Быстрый dip</button>
+                  <button type="button" data-wl="jerk-drive" onClick={() => setState(s => ({ ...s, jerkHipFast: !s.jerkHipFast }))} aria-pressed={state.jerkHipFast} aria-label="Взрывное разгибание таза в drive" className="wl-pill">Взрыв таза</button>
                 </div>
               </div>
-              {jerkDriveNote && <div data-wl="jerk-drive-note" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🦵 {jerkDriveNote} (Nagao 2026)</div>}
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              {jerkDriveNote && <div data-wl="jerk-drive-note" className="wl-note wl-mt-4"><Icon name="activity" size={13} aria-hidden /> {jerkDriveNote} (Nagao 2026)</div>}
+              <div className="wl-row wl-mt-6">
                 {([['jerkValgus', 'Вальгус колена в dip'], ['jerkRotation', 'Ротация колена внутрь'], ['deepDip', 'Глубокий/проваленный dip']] as const).map(([key, label]) => (
-                  <button type="button" key={key} data-wl="jerk-acl" onClick={() => setState(s => ({ ...s, [key]: !(s as any)[key] } as any))} aria-pressed={(state as any)[key]} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: (state as any)[key] ? '#ef4444' : '#1f3a5f', background: (state as any)[key] ? 'rgba(239,68,68,0.12)' : '#0a1629', color: (state as any)[key] ? '#ef4444' : '#fff', fontSize: 11, cursor: 'pointer' }}>{(state as any)[key] ? '✓ ' : ''}{label}</button>
+                  <button type="button" key={key} data-wl="jerk-acl" onClick={() => setState(s => ({ ...s, [key]: !(s as any)[key] } as any))} aria-pressed={(state as any)[key]} className="wl-pill">{label}</button>
                 ))}
               </div>
-              {aclGuard && <div data-wl="jerk-acl-note" style={{ fontSize: 10, color: aclGuard.level === 'stop' ? '#ef4444' : '#f59e0b', marginTop: 4 }}>{aclGuard.text}</div>}
+              {aclGuard && <div data-wl="jerk-acl-note" className={`wl-note wl-mt-4 ${(aclGuard.level === 'stop' ? 'wl-tone-danger' : 'wl-tone-warn')}`}>{aclGuard.text}</div>}
             </div>
           </div>
         )}
 
         {tab === 'aux' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">База — присед/тяги/жим (5 фаз, разбор как в двоеборье)</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div className="wl-section-title">База — присед/тяги/жим (5 фаз, разбор как в двоеборье)</div>
+            <div className="wl-row wl-mb-8">
               {(['squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start'] as WLWeakPoint[]).map(wp => (
-                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('aux', wp)} aria-pressed={state.auxWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.auxWeak.includes(wp) ? '#f59e0b' : '#1f3a5f', background: state.auxWeak.includes(wp) ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.auxWeak.includes(wp) ? '#f59e0b' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
+                <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('aux', wp)} aria-pressed={state.auxWeak.includes(wp)} className="wl-pill">{WL_WEAKPOINT_LABELS[wp]}</button>
               ))}
             </div>
             {state.auxWeak.map(wp => {
               const bio = diagnoseTAWeakPoint(wp);
               return (
-                <div key={wp} style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 6 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{WL_WEAKPOINT_LABELS[wp]} <span style={{ color: '#fff' }}>· {bio?.joint} {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}° · {bio?.keyJoint}</span></div>
-                  <div style={{ fontSize: 10, color: '#fff' }}>{bio?.weakMuscles.join(', ')} {bio?.references.join(' · ') ? `· ${bio?.references.join(', ')}` : ''}</div>
-                  <div style={{ fontSize: 10, color: '#fff', marginTop: 4, lineHeight: 1.4 }}>{bio?.biomechanicalReason}</div>
-                  <div style={{ fontSize: 11, color: '#5ee', marginTop: 4 }}>{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')} {bio?.loadCues ? `· ${bio?.loadCues}` : ''}</div>
-                  {(() => { const c = causeFor(wp); return c ? <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔍 Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
+                <div key={wp} className="wl-card wl-mb-6">
+                  <div className="wl-subhead">{WL_WEAKPOINT_LABELS[wp]} <span className="wl-inline">· {bio?.joint} {bio?.angleRangeDeg[0]}-{bio?.angleRangeDeg[1]}° · {bio?.keyJoint}</span></div>
+                  <div className="wl-note">{bio?.weakMuscles.join(', ')} {bio?.references.join(' · ') ? `· ${bio?.references.join(', ')}` : ''}</div>
+                  <div className="wl-note wl-mt-4">{bio?.biomechanicalReason}</div>
+                  <div className="wl-note wl-tone-info wl-mt-4">{(WL_WEAKPOINT_CORRECTION[wp] || []).join(' · ')} {bio?.loadCues ? `· ${bio?.loadCues}` : ''}</div>
+                  {(() => { const c = causeFor(wp); return c ? <div className="wl-note wl-tone-warn wl-mt-4"><Icon name="search" size={13} aria-hidden /> Причина: {TA_WEAK_CAUSE_LABELS[c.cause]} ({c.confidence}) — {c.text}</div> : null; })()}
                   {top3Block(wp)}
                 </div>
               );
@@ -1899,85 +1916,85 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
 
         {tab === 'vbt' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">VBT — пиковые зоны (PLOS 2026) + FvR2 (Sandau)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>Вес штанги кг<br /><input value={state.vbtWeight} onChange={e => setState(s => ({ ...s, vbtWeight: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>Пиковая скорость м/с (штанга)<br /><input value={state.vbtVel} onChange={e => setState(s => ({ ...s, vbtVel: e.target.value }))} placeholder="1.75" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-section-title">VBT — пиковые зоны (PLOS 2026) + FvR2 (Sandau)</div>
+            <div className="wl-grid wl-grid--2 wl-grid--gap8">
+              <label className="wl-field">Вес штанги кг<br /><input value={state.vbtWeight} onChange={e => setState(s => ({ ...s, vbtWeight: e.target.value }))} placeholder="100" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">Пиковая скорость м/с (штанга)<br /><input value={state.vbtVel} onChange={e => setState(s => ({ ...s, vbtVel: e.target.value }))} placeholder="1.75" className="wl-mt-4 wl-input" /></label>
             </div>
-            {vbtZone && <div style={{ fontSize: 10, color: '#22c55e', marginTop: 4 }}>Зона {vbtZone} (все &gt;80% &gt;1.3 м/с — PLOS 2026). Для рывка absolute 1.3-1.75 м/с.</div>}
-            {velGuard.suspect && <div data-wl="vel-guard" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>⚠️ {velGuard.tag}: {velGuard.reason}</div>}
-            {profileSex === 'female' && <div style={{ fontSize: 10, color: '#f9a8d4', marginTop: 4 }}>♀ Женские бенчмарки пика: рывок 1.5–1.8 · взятие 1.3–1.6 м/с (PoinT GO); Type3-траектория — вариант нормы (Hiskia 53% ЧМ).</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>Best м/с (штанга)<br /><input value={state.vbtBest} onChange={e => setState(s => ({ ...s, vbtBest: e.target.value }))} placeholder="1.90" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>Last м/с (штанга)<br /><input value={state.vbtLast} onChange={e => setState(s => ({ ...s, vbtLast: e.target.value }))} placeholder="1.55" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            {vbtZone && <div className="wl-note wl-tone-ok wl-mt-4">Зона {vbtZone} (все &gt;80% &gt;1.3 м/с — PLOS 2026). Для рывка absolute 1.3-1.75 м/с.</div>}
+            {velGuard.suspect && <div data-wl="vel-guard" className="wl-note wl-tone-warn wl-mt-4"><Icon name="alertTriangle" size={13} aria-hidden /> {velGuard.tag}: {velGuard.reason}</div>}
+            {profileSex === 'female' && <div className="wl-note wl-tone-info wl-mt-4">Женские бенчмарки пика: рывок 1.5–1.8 · взятие 1.3–1.6 м/с (PoinT GO); Type3-траектория — вариант нормы (Hiskia 53% ЧМ).</div>}
+            <div className="wl-grid wl-grid--2 wl-grid--gap8 wl-mt-8">
+              <label className="wl-field">Best м/с (штанга)<br /><input value={state.vbtBest} onChange={e => setState(s => ({ ...s, vbtBest: e.target.value }))} placeholder="1.90" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">Last м/с (штанга)<br /><input value={state.vbtLast} onChange={e => setState(s => ({ ...s, vbtLast: e.target.value }))} placeholder="1.55" className="wl-mt-4 wl-input" /></label>
             </div>
-            {vbtLoss && <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: vbtLoss.exceeded ? 'rgba(239,68,68,0.08)' : 'rgba(34,197,94,0.08)', border: `1px solid ${vbtLoss.exceeded ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)'}` }}><div style={{ fontSize: 11, fontWeight: 700, color: vbtLoss.exceeded ? '#ef4444' : '#22c55e' }}>Потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation} {vbtLoss.e1RMByVelocity ? `· e1RM ${vbtLoss.e1RMByVelocity}кг` : ''}</div><div style={{ fontSize: 10, color: '#fff' }}>Порог {thresholdForTALift(state.barLift)}% для ТА-power (vs 20% для силы). {vbtRecommendationSS(vbtLoss.lossPct, state.barLift).action}</div></div>}
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>FvR2 — прогноз {state.fvrLift === 'clean' ? 'взятия (оценка)' : 'рывка ±1.5кг'} (Sandau)</div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            {vbtLoss && <div className="wl-card wl-card--ok wl-mt-6"><div className={`wl-subhead ${(vbtLoss.exceeded ? 'wl-tone-danger' : 'wl-tone-ok')}`}>Потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation} {vbtLoss.e1RMByVelocity ? `· e1RM ${vbtLoss.e1RMByVelocity}кг` : ''}</div><div className="wl-note">Порог {thresholdForTALift(state.barLift)}% для ТА-power (vs 20% для силы). {vbtRecommendationSS(vbtLoss.lossPct, state.barLift).action}</div></div>}
+            <div className="wl-card wl-mt-10">
+              <div className="wl-subhead">FvR2 — прогноз {state.fvrLift === 'clean' ? 'взятия (оценка)' : 'рывка ±1.5кг'} (Sandau)</div>
+              <div className="wl-row wl-mt-6">
                 {(['snatch', 'clean'] as const).map(lf => (
-                  <button type="button" key={lf} onClick={() => setState(s => ({ ...s, fvrLift: lf }))} aria-pressed={state.fvrLift === lf} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.fvrLift === lf ? '#3b82f6' : '#1f3a5f', background: state.fvrLift === lf ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.fvrLift === lf ? '#3b82f6' : '#fff', fontSize: 10 }}>{lf === 'snatch' ? 'Рывковая тяга' : 'Толчковая тяга'}</button>
+                  <button type="button" key={lf} onClick={() => setState(s => ({ ...s, fvrLift: lf }))} aria-pressed={state.fvrLift === lf} className="wl-pill">{lf === 'snatch' ? 'Рывковая тяга' : 'Толчковая тяга'}</button>
                 ))}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 10, color: '#fff' }}>Нагр80 кг<br /><input value={state.fvrLoad80} onChange={e => setState(s => ({ ...s, fvrLoad80: e.target.value }))} placeholder="80" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Vmax80 м/с (штанга)<br /><input value={state.fvrVmax80} onChange={e => setState(s => ({ ...s, fvrVmax80: e.target.value }))} placeholder="1.95" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>hAcc м<br /><input value={state.fvrHAcc} onChange={e => setState(s => ({ ...s, fvrHAcc: e.target.value }))} placeholder="0.8" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Нагр110 кг<br /><input value={state.fvrLoad110} onChange={e => setState(s => ({ ...s, fvrLoad110: e.target.value }))} placeholder="110" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Vmax110 м/с (штанга)<br /><input value={state.fvrVmax110} onChange={e => setState(s => ({ ...s, fvrVmax110: e.target.value }))} placeholder="1.45" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Vthres м/с (штанга)<br /><input value={state.vbtVthres} onChange={e => setState(s => ({ ...s, vbtVthres: e.target.value }))} placeholder="1.85" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+              <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+                <label className="wl-field">Нагр80 кг<br /><input value={state.fvrLoad80} onChange={e => setState(s => ({ ...s, fvrLoad80: e.target.value }))} placeholder="80" className="wl-input" /></label>
+                <label className="wl-field">Vmax80 м/с (штанга)<br /><input value={state.fvrVmax80} onChange={e => setState(s => ({ ...s, fvrVmax80: e.target.value }))} placeholder="1.95" className="wl-input" /></label>
+                <label className="wl-field">hAcc м<br /><input value={state.fvrHAcc} onChange={e => setState(s => ({ ...s, fvrHAcc: e.target.value }))} placeholder="0.8" className="wl-input" /></label>
+                <label className="wl-field">Нагр110 кг<br /><input value={state.fvrLoad110} onChange={e => setState(s => ({ ...s, fvrLoad110: e.target.value }))} placeholder="110" className="wl-input" /></label>
+                <label className="wl-field">Vmax110 м/с (штанга)<br /><input value={state.fvrVmax110} onChange={e => setState(s => ({ ...s, fvrVmax110: e.target.value }))} placeholder="1.45" className="wl-input" /></label>
+                <label className="wl-field">Vthres м/с (штанга)<br /><input value={state.vbtVthres} onChange={e => setState(s => ({ ...s, vbtVthres: e.target.value }))} placeholder="1.85" className="wl-input" /></label>
               </div>
-              {fvr ? <div style={{ fontSize: 11, color: '#22c55e', marginTop: 6 }}>{state.fvrLift === 'clean' ? 'CleanTh' : 'SnatchTh'} {fvr.snatchTh}кг · Pmax {fvr.Pmax}Вт · v0 {fvr.v0} м/с · F0 {fvr.F0}Н · slope {fvr.slope}{state.fvrLift === 'clean' ? ' · оценка (валидировано только для рывка, Sandau 2021)' : ''}</div> : <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Норма vThres{profileSex === 'female' ? ' ♀' : ''} {state.fvrLift}: {taVthresNorms(profileSex)[state.fvrLift].min}-{taVthresNorms(profileSex)[state.fvrLift].max} (opt {taVthresNorms(profileSex)[state.fvrLift].optimal})</div>}
-              {fvr && fvrOptimal && <div style={{ fontSize: 10, color: fvrOptimal.forceDom ? '#f59e0b' : '#22c55e', marginTop: 4 }}>FvR-профиль: slope {fvr.slope} vs оптимум {fvrOptimal.opt} (Δ {fvrOptimal.diff > 0 ? '+' : ''}{fvrOptimal.diff}) — {fvrOptimal.forceDom ? 'force-доминантен → приоритет скорость (вис/прыжки)' : 'сбалансирован ✓'}</div>}
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Взятие — force-доминантно (Arauz 2025): при равном slope приоритет силе, IMTP ближе ко взятию, чем к рывку.</div>
+              {fvr ? <div className="wl-note wl-tone-ok wl-mt-6">{state.fvrLift === 'clean' ? 'CleanTh' : 'SnatchTh'} {fvr.snatchTh}кг · Pmax {fvr.Pmax}Вт · v0 {fvr.v0} м/с · F0 {fvr.F0}Н · slope {fvr.slope}{state.fvrLift === 'clean' ? ' · оценка (валидировано только для рывка, Sandau 2021)' : ''}</div> : <div className="wl-note wl-mt-6">Норма vThres {state.fvrLift}: {taVthresNorms(profileSex)[state.fvrLift].min}-{taVthresNorms(profileSex)[state.fvrLift].max} (opt {taVthresNorms(profileSex)[state.fvrLift].optimal})</div>}
+              {fvr && fvrOptimal && <div className={`wl-note wl-mt-4 ${(fvrOptimal.forceDom ? 'wl-tone-warn' : 'wl-tone-ok')}`}>FvR-профиль: slope {fvr.slope} vs оптимум {fvrOptimal.opt} (Δ {fvrOptimal.diff > 0 ? '+' : ''}{fvrOptimal.diff}) — {fvrOptimal.forceDom ? 'force-доминантен → приоритет скорость (вис/прыжки)' : 'сбалансирован'}</div>}
+              <div className="wl-note wl-mt-4">Взятие — force-доминантно (Arauz 2025): при равном slope приоритет силе, IMTP ближе ко взятию, чем к рывку.</div>
             {/* E12: попытки на старт 90/96/102 + readiness −2.5 */}
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🏁 Попытки на старт{fvr && state.fvrLift === 'snatch' ? ` · рывок из FvR: ${fvr.snatchTh}кг` : ''}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 10, color: '#fff' }}>Заявка рывок кг<br /><input data-wl="attempt-sn" value={state.taSnatchMax} onChange={e => setState(s => ({ ...s, taSnatchMax: e.target.value }))} placeholder={fvr && state.fvrLift === 'snatch' ? String(fvr.snatchTh) : '100'} style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Заявка толчок кг<br /><input data-wl="attempt-cj" value={state.taCjMax} onChange={e => setState(s => ({ ...s, taCjMax: e.target.value }))} placeholder="125" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Пик стандарт м/с (штанга)<br /><input value={state.taVelStd} onChange={e => setState(s => ({ ...s, taVelStd: e.target.value }))} placeholder="1.90" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Пик сегодня м/с (штанга)<br /><input value={state.taVelToday} onChange={e => setState(s => ({ ...s, taVelToday: e.target.value }))} placeholder="1.85" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-10">
+              <div className="wl-subhead"><Icon name="award" size={13} aria-hidden /> Попытки на старт{fvr && state.fvrLift === 'snatch' ? ` · рывок из FvR: ${fvr.snatchTh}кг` : ''}</div>
+              <div className="wl-grid wl-grid--2 wl-mt-6">
+                <label className="wl-field">Заявка рывок кг<br /><input data-wl="attempt-sn" value={state.taSnatchMax} onChange={e => setState(s => ({ ...s, taSnatchMax: e.target.value }))} placeholder={fvr && state.fvrLift === 'snatch' ? String(fvr.snatchTh) : '100'} className="wl-input" /></label>
+                <label className="wl-field">Заявка толчок кг<br /><input data-wl="attempt-cj" value={state.taCjMax} onChange={e => setState(s => ({ ...s, taCjMax: e.target.value }))} placeholder="125" className="wl-input" /></label>
+                <label className="wl-field">Пик стандарт м/с (штанга)<br /><input value={state.taVelStd} onChange={e => setState(s => ({ ...s, taVelStd: e.target.value }))} placeholder="1.90" className="wl-input" /></label>
+                <label className="wl-field">Пик сегодня м/с (штанга)<br /><input value={state.taVelToday} onChange={e => setState(s => ({ ...s, taVelToday: e.target.value }))} placeholder="1.85" className="wl-input" /></label>
               </div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <div className="wl-row wl-mt-6">
                 {(['conservative', 'balanced', 'aggressive'] as const).map(st => (
-                  <button type="button" key={st} onClick={() => setState(s => ({ ...s, taStrategy: st }))} aria-pressed={attemptArgs.strat === st} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: attemptArgs.strat === st ? '#3b82f6' : '#1f3a5f', background: attemptArgs.strat === st ? 'rgba(59,130,246,0.14)' : '#0a1629', color: attemptArgs.strat === st ? '#3b82f6' : '#fff', fontSize: 10 }}>{st === 'conservative' ? 'Осторожно' : st === 'balanced' ? 'Баланс' : 'Риск'}</button>
+                  <button type="button" key={st} onClick={() => setState(s => ({ ...s, taStrategy: st }))} aria-pressed={attemptArgs.strat === st} className="wl-pill">{st === 'conservative' ? 'Осторожно' : st === 'balanced' ? 'Баланс' : 'Риск'}</button>
                 ))}
               </div>
-              {snatchAttempts && <div style={{ fontSize: 11, color: '#22c55e', marginTop: 6 }}>Рывок: {snatchAttempts.attempts[0]} / {snatchAttempts.attempts[1]} / {snatchAttempts.attempts[2]} (±{snatchAttempts.bandKg}){snatchAttempts.readinessCut ? ' (−2.5 readiness)' : ''}</div>}
-              {cjAttempts && <div style={{ fontSize: 11, color: '#22c55e', marginTop: 4 }}>Толчок: {cjAttempts.attempts[0]} / {cjAttempts.attempts[1]} / {cjAttempts.attempts[2]} (±{cjAttempts.bandKg}){cjAttempts.readinessCut ? ' (−2.5 readiness)' : ''}</div>}
-              {(snatchAttempts?.readinessNote || cjAttempts?.readinessNote) && <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>⚠️ {snatchAttempts?.readinessNote || cjAttempts?.readinessNote}</div>}
+              {snatchAttempts && <div className="wl-note wl-tone-ok wl-mt-6">Рывок: {snatchAttempts.attempts[0]} / {snatchAttempts.attempts[1]} / {snatchAttempts.attempts[2]} (±{snatchAttempts.bandKg}){snatchAttempts.readinessCut ? ' (−2.5 readiness)' : ''}</div>}
+              {cjAttempts && <div className="wl-note wl-tone-ok wl-mt-4">Толчок: {cjAttempts.attempts[0]} / {cjAttempts.attempts[1]} / {cjAttempts.attempts[2]} (±{cjAttempts.bandKg}){cjAttempts.readinessCut ? ' (−2.5 readiness)' : ''}</div>}
+              {(snatchAttempts?.readinessNote || cjAttempts?.readinessNote) && <div className="wl-note wl-tone-warn wl-mt-4"><Icon name="alertTriangle" size={13} aria-hidden /> {snatchAttempts?.readinessNote || cjAttempts?.readinessNote}</div>}
               {(snatchAttempts || cjAttempts) && (
-                <div data-wl="attempt-jumps" style={{ fontSize: 11, color: '#fff', marginTop: 4, lineHeight: 1.4 }}>
-                  {snatchAttempts && <div>📐 Рывок: {taTotalsJumpNote(snatchAttempts.attempts)}</div>}
-                  {cjAttempts && <div>📐 Толчок: {taTotalsJumpNote(cjAttempts.attempts)}</div>}
+                <div data-wl="attempt-jumps" className="wl-note wl-mt-4">
+                  {snatchAttempts && <div><Icon name="ruler" size={13} aria-hidden /> Рывок: {taTotalsJumpNote(snatchAttempts.attempts)}</div>}
+                  {cjAttempts && <div><Icon name="ruler" size={13} aria-hidden /> Толчок: {taTotalsJumpNote(cjAttempts.attempts)}</div>}
                 </div>
               )}
-              {snatchDiv.divergent && <div data-wl="base-div" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>⚖️ {snatchDiv.text}</div>}
-              {meetBlock && <div data-wl="meet-plan" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.16)' }}>🏟 Старт: рывок опенер {meetBlock.snatchOpener > 0 ? `${meetBlock.snatchOpener} +${meetBlock.snatchJumps[0]}/+${meetBlock.snatchJumps[1]}` : '—'} · взятие опенер {meetBlock.cjOpener > 0 ? `${meetBlock.cjOpener} +${meetBlock.cjJumps[0]}/+${meetBlock.cjJumps[1]}` : '—'} · {meetBlock.notes[1]}</div>}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 10, color: '#fff' }}>Тяга лучшая, кг<br /><input data-wl="num" value={state.taPullBest} onChange={e => setState(s => ({ ...s, taPullBest: e.target.value }))} placeholder="120" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Присед 3RM, кг<br /><input data-wl="num" value={state.taSquat3} onChange={e => setState(s => ({ ...s, taSquat3: e.target.value }))} placeholder="140" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 10, color: '#fff' }}>Жим стоя 1RM, кг<br /><input data-wl="num" value={state.taOhpBest} onChange={e => setState(s => ({ ...s, taOhpBest: e.target.value }))} placeholder="70" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+              {snatchDiv.divergent && <div data-wl="base-div" className="wl-note wl-tone-warn wl-mt-4"><Icon name="scale" size={13} aria-hidden /> {snatchDiv.text}</div>}
+              {meetBlock && <div data-wl="meet-plan" className="wl-card wl-card--ok wl-note wl-mt-6"><Icon name="award" size={13} aria-hidden /> Старт: рывок опенер {meetBlock.snatchOpener > 0 ? `${meetBlock.snatchOpener} +${meetBlock.snatchJumps[0]}/+${meetBlock.snatchJumps[1]}` : '—'} · взятие опенер {meetBlock.cjOpener > 0 ? `${meetBlock.cjOpener} +${meetBlock.cjJumps[0]}/+${meetBlock.cjJumps[1]}` : '—'} · {meetBlock.notes[1]}</div>}
+              <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+                <label className="wl-field">Тяга лучшая, кг<br /><input data-wl="num" value={state.taPullBest} onChange={e => setState(s => ({ ...s, taPullBest: e.target.value }))} placeholder="120" className="wl-input" /></label>
+                <label className="wl-field">Присед 3RM, кг<br /><input data-wl="num" value={state.taSquat3} onChange={e => setState(s => ({ ...s, taSquat3: e.target.value }))} placeholder="140" className="wl-input" /></label>
+                <label className="wl-field">Жим стоя 1RM, кг<br /><input data-wl="num" value={state.taOhpBest} onChange={e => setState(s => ({ ...s, taOhpBest: e.target.value }))} placeholder="70" className="wl-input" /></label>
               </div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Предикторы (Sandau&Kipp 2025): рывок — {SNATCH_PREDICTORS.join(' + ')}; толчок — {CJ_PREDICTORS.join(' + ')}.</div>
-              {!snatchAttempts && !cjAttempts && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Введи заявку (рывок подтянется из FvR) — получишь 90/96/102. Просадка пика &gt;0.15 м/с срежет −2.5кг.</div>}
+              <div className="wl-note wl-mt-4">Предикторы (Sandau&Kipp 2025): рывок — {SNATCH_PREDICTORS.join(' + ')}; толчок — {CJ_PREDICTORS.join(' + ')}.</div>
+              {!snatchAttempts && !cjAttempts && <div className="wl-note wl-mt-6">Введи заявку (рывок подтянется из FvR) — получишь 90/96/102. Просадка пика &gt;0.15 м/с срежет −2.5кг.</div>}
             </div>
             </div>
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Пороги ТА: power 10%, strength 15% (не 20%). Все absolute &gt;1.3 м/с — generic startingStrength недействителен (Wood 2026).</div>
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.18)' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>LVP ramp — индивидуальный профиль (PLOS Wood 2026)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6, alignItems: 'end' }}>
+            <div className="wl-note wl-mt-6">Пороги ТА: power 10%, strength 15% (не 20%). Все absolute &gt;1.3 м/с — generic startingStrength недействителен (Wood 2026).</div>
+            <div className="wl-card wl-card--tip wl-mt-10">
+              <div className="wl-subhead wl-tone-info">LVP ramp — индивидуальный профиль (PLOS Wood 2026)</div>
+              <div className="wl-grid wl-grid--auto-fit wl-grid--end wl-mt-6">
                 <PopupSelect label="Лифт" value={state.lvpLift} onChange={v => setState(s => ({ ...s, lvpLift: v }))} options={[
                   { id: 'snatch', label: 'Рывок' }, { id: 'clean', label: 'Толчок' }, { id: 'squat', label: 'Присед' },
                   { id: 'deadlift', label: 'Тяга' }, { id: 'yoke_walk', label: 'Йок' },
                 ]} />
-                <label style={{ fontSize:10, color:'#fff' }}>50% м/с (штанга)<br/><input value={state.lvp50} onChange={e=> setState(s=>({...s, lvp50:e.target.value}))} placeholder="2.70" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize:10, color:'#fff' }}>65% м/с (штанга)<br/><input value={state.lvp65} onChange={e=> setState(s=>({...s, lvp65:e.target.value}))} placeholder="2.15" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize:10, color:'#fff' }}>80% м/с (штанга)<br/><input value={state.lvp75} onChange={e=> setState(s=>({...s, lvp75:e.target.value}))} placeholder="1.80" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize:10, color:'#fff' }}>90% м/с (штанга)<br/><input value={state.lvp90} onChange={e=> setState(s=>({...s, lvp90:e.target.value}))} placeholder="1.55" style={{ width: '100%', background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+                <label className="wl-field">50% м/с (штанга)<br/><input value={state.lvp50} onChange={e=> setState(s=>({...s, lvp50:e.target.value}))} placeholder="2.70" className="wl-input" /></label>
+                <label className="wl-field">65% м/с (штанга)<br/><input value={state.lvp65} onChange={e=> setState(s=>({...s, lvp65:e.target.value}))} placeholder="2.15" className="wl-input" /></label>
+                <label className="wl-field">80% м/с (штанга)<br/><input value={state.lvp75} onChange={e=> setState(s=>({...s, lvp75:e.target.value}))} placeholder="1.80" className="wl-input" /></label>
+                <label className="wl-field">90% м/с (штанга)<br/><input value={state.lvp90} onChange={e=> setState(s=>({...s, lvp90:e.target.value}))} placeholder="1.55" className="wl-input" /></label>
               </div>
-              <div style={{ display:'flex', gap:6, marginTop:8 }}>
+              <div className="wl-row wl-mt-8">
                 <button type="button" data-wl="lvp-cal" onClick={()=> {
                   const pts = [{pct:0.5, velocity:parseFloat(state.lvp50)}, {pct:0.65, velocity:parseFloat(state.lvp65)}, {pct:0.80, velocity:parseFloat(state.lvp75)}, {pct:0.90, velocity:parseFloat(state.lvp90)}].filter(p=> Number.isFinite(p.velocity) && p.velocity>0) as any;
                   const res = calibrateLVP(state.lvpLift, pts);
@@ -1992,44 +2009,44 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                       ? predict1RMFromProfile(res, parseFloat(state.vbtWeight), parseFloat(state.vbtVel))
                       : null;
                     const estTxt = est ? `e1RM≈${est.e1rmKg}кг` : `MVT ${mvtVal ?? '—'} м/с`;
-                    setState(s => ({ ...s, lvpResult: `r² ${res.r2} ${res.valid ? '✅' : '⚠️'} slope ${res.slope} → ${estTxt} | ${velocityTypeForLift(state.lvpLift)}` }));
-                    setToast(`✦ LVP ${state.lvpLift} r² ${res.r2} ${res.valid ? '✅' : '⚠️'}`);
-                    setTimeout(() => setToast(''), 2000);
+                    setState(s => ({ ...s, lvpResult: `r² ${res.r2} ${res.valid ? 'ок' : 'вне диапазона'} slope ${res.slope} → ${estTxt} | ${velocityTypeForLift(state.lvpLift)}` }));
+                    showToast(`LVP ${state.lvpLift} r² ${res.r2} ${res.valid ? 'ок' : 'вне диапазона'}`);
+                    setTimeout(() => showToast(''), 2000);
                   }
                   else { setState(s=>({...s, lvpResult: 'Ошибка: нужно ≥3 точки, spread ≥0.2, slope<0' })); }
-                }} className="dl-btn dl-btn--primary" style={{ minHeight: 44 }}>Калибровать LVP</button>
-                <span style={{ fontSize:10, color:'#fff', alignSelf:'center' }}>{state.lvpResult}</span>
+                }} className="wl-btn wl-btn--primary">Калибровать LVP</button>
+                <span className="wl-inline">{state.lvpResult}</span>
               </div>
               {/* V4: индивидуальный MVT + оценка 1RM по текущей скорости */}
               {mvtLive ? (
-                <div data-wl="mvt" style={{ fontSize: 10, color: mvtLive.valid ? '#22c55e' : '#f59e0b', marginTop: 6 }}>
-                  {mvtLive.valid ? `✓ MVT ${mvtLive.mvt} м/с (r² ${mvtLive.r2}, индивид.)` : `⚠️ MVT: ${mvtLive.reason}`}
+                <div data-wl="mvt" className={`wl-note wl-mt-6 ${(mvtLive.valid ? 'wl-tone-ok' : 'wl-tone-warn')}`}>
+                  {mvtLive.valid ? `MVT ${mvtLive.mvt} м/с (r² ${mvtLive.r2}, индивид.)` : `MVT: ${mvtLive.reason}`}
                   {mvtLive.valid && mvtEst && <span> · {mvtEst.note}</span>}
                   {mvtLive.valid && !mvtEst && <span> · введи вес + пик (штанга) выше — посчитаем 1RM</span>}
                   {mvtHonest?.post ? <span> · {mvtHonest.post.note}</span> : mvtHonest?.shr ? <span> · {mvtHonest.shr.note} (Swinton 2026)</span> : null}
                   {mvtHonest?.shake === false && <span> · сдвиг скорости в пределах шума ±0.06</span>}
-                  {retestNote ? <span> · ⏰ {retestNote}</span> : <span> · перекалибруй ramp после блока 4+ нед / ΔBW 3+ кг</span>}
+                  {retestNote ? <span> · {retestNote}</span> : <span> · перекалибруй ramp после блока 4+ нед / ΔBW 3+ кг</span>}
                 </div>
               ) : (
-                <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>MVT: введи ≥3 точки ramp — индивидуальный порог точнее популяционного (García-Ramos 2023c).</div>
+                <div className="wl-note wl-mt-6">MVT: введи ≥3 точки ramp — индивидуальный порог точнее популяционного (García-Ramos 2023c).</div>
               )}
-              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <div className="wl-row wl-mt-6">
                 {(['mean', 'peak'] as const).map(m => (
-                  <button type="button" key={m} data-wl="vel-metric" onClick={() => setState(s => ({ ...s, velMetric: s.velMetric === m ? '' : m }))} aria-pressed={state.velMetric === m} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.velMetric === m ? '#a855f7' : '#1f3a5f', background: state.velMetric === m ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.velMetric === m ? '#a855f7' : '#fff', fontSize: 10 }}>{m === 'mean' ? 'Средняя (mean)' : 'Пиковая (peak)'}</button>
+                  <button type="button" key={m} data-wl="vel-metric" onClick={() => setState(s => ({ ...s, velMetric: s.velMetric === m ? '' : m }))} aria-pressed={state.velMetric === m} className="wl-pill">{m === 'mean' ? 'Средняя (mean)' : 'Пиковая (peak)'}</button>
                 ))}
               </div>
-              {velFlag && <div data-wl="vel-metric-flag" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>⚠️ {velFlag}</div>}
-              {ballisticNote && <div data-wl="lvp-ballistic" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🏀 {ballisticNote}</div>}
-              <div style={{ fontSize: 10, color:'#fff', marginTop:4 }}>Population → individual приоритет: `velocityForSS` сначала ищет `he_lv_profile_ss_v1` (Wood 2026 individual). {velocityTypeForLift(state.lvpLift)==='peak'?'peak':'mpv'} badge.</div>
-              {lvpSpark && <div style={{ marginTop: 6 }}><svg width="120" height="36" role="img" aria-label={`LVP ${ruCount(lvpSpark.n, RU_POINTS)}`}><polyline points={lvpSpark.pts} fill="none" stroke="#a78bfa" strokeWidth="2" /></svg></div>}
+              {velFlag && <div data-wl="vel-metric-flag" className="wl-note wl-tone-warn wl-mt-4"><Icon name="alertTriangle" size={13} aria-hidden /> {velFlag}</div>}
+              {ballisticNote && <div data-wl="lvp-ballistic" className="wl-note wl-tone-warn wl-mt-4"><Icon name="activity" size={13} aria-hidden /> {ballisticNote}</div>}
+              <div className="wl-note wl-mt-4">Population → individual приоритет: `velocityForSS` сначала ищет `he_lv_profile_ss_v1` (Wood 2026 individual). {velocityTypeForLift(state.lvpLift)==='peak'?'peak':'mpv'} badge.</div>
+              {lvpSpark && <div className="wl-mt-6"><svg width="120" height="36" role="img" aria-label={`LVP ${ruCount(lvpSpark.n, RU_POINTS)}`}><polyline points={lvpSpark.pts} fill="none" strokeWidth="2" /></svg></div>}
             </div>
            </div>
          )}
 
          {tab === 'video' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">Bar tracking — видео-разбор и ручные метрики</div>
-            <div style={{ marginBottom: 8 }}>
+            <div className="wl-section-title">Bar tracking — видео-разбор и ручные метрики</div>
+            <div className="wl-mb-8">
               <VideoHubLinkCard
                 sport="wl"
                 lift={state.barLift}
@@ -2045,39 +2062,39 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 }}
               />
             </div>
-            <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>Chavda 2024: Enode вертикаль r²=0.99, горизонталь bias → correction Intercept+Slope.</div>
-            {pciBlock.pci && <div data-wl="pci" style={{ fontSize: 10, color: pciBlock.pci.level === 'elite' || pciBlock.pci.level === 'intermediate' ? '#22c55e' : '#f59e0b', marginTop: 6 }}>🔁 {pciBlock.pci.text} (история трекинга, PoinT GO 2026){pciBlock.roughN > 0 ? ` · rough-съёмки вне расчёта: ${pciBlock.roughN} (Shah 2026)` : ''}</div>}
-            {pciBlock.persist.persisting && <div data-wl="pci-persist" style={{ fontSize: 10, color: '#ef4444', marginTop: 4 }}>↔️ {pciBlock.persist.text}</div>}
+            <div className="wl-note wl-mb-6">Chavda 2024: Enode вертикаль r²=0.99, горизонталь bias → correction Intercept+Slope.</div>
+            {pciBlock.pci && <div data-wl="pci" className={`wl-note wl-mt-6 ${(pciBlock.pci.level === 'elite' || pciBlock.pci.level === 'intermediate' ? 'wl-tone-ok' : 'wl-tone-warn')}`}><Icon name="refresh" size={13} aria-hidden /> {pciBlock.pci.text} (история трекинга, PoinT GO 2026){pciBlock.roughN > 0 ? ` · rough-съёмки вне расчёта: ${pciBlock.roughN} (Shah 2026)` : ''}</div>}
+            {pciBlock.persist.persisting && <div data-wl="pci-persist" className="wl-note wl-tone-danger wl-mt-4"><Icon name="alertTriangle" size={13} aria-hidden /> {pciBlock.persist.text}</div>}
             {/* W4: метаданные съёмки → флаг качества xLoop */}
-            <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🎥 Съёмка — геометрия для xLoop (Shah 2026)</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>Высота камеры, м<br /><input data-wl="num" value={state.videoHeightM} onChange={e => setState(s => ({ ...s, videoHeightM: e.target.value }))} placeholder="1.2" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Дистанция, м<br /><input data-wl="num" value={state.videoDistM} onChange={e => setState(s => ({ ...s, videoDistM: e.target.value }))} placeholder="4" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-6">
+              <div className="wl-subhead"><Icon name="camera" size={13} aria-hidden /> Съёмка — геометрия для xLoop (Shah 2026)</div>
+              <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+                <label className="wl-field">Высота камеры, м<br /><input data-wl="num" value={state.videoHeightM} onChange={e => setState(s => ({ ...s, videoHeightM: e.target.value }))} placeholder="1.2" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Дистанция, м<br /><input data-wl="num" value={state.videoDistM} onChange={e => setState(s => ({ ...s, videoDistM: e.target.value }))} placeholder="4" className="wl-mt-4 wl-input" /></label>
               </div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              <div className="wl-row wl-mt-6">
                 {([['left', 'Сбоку ←'], ['front', 'Спереди'], ['right', 'Сбоку →']] as const).map(([id, label]) => (
-                  <button type="button" key={id} data-wl="video-side" onClick={() => setState(s => ({ ...s, videoSide: s.videoSide === id ? '' : id }))} aria-pressed={state.videoSide === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoSide === id ? '#3b82f6' : '#1f3a5f', background: state.videoSide === id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.videoSide === id ? '#3b82f6' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
+                  <button type="button" key={id} data-wl="video-side" onClick={() => setState(s => ({ ...s, videoSide: s.videoSide === id ? '' : id }))} aria-pressed={state.videoSide === id} className="wl-pill">{label}</button>
                 ))}
                 {([['enode', 'Enode'], ['phone', 'Телефон']] as const).map(([id, label]) => (
-                  <button type="button" key={id} data-wl="video-device" onClick={() => setState(s => ({ ...s, videoDevice: s.videoDevice === id ? '' : id }))} aria-pressed={state.videoDevice === id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.videoDevice === id ? '#a855f7' : '#1f3a5f', background: state.videoDevice === id ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.videoDevice === id ? '#a855f7' : '#fff', fontSize: 12, cursor: 'pointer' }}>{label}</button>
+                  <button type="button" key={id} data-wl="video-device" onClick={() => setState(s => ({ ...s, videoDevice: s.videoDevice === id ? '' : id }))} aria-pressed={state.videoDevice === id} className="wl-pill">{label}</button>
                 ))}
               </div>
-              <div data-wl="video-quality" style={{ fontSize: 10, color: videoQuality.flag === 'ok' ? '#22c55e' : videoQuality.flag === 'rough' ? '#f59e0b' : '#fff', marginTop: 6 }}>
-                {videoQuality.flag === 'ok' ? '✓ ' : videoQuality.flag === 'rough' ? '≈ ' : '· '}{videoQuality.reason}
+              <div data-wl="video-quality" className={`wl-note wl-mt-6 ${(videoQuality.flag === 'ok' ? 'wl-tone-ok' : (videoQuality.flag === 'rough' ? 'wl-tone-warn' : ''))}`}>
+                {videoQuality.flag === 'ok' ? <Icon name="checkCircle" size={13} aria-hidden /> : videoQuality.flag === 'rough' ? <Icon name="alertCircle" size={13} aria-hidden /> : null}{videoQuality.reason}
               </div>
             </div>
             {/* bfPattern больше не вычисляется (Kinovea-разбор удалён 2026-09-27) —
                 остаётся только чтение значения, сохранённого до этой даты. */}
-            {state.bfPattern && <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 6 }}>📐 {state.bfPattern} (Kipp 2024: P1 +0.42 лучше, P3 −0.38 хуже) · из прежнего разбора CSV</div>}
-            {barTrend && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>📈 История трекинга ({barTrend.n}): vmax {barTrend.from} → {barTrend.to} м/с · EWMA {barTrend.ewma}</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>xLoop см<br /><input value={state.xLoopCm} onChange={e => setState(s => ({ ...s, xLoopCm: e.target.value }))} placeholder="3.2" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>yMax см<br /><input value={state.yMaxCm} onChange={e => setState(s => ({ ...s, yMaxCm: e.target.value }))} placeholder="85" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>vMax м/с (штанга)<br /><input value={state.peakVelMs} onChange={e => setState(s => ({ ...s, peakVelMs: e.target.value }))} placeholder="1.85" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            {state.bfPattern && <div className="wl-note wl-tone-info wl-mt-6"><Icon name="ruler" size={13} aria-hidden /> {state.bfPattern} (Kipp 2024: P1 +0.42 лучше, P3 −0.38 хуже) · из прежнего разбора CSV</div>}
+            {barTrend && <div className="wl-note wl-mt-4"><Icon name="chart" size={13} aria-hidden /> История трекинга ({barTrend.n}): vmax {barTrend.from} → {barTrend.to} м/с · EWMA {barTrend.ewma}</div>}
+            <div className="wl-grid wl-grid--auto-fit wl-mt-8">
+              <label className="wl-field">xLoop см<br /><input value={state.xLoopCm} onChange={e => setState(s => ({ ...s, xLoopCm: e.target.value }))} placeholder="3.2" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">yMax см<br /><input value={state.yMaxCm} onChange={e => setState(s => ({ ...s, yMaxCm: e.target.value }))} placeholder="85" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">vMax м/с (штанга)<br /><input value={state.peakVelMs} onChange={e => setState(s => ({ ...s, peakVelMs: e.target.value }))} placeholder="1.85" className="wl-mt-4 wl-input" /></label>
             </div>
-            {barMetrics && <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: barMetricsDiag?.severity === 'critical' ? 'rgba(239,68,68,0.08)' : barMetricsDiag?.severity === 'warn' ? 'rgba(245,158,11,0.08)' : 'rgba(34,197,94,0.08)', border: `1px solid ${barMetricsDiag?.severity === 'ok' ? 'rgba(34,197,94,0.2)' : barMetricsDiag?.severity === 'warn' ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)'}` }}><div style={{ fontSize: 11, fontWeight: 700, color: barMetricsDiag?.severity === 'ok' ? '#22c55e' : barMetricsDiag?.severity === 'warn' ? '#f59e0b' : '#ef4444' }}>{barMetricsDiag?.text}</div><div style={{ fontSize: 10, color: '#fff' }}>Enode correction: {correctEnodeHorizontal(barMetrics.xLoop).toFixed(1)}см (bias). SRD: turnover {isRealChange(barMetrics.xLoop, 'turnover') ? 'реально >4см' : '≤4см норма'} · catch {isRealChange(barMetrics.xLoop, 'catch') ? 'реально >6см' : '≤6см норма'}</div></div>}
-            {barMetrics?.trajectoryType && barMetrics.trajectoryType !== 'unknown' && <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 4 }}>Тип {barMetrics.trajectoryType}</div>}
+            {barMetrics && <div className="wl-card wl-card--ok wl-mt-6"><div className={`wl-subhead ${(barMetricsDiag?.severity === 'ok' ? 'wl-tone-ok' : (barMetricsDiag?.severity === 'warn' ? 'wl-tone-warn' : 'wl-tone-danger'))}`}>{barMetricsDiag?.text}</div><div className="wl-note">Enode correction: {correctEnodeHorizontal(barMetrics.xLoop).toFixed(1)}см (bias). SRD: turnover {isRealChange(barMetrics.xLoop, 'turnover') ? 'реально >4см' : '≤4см норма'} · catch {isRealChange(barMetrics.xLoop, 'catch') ? 'реально >6см' : '≤6см норма'}</div></div>}
+            {barMetrics?.trajectoryType && barMetrics.trajectoryType !== 'unknown' && <div className="wl-note wl-tone-info wl-mt-4">Тип {barMetrics.trajectoryType}</div>}
             {(() => {
               try {
                 // П1: объединённые теги — петля + VBT-просадка + мобильность (а не только xLoop)
@@ -2097,40 +2114,40 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 const names = allTags.flatMap(tag => correctivesByError(tag).slice(0, 2).map(e => e.nameRu));
                 const uniq = [...new Set(names)].slice(0, 3);
                 if (!uniq.length) return null;
-                const sev = [t.severity, vt.severity, mt.severity].includes('critical') ? '🔴' : '🟡';
+                const sev = [t.severity, vt.severity, mt.severity].includes('critical') ? 'danger' : 'warn';
                 const src: string[] = [];
                 if (t.tags.length) src.push(`петля ${t.text || ''}`.trim());
                 if (vt.tags.length) src.push(`VBT ${vt.text || ''}`.trim());
                 if (mt.tags.length) src.push(`мобильность: ${mt.text || ''}`.trim());
                 return (
-                  <div data-wl="corrective-video" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
-                    {sev} Замер → ошибка: {allTags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
-                    <div style={{ marginTop: 2, opacity: 0.85 }}>{src.join(' · ')}</div>
-                    <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                  <div data-wl="corrective-video" className="wl-card wl-note wl-mt-6" data-tone={sev}>
+                    Замер → ошибка: {allTags.map(tag => TA_ERROR_TAG_RU[tag]).join(' · ')} → гасится: {uniq.join(' · ')}
+                    <div className="wl-note wl-note--dim wl-mt-2">{src.join(' · ')}</div>
+                    <button type="button" onClick={() => setTab('correction')} className="wl-btn wl-btn--info wl-btn--block wl-mt-6">→ Открыть Коррекцию</button>
                   </div>
                 );
               } catch { return null; }
             })()}
             {/* E8: углы суставов с видео (CSV трекера поз) → автовалидация фаз + OHS-прогноз */}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>📐 Углы с видео — вставь CSV трекера (t,hip,knee,ankle,shoulder)</div>
-              <textarea value={state.poseCsv} onChange={e => setState(s => ({ ...s, poseCsv: e.target.value }))} placeholder="t,hip,knee,ankle,shoulder&#10;0,100,80,40,160&#10;0.1,95,70,38,155" style={{ width: '100%', height: 56, marginTop: 6, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 13, fontFamily: 'monospace' }} />
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead"><Icon name="ruler" size={13} aria-hidden /> Углы с видео — вставь CSV трекера (t,hip,knee,ankle,shoulder)</div>
+              <textarea value={state.poseCsv} onChange={e => setState(s => ({ ...s, poseCsv: e.target.value }))} placeholder="t,hip,knee,ankle,shoulder&#10;0,100,80,40,160&#10;0.1,95,70,38,155" className="wl-textarea" />
               {poseSummary && (
-                <div style={{ marginTop: 6 }}>
-                  <div style={{ fontSize: 10, color: '#fff' }}>Кадров: {poseSummary.n} · колено {poseSummary.knee ? `${poseSummary.knee.min}–${poseSummary.knee.max}° (ср ${poseSummary.knee.avg}°)` : '—'} · таз {poseSummary.hip ? `ср ${poseSummary.hip.avg}°` : '—'} · голеностоп {poseSummary.ankle ? `ср ${poseSummary.ankle.avg}°` : '—'} · плечо {poseSummary.shoulder ? `ср ${poseSummary.shoulder.avg}°` : '—'}</div>
-                  {poseValidation.length > 0 && <div style={{ marginTop: 4 }}>{poseValidation.map(v => <div key={v.weakPoint} style={{ fontSize: 10, color: v.valid ? '#22c55e' : '#f59e0b', marginTop: 2 }}>{v.valid ? '✅' : '⚠️'} {v.recommendation}</div>)}</div>}
-                  {poseOhs && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>OHS-прогноз по углам: {poseOhs.score}/6 ({poseOhs.level}) — сверь чекбоксы в табе «Мобильность» вручную</div>}
+                <div className="wl-mt-6">
+                  <div className="wl-note">Кадров: {poseSummary.n} · колено {poseSummary.knee ? `${poseSummary.knee.min}–${poseSummary.knee.max}° (ср ${poseSummary.knee.avg}°)` : '—'} · таз {poseSummary.hip ? `ср ${poseSummary.hip.avg}°` : '—'} · голеностоп {poseSummary.ankle ? `ср ${poseSummary.ankle.avg}°` : '—'} · плечо {poseSummary.shoulder ? `ср ${poseSummary.shoulder.avg}°` : '—'}</div>
+                  {poseValidation.length > 0 && <div className="wl-mt-4">{poseValidation.map(v => <div key={v.weakPoint} className={`wl-note wl-mt-2 ${(v.valid ? 'wl-tone-ok' : 'wl-tone-warn')}`}>{v.valid ? <Icon name="checkCircle" size={13} aria-hidden /> : <Icon name="alertTriangle" size={13} aria-hidden />} {v.recommendation}</div>)}</div>}
+                  {poseOhs && <div className="wl-note wl-mt-4">OHS-прогноз по углам: {poseOhs.score}/6 ({poseOhs.level}) — сверь чекбоксы в табе «Мобильность» вручную</div>}
                 </div>
               )}
-              {state.poseCsv.trim() && !poseSummary && <div style={{ fontSize: 10, color: '#ef4444', marginTop: 4 }}>CSV не распознан — нужно ≥2 строк t,hip,knee,ankle,shoulder</div>}
+              {state.poseCsv.trim() && !poseSummary && <div className="wl-note wl-tone-danger wl-mt-4">CSV не распознан — нужно ≥2 строк t,hip,knee,ankle,shoulder</div>}
             </div>
           </div>
         )}
 
         {tab === 'mobility' && (
           <div className="wl-tab-body">
-            <div className="dl-section-title">Мобильность — OHS 6 сегментов (FMS/NASM + PoinT GO)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginBottom: 8 }}>
+            <div className="wl-section-title">Мобильность — OHS 6 сегментов (FMS/NASM + PoinT GO)</div>
+            <div className="wl-grid wl-grid--auto-fit wl-mb-8">
               {([
                 { id: 'heels', label: 'Пятки плоско', on: state.ohsHeelsFlat, set: (v: boolean) => setState(s => ({ ...s, ohsHeelsFlat: v })) },
                 { id: 'valgus', label: 'Колени без вальгуса', on: !state.ohsKneeValgus, set: (v: boolean) => setState(s => ({ ...s, ohsKneeValgus: !v })) },
@@ -2140,48 +2157,48 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 { id: 'lumbar', label: 'Нейтраль поясницы', on: state.ohsLumbarNeutral, set: (v: boolean) => setState(s => ({ ...s, ohsLumbarNeutral: v })) },
               ] as const).map(o => (
                 <button type="button" key={o.id} data-wl="ohs-card" onClick={() => o.set(!o.on)} aria-pressed={o.on} aria-label={`OHS: ${o.label}`}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '8px 10px', borderRadius: 12, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 700, background: o.on ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: o.on ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.1)', color: '#fff' }}>
-                  <span aria-hidden style={{ width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, background: o.on ? '#22c55e' : 'rgba(255,255,255,0.1)', color: '#fff' }}>{o.on ? '✓' : ''}</span>
-                  <span style={{ lineHeight: 1.25 }}>{o.label}</span>
+                  className="wl-toggle">
+                  <span aria-hidden className="wl-check">{o.on ? <Icon name="check" size={14} aria-hidden /> : null}</span>
+                  <span className="wl-tight">{o.label}</span>
                 </button>
               ))}
             </div>
-            <div style={{ padding: '8px 10px', borderRadius: 8, background: ohs.level === 'ok' ? 'rgba(34,197,94,0.08)' : ohs.level === 'warn' ? 'rgba(245,158,11,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${ohs.level === 'ok' ? 'rgba(34,197,94,0.18)' : ohs.level === 'warn' ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.18)'}`, marginBottom: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: ohs.level === 'ok' ? '#22c55e' : ohs.level === 'warn' ? '#f59e0b' : '#ef4444' }}>OHS {ohs.totalScore}/6 {ohs.level.toUpperCase()} · fail {ohs.failed} {ohs.primaryDriver ? `· драйвер ${ohs.primaryDriver}` : ''}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>{ohs.recommendation} {ohs.needsPhysio ? '· нужен физио' : ''}</div>
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Скрининг, не диагноз: провалы — повод проверить, а не ярлык.</div>
+            <div className="wl-card wl-card--ok wl-mb-8">
+              <div className={`wl-subhead ${(ohs.level === 'ok' ? 'wl-tone-ok' : (ohs.level === 'warn' ? 'wl-tone-warn' : 'wl-tone-danger'))}`}>OHS {ohs.totalScore}/6 {ohs.level.toUpperCase()} · fail {ohs.failed} {ohs.primaryDriver ? `· драйвер ${ohs.primaryDriver}` : ''}</div>
+              <div className="wl-note wl-mt-4">{ohs.recommendation} {ohs.needsPhysio ? '· нужен физио' : ''}</div>
+              <div className="wl-note wl-mt-4">Скрининг, не диагноз: провалы — повод проверить, а не ярлык.</div>
               {ohsRiskRank && (ohsRiskRank.high.length + ohsRiskRank.med.length + ohsRiskRank.low.length > 0) && (
-                <div data-wl="ohs-risk" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
-                  Риск по сегментам:{ohsRiskRank.high.length ? ` 🔴 ${ohsRiskRank.high.join(', ')}` : ''}{ohsRiskRank.med.length ? ` 🟡 ${ohsRiskRank.med.join(', ')}` : ''}{ohsRiskRank.low.length ? ` 🟢 ${ohsRiskRank.low.join(', ')}` : ''}
+                <div data-wl="ohs-risk" className="wl-note wl-mt-4">
+                  Риск по сегментам:{ohsRiskRank.high.length ? <> <span className="wl-dot" data-tone="danger" aria-hidden="true" /> {ohsRiskRank.high.join(', ')}</> : null}{ohsRiskRank.med.length ? <> <span className="wl-dot" data-tone="warn" aria-hidden="true" /> {ohsRiskRank.med.join(', ')}</> : null}{ohsRiskRank.low.length ? <> <span className="wl-dot" data-tone="ok" aria-hidden="true" /> {ohsRiskRank.low.join(', ')}</> : null}
                 </div>
               )}
-              <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Нормы OHS_NORMS knee-to-wall ≥{OHS_NORMS.kneeToWallCm.optimal}см (cutoff {OHS_NORMS.kneeToWallCm.cutoff}), ankle {OHS_NORMS.ankleDeg.range}, hip {OHS_NORMS.hipFlexion}°/IR {OHS_NORMS.hipIR}°, shoulder {OHS_NORMS.shoulderFlexion}°</div>
+              <div className="wl-note wl-mt-4">Нормы OHS_NORMS knee-to-wall ≥{OHS_NORMS.kneeToWallCm.optimal}см (cutoff {OHS_NORMS.kneeToWallCm.cutoff}), ankle {OHS_NORMS.ankleDeg.range}, hip {OHS_NORMS.hipFlexion}°/IR {OHS_NORMS.hipIR}°, shoulder {OHS_NORMS.shoulderFlexion}°</div>
             </div>
             {/* V4-C: история OHS */}
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
-              <button type="button" data-wl="ohs-snap" onClick={takeOhsSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок OHS ({ohs.totalScore}/6)</button>
-              {ohsTrend && <span style={{ fontSize: 10, color: '#fff' }}>Тренд ({ohsTrend.n}): {ohsTrend.delta > 0 ? '+' : ''}{ohsTrend.delta} {ohsTrend.delta >= 0 ? '✓' : '⚠️'}</span>}
+            <div className="wl-row wl-mb-8">
+              <button type="button" data-wl="ohs-snap" onClick={takeOhsSnapshot} className="wl-btn wl-btn--ok"><Icon name="camera" size={14} aria-hidden /> Снимок OHS ({ohs.totalScore}/6)</button>
+              {ohsTrend && <span className="wl-inline">Тренд ({ohsTrend.n}): {ohsTrend.delta > 0 ? '+' : ''}{ohsTrend.delta} {ohsTrend.delta >= 0 ? <Icon name="checkCircle" size={13} aria-hidden /> : <Icon name="alertTriangle" size={13} aria-hidden />}</span>}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>Knee-to-wall Л, см<br /><input data-wl="ktw-l" value={state.kneeToWallL} onChange={e => setState(s => ({ ...s, kneeToWallL: e.target.value }))} placeholder="12" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>Knee-to-wall П, см<br /><input data-wl="ktw-r" value={state.kneeToWallR} onChange={e => setState(s => ({ ...s, kneeToWallR: e.target.value }))} placeholder="12" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>Голеностоп °<br /><input value={state.ankleDeg} onChange={e => setState(s => ({ ...s, ankleDeg: e.target.value }))} placeholder="35" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-grid wl-grid--2 wl-grid--gap8 wl-mb-8">
+              <label className="wl-field">Knee-to-wall Л, см<br /><input data-wl="ktw-l" value={state.kneeToWallL} onChange={e => setState(s => ({ ...s, kneeToWallL: e.target.value }))} placeholder="12" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">Knee-to-wall П, см<br /><input data-wl="ktw-r" value={state.kneeToWallR} onChange={e => setState(s => ({ ...s, kneeToWallR: e.target.value }))} placeholder="12" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">Голеностоп °<br /><input value={state.ankleDeg} onChange={e => setState(s => ({ ...s, ankleDeg: e.target.value }))} placeholder="35" className="wl-mt-4 wl-input" /></label>
             </div>
-            {ktw.text && <div data-wl="ktw" style={{ fontSize: 10, color: ktw.isAsym ? '#f59e0b' : '#22c55e', marginBottom: 8 }}>🦶 {ktw.text} (1см ≈3.6°; гонио-катофф &lt;18.5°)</div>}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 11, color: '#fff' }}>Heel-raise retest 2.5см</span>
-              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'better' ? '#22c55e' : '#1f3a5f', background: state.heelRetest === 'better' ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.heelRetest === 'better' ? '#22c55e' : '#fff', fontSize: 11 }}>Лучше</button>
-              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.heelRetest === 'same' ? '#f59e0b' : '#1f3a5f', background: state.heelRetest === 'same' ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.heelRetest === 'same' ? '#f59e0b' : '#fff', fontSize: 11 }}>Без изменений</button>
-              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: '' }))} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid #1f3a5f', background: '#0a1629', color: '#fff', fontSize: 11 }}>Сброс</button>
+            {ktw.text && <div data-wl="ktw" className={`wl-note wl-mb-8 ${(ktw.isAsym ? 'wl-tone-warn' : 'wl-tone-ok')}`}><Icon name="ruler" size={13} aria-hidden /> {ktw.text} (1см ≈3.6°; гонио-катофф &lt;18.5°)</div>}
+            <div className="wl-row wl-mb-8">
+              <span className="wl-inline">Heel-raise retest 2.5см</span>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'better' }))} aria-pressed={state.heelRetest === 'better'} className="wl-pill">Лучше</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: 'same' }))} aria-pressed={state.heelRetest === 'same'} className="wl-pill">Без изменений</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, heelRetest: '' }))} className="wl-pill">Сброс</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <label style={{ fontSize: 11, color: '#fff' }}>Левая макс кг<br /><input value={state.leftMax} onChange={e => setState(s => ({ ...s, leftMax: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ fontSize: 11, color: '#fff' }}>Правая макс кг<br /><input value={state.rightMax} onChange={e => setState(s => ({ ...s, rightMax: e.target.value }))} placeholder="102" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-grid wl-grid--2 wl-grid--gap8">
+              <label className="wl-field">Левая макс кг<br /><input value={state.leftMax} onChange={e => setState(s => ({ ...s, leftMax: e.target.value }))} placeholder="100" className="wl-mt-4 wl-input" /></label>
+              <label className="wl-field">Правая макс кг<br /><input value={state.rightMax} onChange={e => setState(s => ({ ...s, rightMax: e.target.value }))} placeholder="102" className="wl-mt-4 wl-input" /></label>
             </div>
             {asymmetry && (
-              <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: asymmetry.isCrit ? 'rgba(239,68,68,0.08)' : asymmetry.isAsym ? 'rgba(245,158,11,0.08)' : 'rgba(34,197,94,0.08)', border: `1px solid ${asymmetry.isCrit ? 'rgba(239,68,68,0.2)' : asymmetry.isAsym ? 'rgba(245,158,11,0.2)' : 'rgba(34,197,94,0.2)'}` }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: asymmetry.isCrit ? '#ef4444' : asymmetry.isAsym ? '#f59e0b' : '#22c55e' }}>Асимметрия {asymmetry.diff}% {asymmetry.isCrit ? 'CRITICAL ≥12%' : asymmetry.isAsym ? 'WARN ≥7%' : '— норма <7%'} {asymmetry.isAsym ? `→ слабее ${asymmetry.weaker}` : ''}</div>
-                <div style={{ fontSize: 10, color: '#fff' }}>Пороги Bezkorovainyi 7.16% квалиф /12.47% элита.</div>
+              <div className="wl-card wl-card--ok wl-mt-8">
+                <div className={`wl-subhead ${(asymmetry.isCrit ? 'wl-tone-danger' : (asymmetry.isAsym ? 'wl-tone-warn' : 'wl-tone-ok'))}`}>Асимметрия {asymmetry.diff}% {asymmetry.isCrit ? 'CRITICAL ≥12%' : asymmetry.isAsym ? 'WARN ≥7%' : '— норма <7%'} {asymmetry.isAsym ? `→ слабее ${asymmetry.weaker}` : ''}</div>
+                <div className="wl-note">Пороги Bezkorovainyi 7.16% квалиф /12.47% элита.</div>
               </div>
             )}
             {(() => {
@@ -2202,53 +2219,53 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                   : [];
                 if (!mob.length && !mtNames.length) return null;
                 return (
-                  <div data-wl="corrective-mobility" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)', fontSize: 10, color: '#fff' }}>
-                    {mob.length > 0 && <div>🛠️ Причина — мобильность: {mob.map(wp => WL_WEAKPOINT_LABELS[wp] || wp).join(' · ')} → в Коррекции подобраны щадящие дозы (−5%)</div>}
-                    {mtNames.length > 0 && <div style={{ marginTop: mob.length ? 4 : 0 }}>🦶 {mt.text} → гасится: {mtNames.join(' · ')}</div>}
-                    <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                  <div data-wl="corrective-mobility" className="wl-card wl-card--tip wl-note wl-mt-8">
+                    {mob.length > 0 && <div><Icon name="target" size={13} aria-hidden /> Причина — мобильность: {mob.map(wp => WL_WEAKPOINT_LABELS[wp] || wp).join(' · ')} → в Коррекции подобраны щадящие дозы (−5%)</div>}
+                    {mtNames.length > 0 && <div className={mob.length ? 'wl-mt-4' : undefined}><Icon name="ruler" size={13} aria-hidden /> {mt.text} → гасится: {mtNames.join(' · ')}</div>}
+                    <button type="button" onClick={() => setTab('correction')} className="wl-btn wl-btn--info wl-btn--block wl-mt-6">→ Открыть Коррекцию</button>
                   </div>
                 );
               } catch { return null; }
             })()}
             {/* E9: антропометрия → хват/старт */}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>📏 Антропометрия — хват рывка</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>Рост см<br /><input value={state.anthroHeight} onChange={e => setState(s => ({ ...s, anthroHeight: e.target.value }))} placeholder="180" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Размах см<br /><input value={state.anthroArmSpan} onChange={e => setState(s => ({ ...s, anthroArmSpan: e.target.value }))} placeholder="182" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Плечи см<br /><input value={state.anthroShoulder} onChange={e => setState(s => ({ ...s, anthroShoulder: e.target.value }))} placeholder="42" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead"><Icon name="ruler" size={13} aria-hidden /> Антропометрия — хват рывка</div>
+              <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+                <label className="wl-field">Рост см<br /><input value={state.anthroHeight} onChange={e => setState(s => ({ ...s, anthroHeight: e.target.value }))} placeholder="180" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Размах см<br /><input value={state.anthroArmSpan} onChange={e => setState(s => ({ ...s, anthroArmSpan: e.target.value }))} placeholder="182" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Плечи см<br /><input value={state.anthroShoulder} onChange={e => setState(s => ({ ...s, anthroShoulder: e.target.value }))} placeholder="42" className="wl-mt-4 wl-input" /></label>
               </div>
               {anthro
-                ? <div style={{ marginTop: 6 }}><div style={{ fontSize: 10, color: '#a78bfa' }}>Размах {anthro.diffCm > 0 ? '+' : ''}{anthro.diffCm}см → {anthro.gripAdvice}</div><div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{anthro.startAdvice}</div></div>
-                : <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>Введи рост + размах — посчитаем хват (Everett: широкий хват = риск промаха назад).</div>}
-              <button type="button" data-wl="anthro-profile" onClick={applyAnthroToProfile} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(167,139,250,0.10)', border: '1px solid rgba(167,139,250,0.2)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Размах/плечи в профиль</button>
+                ? <div className="wl-mt-6"><div className="wl-note wl-tone-info">Размах {anthro.diffCm > 0 ? '+' : ''}{anthro.diffCm}см → {anthro.gripAdvice}</div><div className="wl-note wl-mt-2">{anthro.startAdvice}</div></div>
+                : <div className="wl-note wl-mt-6">Введи рост + размах — посчитаем хват (Everett: широкий хват = риск промаха назад).</div>}
+              <button type="button" data-wl="anthro-profile" onClick={applyAnthroToProfile} className="wl-btn wl-btn--info wl-btn--block wl-mt-6">→ Размах/плечи в профиль</button>
             </div>
             {/* E11: split-jerk ножницы L/R */}
-            <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🦵 Ножницы толчка — левая/правая впереди</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 6 }}>
-                <label style={{ fontSize: 11, color: '#fff' }}>Левая впереди кг<br /><input value={state.jerkLeftFwd} onChange={e => setState(s => ({ ...s, jerkLeftFwd: e.target.value }))} placeholder="95 нож" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-                <label style={{ fontSize: 11, color: '#fff' }}>Правая впереди кг<br /><input value={state.jerkRightFwd} onChange={e => setState(s => ({ ...s, jerkRightFwd: e.target.value }))} placeholder="100 нож" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+            <div className="wl-card wl-mt-8">
+              <div className="wl-subhead"><Icon name="move" size={13} aria-hidden /> Ножницы толчка — левая/правая впереди</div>
+              <div className="wl-grid wl-grid--2 wl-grid--gap8 wl-mt-6">
+                <label className="wl-field">Левая впереди кг<br /><input value={state.jerkLeftFwd} onChange={e => setState(s => ({ ...s, jerkLeftFwd: e.target.value }))} placeholder="95 нож" className="wl-mt-4 wl-input" /></label>
+                <label className="wl-field">Правая впереди кг<br /><input value={state.jerkRightFwd} onChange={e => setState(s => ({ ...s, jerkRightFwd: e.target.value }))} placeholder="100 нож" className="wl-mt-4 wl-input" /></label>
               </div>
-              {jerkAsym && <div style={{ fontSize: 10, color: jerkAsym.isCrit ? '#ef4444' : jerkAsym.isAsym ? '#f59e0b' : '#22c55e', marginTop: 6 }}>Ножницы {jerkAsym.diffPct}% {jerkAsym.isCrit ? 'CRITICAL ≥12%' : jerkAsym.isAsym ? 'WARN ≥7%' : '— норма'} — {jerkAsym.text}</div>}
-              {jerkTrend && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Тренд разницы ({jerkTrend.n} зам.): {jerkTrend.deltaPp > 0 ? '+' : ''}{jerkTrend.deltaPp} п.п. {jerkTrend.deltaPp <= 0 ? '— выравнивается ✓' : '— растёт ⚠️'}</div>}
+              {jerkAsym && <div className={`wl-note wl-mt-6 ${(jerkAsym.isCrit ? 'wl-tone-danger' : (jerkAsym.isAsym ? 'wl-tone-warn' : 'wl-tone-ok'))}`}>Ножницы {jerkAsym.diffPct}% {jerkAsym.isCrit ? 'CRITICAL ≥12%' : jerkAsym.isAsym ? 'WARN ≥7%' : '— норма'} — {jerkAsym.text}</div>}
+              {jerkTrend && <div className="wl-note wl-mt-4">Тренд разницы ({jerkTrend.n} зам.): {jerkTrend.deltaPp > 0 ? '+' : ''}{jerkTrend.deltaPp} п.п. {jerkTrend.deltaPp <= 0 ? '— выравнивается' : '— растёт'}</div>}
               {(() => {
                 try {
                   if (!jerkAsym?.isAsym) return null;
                   const names = [...new Set(correctivesByError('split_asym').slice(0, 2).map(e => e.nameRu))].slice(0, 3);
                   if (!names.length) return null;
                   return (
-                    <div data-wl="corrective-split" style={{ fontSize: 10, color: '#fff', marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)' }}>
-                      🛠️ Ножницы {jerkAsym.diffPct}% (≥7%) — асимметрия: {names.join(' · ')}
-                      <button type="button" onClick={() => setTab('correction')} style={{ display: 'block', marginTop: 6, width: '100%', minHeight: 44, borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Открыть Коррекцию</button>
+                    <div data-wl="corrective-split" className="wl-card wl-card--tip wl-note wl-mt-6">
+                      <Icon name="target" size={13} aria-hidden /> Ножницы {jerkAsym.diffPct}% (≥7%) — асимметрия: {names.join(' · ')}
+                      <button type="button" onClick={() => setTab('correction')} className="wl-btn wl-btn--info wl-btn--block wl-mt-6">→ Открыть Коррекцию</button>
                     </div>
                   );
                 } catch { return null; }
               })()}
-              <button type="button" data-wl="jerk-snap" onClick={takeJerkSnapshot} style={{ marginTop: 6, width: '100%', minHeight: 44, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.10)', border: '1px solid rgba(59,130,246,0.2)', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок ножниц</button>
+              <button type="button" data-wl="jerk-snap" onClick={takeJerkSnapshot} className="wl-btn wl-btn--info wl-btn--block wl-mt-6"><Icon name="camera" size={14} aria-hidden /> Снимок ножниц</button>
             </div>
-            <button type="button" data-wl="ohs-profile" onClick={applyMobilityToProfile} style={{ marginTop: 8, width: '100%', minHeight: 48, padding: '8px 12px', borderRadius: 8, background: ohs.failed > 0 ? 'rgba(59,130,246,0.14)' : 'rgba(34,197,94,0.10)', border: `1px solid ${ohs.failed > 0 ? 'rgba(59,130,246,0.22)' : 'rgba(34,197,94,0.18)'}`, color: ohs.failed > 0 ? '#60a5fa' : '#22c55e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>→ Применить OHS в профиль {ohs.failed ? `(${ohs.failed}/6 → ${ohs.primaryDriver || 'ограничения'})` : '(OK)'}</button>
-            <div style={{ marginTop: 8 }} data-wl="ortho-screen">
+            <button type="button" data-wl="ohs-profile" onClick={applyMobilityToProfile} className={`wl-btn wl-btn--lg wl-btn--block wl-mt-8 ${(ohs.failed > 0 ? 'wl-btn--info' : 'wl-btn--ok')}`}>→ Применить OHS в профиль {ohs.failed ? `(${ohs.failed}/6 → ${ohs.primaryDriver || 'ограничения'})` : '(OK)'}</button>
+            <div className="wl-mt-8" data-wl="ortho-screen">
               <OrthoScreenCard compact />
             </div>
           </div>
@@ -2256,8 +2273,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
 
         {tab === 'correction' && (
           <div className="wl-tab-body" data-wl="corrective">
-            <div className="dl-section-title">🛠️ Коррекция движений — структурировано: фаза → причина → упражнения с дозами</div>
-            {!weakPoints.length && <div style={{ fontSize: 11, color: '#fff', padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>Выбери 1–3 слабые фазы в табах Рывок/Взятие/Толчок/База — здесь соберётся коррекционный план с техникой и дозами.</div>}
+            <div className="wl-section-title"><Icon name="target" size={15} aria-hidden /> Коррекция движений — структурировано: фаза → причина → упражнения с дозами</div>
+            {!weakPoints.length && <div className="wl-card wl-note">Выбери 1–3 слабые фазы в табах Рывок/Взятие/Толчок/База — здесь соберётся коррекционный план с техникой и дозами.</div>}
             {weakPoints.length > 0 && (() => {
               let ordered: WLWeakPoint[] = weakPoints;
               try {
@@ -2271,10 +2288,10 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 ordered = correctionOrderFor(weakPoints, sev);
               } catch { ordered = weakPoints; }
               return (
-                <div data-wl="corrective-order" style={{ fontSize: 10, color: '#fff', marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(168,85,247,0.07)', border: '1px solid rgba(168,85,247,0.16)' }}>
-                  🎯 Порядок коррекции (сначала раннее и грубое): {ordered.map((w, i) => `${i + 1}. ${WL_WEAKPOINT_LABELS[w] || w}`).join(' → ')}
-                  {seasonPhase === 'comp' && <div style={{ marginTop: 2, color: '#f59e0b' }}>🏁 Старт ≤21 дня: дозы −5%, силовые пики притоплены — только техника и праймеры</div>}
-                  <div style={{ marginTop: 2, opacity: 0.85 }}>Пересним фаз через 4–6 нед (кнопка «🗂 Фазы: снимок» ниже) — «ушло/висит» покажет что сработало</div>
+                <div data-wl="corrective-order" className="wl-card wl-card--tip wl-note wl-mb-8">
+                  <Icon name="target" size={13} aria-hidden /> Порядок коррекции (сначала раннее и грубое): {ordered.map((w, i) => `${i + 1}. ${WL_WEAKPOINT_LABELS[w] || w}`).join(' → ')}
+                  {seasonPhase === 'comp' && <div className="wl-note wl-tone-warn wl-mt-2"><Icon name="award" size={13} aria-hidden /> Старт ≤21 дня: дозы −5%, силовые пики притоплены — только техника и праймеры</div>}
+                  <div className="wl-note wl-note--dim wl-mt-2">Пересним фаз через 4–6 нед (кнопка «Фазы: снимок» ниже) — «ушло/висит» покажет что сработало</div>
                 </div>
               );
             })()}
@@ -2285,8 +2302,8 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
               try { list = correctivesForWeakPoint(wp, { cause: cause as any, level: taLevel, mobilityRestrictions: profileMobility, equipment: profileEquipment, fatigueSensitive: cause === 'fatigue', seasonPhase, limit: 5 }); } catch { list = []; }
               const pref = (state.preferredCorr || {})[wp];
               return (
-                <div key={wp} data-wl="corrective-phase" style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>[{TA_MOVEMENT_RU[movementOfWeak(wp)]}] {WL_WEAKPOINT_LABELS[wp] || wp}{cause ? <span style={{ color: '#f59e0b' }}> · причина: {(TA_WEAK_CAUSE_LABELS as Record<string, string>)[cause as string] || cause}</span> : null}</div>
+                <div key={wp} data-wl="corrective-phase" className="wl-card wl-mb-8">
+                  <div className="wl-subhead">[{TA_MOVEMENT_RU[movementOfWeak(wp)]}] {WL_WEAKPOINT_LABELS[wp] || wp}{cause ? <span className="wl-inline wl-tone-warn"> · причина: {(TA_WEAK_CAUSE_LABELS as Record<string, string>)[cause as string] || cause}</span> : null}</div>
                   {list.map(c => {
                     const d = planData ? simulateTACorrection(planData, { weakPoint: wp, corrId: c.id, sets: c.protocolAdj.sets, reps: c.protocolAdj.reps }) : null;
                     const isPref = pref === c.id;
@@ -2298,15 +2315,15 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                       } catch { return null; }
                     })();
                     return (
-                      <div key={c.id} data-wl="corrective-pick" style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, background: 'rgba(59,130,246,0.06)', border: `1px solid ${isPref ? 'rgba(59,130,246,0.5)' : 'rgba(59,130,246,0.14)'}` }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={isPref} aria-label={`Выбрать ${c.nameRu}`} style={{ minWidth: 44, minHeight: 44, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(59,130,246,0.3)', background: isPref ? '#3b82f6' : 'transparent', color: isPref ? '#fff' : '#60a5fa', fontSize: 13, fontWeight: 800 }}>{isPref ? '⭐' : '☆'}</button>
-                          <div style={{ flex: 1, fontSize: 11, fontWeight: 700, color: '#fff' }}>{c.nameRu} <span style={{ color: '#60a5fa' }}>{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%{kg ? ` (≈${kg} кг)` : ''} · RIR{c.protocolAdj.rir} · отдых {c.protocolAdj.restSeconds}с</span></div>
+                      <div key={c.id} data-wl="corrective-pick" className="wl-card wl-card--compact wl-card--tip wl-mt-6" data-pref={isPref}>
+                        <div className="wl-row">
+                          <button type="button" onClick={() => togglePreferredCorr(wp, c.id)} aria-pressed={isPref} aria-label={`Выбрать ${c.nameRu}`} className="wl-star"><Icon name="star" size={16} aria-hidden /></button>
+                          <div className="wl-subhead">{c.nameRu} <span className="wl-inline wl-tone-info">{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%{kg ? ` (≈${kg} кг)` : ''} · RIR{c.protocolAdj.rir} · отдых {c.protocolAdj.restSeconds}с</span></div>
                         </div>
-                        <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🎯 {c.cues[0] || ''}{c.cues[1] ? ` · ${c.cues[1]}` : ''}</div>
-                        {howNot && <div style={{ fontSize: 10, color: '#fca5a5', marginTop: 2 }}>⛔ {howNot}</div>}
-                        <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>📈 {c.progression} · 📉 {c.regression}</div>
-                        <div style={{ fontSize: 10, color: '#fff', marginTop: 2, opacity: 0.85 }}>{c.matchReason} · {c.source}{d ? ` · Δ ${d.summary}` : ''}</div>
+                        <div className="wl-note wl-mt-4"><Icon name="target" size={13} aria-hidden /> {c.cues[0] || ''}{c.cues[1] ? ` · ${c.cues[1]}` : ''}</div>
+                        {howNot && <div className="wl-note wl-tone-danger wl-mt-2"><Icon name="alertTriangle" size={13} aria-hidden /> {howNot}</div>}
+                        <div className="wl-note wl-mt-2"><Icon name="arrowUp" size={13} aria-hidden /> {c.progression} · <Icon name="arrowDown" size={13} aria-hidden /> {c.regression}</div>
+                        <div className="wl-note wl-note--dim wl-mt-2">{c.matchReason} · {c.source}{d ? ` · Δ ${d.summary}` : ''}</div>
                       </div>
                     );
                   })}
@@ -2317,7 +2334,7 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                     try { prims = primersForWeakPoint(wp); } catch { prims = []; }
                     if (!cxs.length && !prims.length) return null;
                     return (
-                      <div style={{ marginTop: 6 }}>
+                      <div className="wl-mt-6">
                         {cxs.slice(0, 2).map(cx => {
                           const isCxPref = (state.preferredCorr || {})[wp] === cx.injectId && !!(state.preferredComplexProto || {})[wp];
                           const cxKg = (() => {
@@ -2327,17 +2344,17 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                             } catch { return null; }
                           })();
                           return (
-                            <div key={cx.id} data-wl="corrective-complex" style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(168,85,247,0.07)', border: `1px solid ${isCxPref ? 'rgba(168,85,247,0.5)' : 'rgba(168,85,247,0.2)'}`, fontSize: 10, color: '#fff' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <button type="button" onClick={() => togglePreferredComplex(wp, cx.id)} aria-pressed={isCxPref} aria-label={`Вставить комплекс ${cx.nameRu}`} style={{ minWidth: 44, minHeight: 44, borderRadius: 8, cursor: 'pointer', border: '1px solid rgba(168,85,247,0.4)', background: isCxPref ? '#a855f7' : 'transparent', color: '#fff', fontSize: 13, fontWeight: 800 }}>{isCxPref ? '⭐' : '☆'}</button>
-                                <div style={{ flex: 1 }}>🔗 Комплекс: {cx.nameRu} ({cx.parts.join(' + ')}) — {cx.protocol.sets}×{cx.protocol.reps} @{cx.protocol.pct}%{cxKg ? ` (≈${cxKg} кг)` : ''} · {cx.cue}</div>
+                            <div key={cx.id} data-wl="corrective-complex" className="wl-card wl-card--compact wl-card--tip wl-note wl-mt-4" data-pref={isCxPref}>
+                              <div className="wl-row">
+                                <button type="button" onClick={() => togglePreferredComplex(wp, cx.id)} aria-pressed={isCxPref} aria-label={`Вставить комплекс ${cx.nameRu}`} className="wl-star"><Icon name="star" size={16} aria-hidden /></button>
+                                <div className="wl-grow"><Icon name="layers" size={13} aria-hidden /> Комплекс: {cx.nameRu} ({cx.parts.join(' + ')}) — {cx.protocol.sets}×{cx.protocol.reps} @{cx.protocol.pct}%{cxKg ? ` (≈${cxKg} кг)` : ''} · {cx.cue}</div>
                               </div>
                             </div>
                           );
                         })}
                         {prims.slice(0, 3).length > 0 && (
-                          <div data-wl="corrective-primer" style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.18)', fontSize: 10, color: '#fff' }}>
-                            🟢 Разминка-праймер (до работы): {prims.slice(0, 3).map(p => `${p.nameRu} ${p.dose}`).join(' · ')}
+                          <div data-wl="corrective-primer" className="wl-card wl-card--compact wl-card--ok wl-note wl-mt-4">
+                            <Icon name="flame" size={13} aria-hidden /> Разминка-праймер (до работы): {prims.slice(0, 3).map(p => `${p.nameRu} ${p.dose}`).join(' · ')}
                           </div>
                         )}
                       </div>
@@ -2356,12 +2373,12 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 block = correctiveBlockFor(weakPoints, Math.max(4, Math.min(8, planAudit.workWeeks || 6)), { causeByWeak: causeMap as any, level: taLevel, mobilityRestrictions: profileMobility, equipment: profileEquipment, fatigueSensitive: Object.values(causeMap).some((c) => c === 'fatigue'), seasonPhase });
               } catch { steps = []; block = []; }
               return (
-                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.16)', marginBottom: 8 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e' }}>📋 Коррекционная сессия 20–30 мин (техника → сила → стабильность)</div>
-                  {steps.map(s => <div key={s.order} style={{ fontSize: 10, color: '#fff', marginTop: 3 }}>{s.order}. {s.nameRu} — {s.protocol.sets}×{s.protocol.reps} @{s.protocol.pct}% · {s.cue}</div>)}
-                  {block.length > 0 && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>📅 Волна {block.length} нед: {block.map(w => `Н${w.week} ${w.focus.split(' — ')[0]}`).join(' → ')}</div>}
-                  {waveMixNote && <div data-wl="wave-mix" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔀 {waveMixNote}</div>}
-                  <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="dl-btn dl-btn--primary wl-btn-block" style={{ width: '100%', marginTop: 8, minHeight: 48 }}>💉 Вставить коррекции в план (⭐ — первыми)</button>
+                <div className="wl-card wl-card--ok wl-mb-8">
+                  <div className="wl-subhead wl-tone-ok"><Icon name="list" size={13} aria-hidden /> Коррекционная сессия 20–30 мин (техника → сила → стабильность)</div>
+                  {steps.map(s => <div key={s.order} className="wl-note wl-mt-3">{s.order}. {s.nameRu} — {s.protocol.sets}×{s.protocol.reps} @{s.protocol.pct}% · {s.cue}</div>)}
+                  {block.length > 0 && <div className="wl-note wl-mt-6"><Icon name="calendar" size={13} aria-hidden /> Волна {block.length} нед: {block.map(w => `Н${w.week} ${w.focus.split(' — ')[0]}`).join(' → ')}</div>}
+                  {waveMixNote && <div data-wl="wave-mix" className="wl-note wl-tone-warn wl-mt-4"><Icon name="refresh" size={13} aria-hidden /> {waveMixNote}</div>}
+                  <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="wl-btn wl-btn--primary wl-btn-block wl-mt-8"><Icon name="syringe" size={14} aria-hidden /> Вставить коррекции в план (отмеченные — первыми)</button>
                 </div>
               );
             })()}
@@ -2370,38 +2387,38 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
       </section>
 
       {/* Summary */}
-      <section className="dl-panel wl-summary" aria-label="Итог и экспорт">
-        <div className="dl-panel__head wl-summary-head">
+      <section className="wl-panel wl-summary" aria-label="Итог и экспорт">
+        <div className="wl-panel-head wl-summary-head">
           <div>
-            <div className="dl-kicker">Итог</div>
-            <h4 className="dl-panel-title">Сводка, аудит плана и экспорт</h4>
-            <p className="dl-panel-hint">Выбранные фазы, покрытие плана, спец-блок, Sinclair и выгрузка отчёта.</p>
+            <div className="wl-kicker">Итог</div>
+            <div className="wl-panel-title" role="heading" aria-level={4}>Сводка, аудит плана и экспорт</div>
+            <p className="wl-panel-hint">Выбранные фазы, покрытие плана, спец-блок, Sinclair и выгрузка отчёта.</p>
           </div>
         </div>
         <div className="wl-summary-line">Выбрано: {weakPoints.length ? weakPoints.map(w => WL_WEAKPOINT_LABELS[w] || w).join(' · ') : '— баланс'} {asymmetry?.isAsym ? `· асимметрия ${asymmetry.diff}%` : ''} · score {score} · ver {scoring.verification} {scoring.floors.join(' · ')}</div>
         <div className="wl-summary-findings">{scoring.findings.map(f => f.text).join(' · ')}</div>
         {/* E1: аудит плана ТА */}
-        <div style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
-            📋 Аудит плана: {planAudit.hasPlan ? `покрытие фаз ${planAudit.coveredCount}/${planAudit.totalCore} (${planAudit.coveragePct}%) · сетов ${planAudit.totalSets} · тоннаж ${(planAudit.totalTonnage / 1000).toFixed(1)}т` : 'план ТА не собран — собери в ТА-конструкторе'}
+        <div className="wl-card wl-mb-8">
+          <div className="wl-subhead">
+            <Icon name="list" size={13} aria-hidden /> Аудит плана: {planAudit.hasPlan ? `покрытие фаз ${planAudit.coveredCount}/${planAudit.totalCore} (${planAudit.coveragePct}%) · сетов ${planAudit.totalSets} · тоннаж ${(planAudit.totalTonnage / 1000).toFixed(1)}т` : 'план ТА не собран — собери в ТА-конструкторе'}
           </div>
-          {planAudit.hasPlan && planAudit.missing.length > 0 && <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>Нет в плане: {planAudit.missing.map(w => WL_WEAKPOINT_LABELS[w] || w).join(' · ')}</div>}
-          {planAudit.hasPlan && planAudit.missing.length === 0 && <div style={{ fontSize: 10, color: '#22c55e', marginTop: 4 }}>Все 11 фаз двоеборья покрыты ✓</div>}
+          {planAudit.hasPlan && planAudit.missing.length > 0 && <div className="wl-note wl-tone-warn wl-mt-4">Нет в плане: {planAudit.missing.map(w => WL_WEAKPOINT_LABELS[w] || w).join(' · ')}</div>}
+          {planAudit.hasPlan && planAudit.missing.length === 0 && <div className="wl-note wl-tone-ok wl-mt-4">Все 11 фаз двоеборья покрыты</div>}
           {planAudit.hasPlan && (
-            <div data-wl="coverage" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+            <div data-wl="coverage" className="wl-row wl-row--gap4 wl-mt-6">
               {TA_CORE_PHASES.map(wp => {
                 const c = planAudit.byPhase[wp];
                 const isWorst = planAudit.worstPhase === wp;
                 const short = ({ snatch_off_floor: 'рыв.отрыв', snatch_mid: 'рыв.серед', snatch_pull_under: 'рыв.уход', snatch_catch: 'рыв.сед', snatch_overhead: 'рыв.верх', clean_off_floor: 'вз.отрыв', clean_mid: 'вз.серед', clean_catch: 'вз.сед', jerk_dip: 'dip', jerk_drive: 'drive', jerk_lockout: 'замок' } as Record<string, string>)[wp] || wp;
                 return (
-                  <span key={wp} title={`${c.label}: ${ruCount(c.sets, RU_SETS)}`} style={{ fontSize: 10, padding: '4px 8px', borderRadius: 12, background: isWorst ? 'rgba(239,68,68,0.12)' : c.covered ? 'rgba(34,197,94,0.10)' : 'rgba(255,255,255,0.04)', border: `1px solid ${isWorst ? 'rgba(239,68,68,0.35)' : c.covered ? 'rgba(34,197,94,0.25)' : 'rgba(255,255,255,0.08)'}`, color: isWorst ? '#ef4444' : c.covered ? '#22c55e' : '#fff' }}>{short} {c.sets}</span>
+                  <span key={wp} title={`${c.label}: ${ruCount(c.sets, RU_SETS)}`} className={`wl-chip-mini ${(isWorst ? 'wl-chip-mini--danger' : c.covered ? 'wl-chip-mini--ok' : '')}`}>{short} {c.sets}</span>
                 );
               })}
             </div>
           )}
           {/* V7-B: вспомогательные фазы (присед/тяги/жим) — только покрытие, без разбора */}
           {planAudit.hasPlan && (
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>
+            <div className="wl-note wl-mt-6">
               Вспомогательные: {TA_AUX_PHASES.map(wp => {
                 const c = planAudit.byPhase[wp];
                 const short = ({ squat_bottom: 'прис.низ', squat_mid: 'прис.серед', pull_start: 'тяга.старт', pull_lockout: 'тяга.замок', press_start: 'жим.старт' } as Record<string, string>)[wp] || wp;
@@ -2410,63 +2427,63 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
             </div>
           )}
           {planAudit.hasPlan && planAudit.worstPhase && (
-            <button type="button" data-wl="worst" onClick={selectWorstPhase} style={{ minHeight: 44, marginTop: 6, padding: '6px 12px', borderRadius: 8, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
-              🎯 Худшая фаза: {WL_WEAKPOINT_LABELS[planAudit.worstPhase] || planAudit.worstPhase} ({ruCount(planAudit.byPhase[planAudit.worstPhase].sets, RU_SETS)}) → разобрать
+            <button type="button" data-wl="worst" onClick={selectWorstPhase} className="wl-btn wl-btn--info wl-mt-6">
+              <Icon name="target" size={13} aria-hidden /> Худшая фаза: {WL_WEAKPOINT_LABELS[planAudit.worstPhase] || planAudit.worstPhase} ({ruCount(planAudit.byPhase[planAudit.worstPhase].sets, RU_SETS)}) → разобрать
             </button>
           )}
         </div>
-        {level === 'critical' && <div style={{ fontSize: 11, color: '#ef4444', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', borderRadius: 8, padding: '8px 10px', marginBottom: 8 }}>⚠️ CRITICAL — план будет урезан (MRV gate) и требует коррекции до пика. Рекомендуется OHS + VBT retest.</div>}
+        {level === 'critical' && <div className="wl-card wl-card--danger wl-note wl-tone-danger wl-mb-8"><Icon name="alertTriangle" size={14} aria-hidden /> CRITICAL — план будет урезан (MRV gate) и требует коррекции до пика. Рекомендуется OHS + VBT retest.</div>}
         {/* E5/E6: спец-блок + инъекция в план + откат */}
         {specPreview && specPreview.weakPoints.length > 0 && (
-          <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(168,85,247,0.07)', border: '1px solid rgba(168,85,247,0.16)', marginBottom: 8 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>📅 Спец-блок {specPreview.totalWeeks} нед: {specPreview.weeks.map(w => `Н${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}</div>
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{specPreview.rationale[0]}</div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="dl-btn dl-btn--primary wl-btn-grow" style={{ flex: 1, minHeight: 48 }}>💉 Вставить коррекции в план ({ruCount(specPreview.weakPoints.length, ['фаза', 'фазы', 'фаз'])} × все нед)</button>
-              <button type="button" data-wl="ics" onClick={handleExportIcs} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📅 ICS</button>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>с нед<input data-wl="num" value={state.annualStartWeek} onChange={e => setState(s => ({ ...s, annualStartWeek: e.target.value }))} placeholder="1" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>по<input data-wl="num" value={state.annualEndWeek} onChange={e => setState(s => ({ ...s, annualEndWeek: e.target.value }))} placeholder="—" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-              <button type="button" data-wl="annual" onClick={handleAnnualSync} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🗓 В годовой синк</button>
-              {hasInjectPrev && <button type="button" data-wl="rollback" onClick={handleRollbackInject} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Откат</button>}
+          <div className="wl-card wl-card--tip wl-mb-8">
+            <div className="wl-subhead wl-tone-info"><Icon name="calendar" size={13} aria-hidden /> Спец-блок {specPreview.totalWeeks} нед: {specPreview.weeks.map(w => `Н${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}</div>
+            <div className="wl-note wl-mt-2">{specPreview.rationale[0]}</div>
+            <div className="wl-row wl-mt-6">
+              <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="wl-btn wl-btn--primary wl-btn-grow"><Icon name="syringe" size={14} aria-hidden /> Вставить коррекции в план ({ruCount(specPreview.weakPoints.length, ['фаза', 'фазы', 'фаз'])} × все нед)</button>
+              <button type="button" data-wl="ics" onClick={handleExportIcs} className="wl-btn wl-btn--lg"><Icon name="calendar" size={14} aria-hidden /> ICS</button>
+              <label className="wl-field wl-field--inline">с нед<input data-wl="num" value={state.annualStartWeek} onChange={e => setState(s => ({ ...s, annualStartWeek: e.target.value }))} placeholder="1" className="wl-input wl-input--tiny" /></label>
+              <label className="wl-field wl-field--inline">по<input data-wl="num" value={state.annualEndWeek} onChange={e => setState(s => ({ ...s, annualEndWeek: e.target.value }))} placeholder="—" className="wl-input wl-input--tiny" /></label>
+              <button type="button" data-wl="annual" onClick={handleAnnualSync} className="wl-btn wl-btn--lg"><Icon name="calendar" size={14} aria-hidden /> В годовой синк</button>
+              {hasInjectPrev && <button type="button" data-wl="rollback" onClick={handleRollbackInject} className="wl-btn wl-btn--lg"><Icon name="refresh" size={14} aria-hidden /> Откат</button>}
             </div>
           </div>
         )}
         {/* V3: прогресс двоеборья + Sinclair */}
-        <div style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>📈 Прогресс двоеборья + Sinclair (IWF {progCycleEff})</div>
-          <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>Коэффициенты олимпийского цикла {progCycleEff} — при смене цикла сверь на iwf.sport</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginTop: 6 }}>
-            <label style={{ fontSize: 11, color: '#fff' }}>Вес кг<br /><input value={state.progBw} onChange={e => setState(s => ({ ...s, progBw: e.target.value }))} placeholder={profileWeightKg ? String(profileWeightKg) : '80'} style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-            <label style={{ fontSize: 11, color: '#fff' }}>Рывок кг<br /><input value={state.progSnatch} onChange={e => setState(s => ({ ...s, progSnatch: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-            <label style={{ fontSize: 11, color: '#fff' }}>Толчок кг<br /><input value={state.progCj} onChange={e => setState(s => ({ ...s, progCj: e.target.value }))} placeholder="125" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
-            <label style={{ fontSize: 11, color: '#fff' }}>Возраст<br /><input data-wl="prog-age" value={state.progAge} onChange={e => setState(s => ({ ...s, progAge: e.target.value }))} placeholder="25" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
+        <div className="wl-card wl-mb-8">
+          <div className="wl-subhead"><Icon name="chart" size={13} aria-hidden /> Прогресс двоеборья + Sinclair (IWF {progCycleEff})</div>
+          <div className="wl-note wl-mt-2">Коэффициенты олимпийского цикла {progCycleEff} — при смене цикла сверь на iwf.sport</div>
+          <div className="wl-grid wl-grid--auto-fit wl-mt-6">
+            <label className="wl-field">Вес кг<br /><input value={state.progBw} onChange={e => setState(s => ({ ...s, progBw: e.target.value }))} placeholder={profileWeightKg ? String(profileWeightKg) : '80'} className="wl-mt-4 wl-input" /></label>
+            <label className="wl-field">Рывок кг<br /><input value={state.progSnatch} onChange={e => setState(s => ({ ...s, progSnatch: e.target.value }))} placeholder="100" className="wl-mt-4 wl-input" /></label>
+            <label className="wl-field">Толчок кг<br /><input value={state.progCj} onChange={e => setState(s => ({ ...s, progCj: e.target.value }))} placeholder="125" className="wl-mt-4 wl-input" /></label>
+            <label className="wl-field">Возраст<br /><input data-wl="prog-age" value={state.progAge} onChange={e => setState(s => ({ ...s, progAge: e.target.value }))} placeholder="25" className="wl-mt-4 wl-input" /></label>
           </div>
-          <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
+          <div className="wl-row wl-mt-6">
             {(['male', 'female'] as const).map(sx => (
-              <button type="button" key={sx} onClick={() => setState(s => ({ ...s, progSex: sx }))} aria-pressed={progSexEff === sx} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progSexEff === sx ? '#3b82f6' : '#1f3a5f', background: progSexEff === sx ? 'rgba(59,130,246,0.14)' : '#0a1629', color: progSexEff === sx ? '#3b82f6' : '#fff', fontSize: 10 }}>{sx === 'male' ? 'Муж' : 'Жен'}</button>
+              <button type="button" key={sx} onClick={() => setState(s => ({ ...s, progSex: sx }))} aria-pressed={progSexEff === sx} className="wl-pill">{sx === 'male' ? 'Муж' : 'Жен'}</button>
             ))}
             {(['2025-2028', '2021-2024'] as const).map(cy => (
-              <button type="button" key={cy} onClick={() => setState(s => ({ ...s, progCycle: cy }))} aria-pressed={progCycleEff === cy} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: progCycleEff === cy ? '#a855f7' : '#1f3a5f', background: progCycleEff === cy ? 'rgba(168,85,247,0.14)' : '#0a1629', color: progCycleEff === cy ? '#a855f7' : '#fff', fontSize: 10 }}>{cy}</button>
+              <button type="button" key={cy} onClick={() => setState(s => ({ ...s, progCycle: cy }))} aria-pressed={progCycleEff === cy} className="wl-pill">{cy}</button>
             ))}
-            <button type="button" data-wl="prog-snap" onClick={takeProgSnapshot} style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(59,130,246,0.14)', border: '1px solid #1f3a5f', color: '#60a5fa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>📸 Снимок</button>
+            <button type="button" data-wl="prog-snap" onClick={takeProgSnapshot} className="wl-btn wl-btn--info wl-ml-auto"><Icon name="camera" size={14} aria-hidden /> Снимок</button>
           </div>
-          {progCalc && <div style={{ fontSize: 11, color: '#22c55e', marginTop: 6 }}>{progSexEff === 'female' ? '♀' : '♂'} Сумма {progCalc.total}кг · коэфф {progCalc.coeff?.toFixed(4)} · Sinclair {progCalc.sinclair} ({progCalc.cycle}){progCalc.q != null ? ` · Q-points ${progCalc.q}` : ''}{progCalc.qm != null ? ` · Q-masters ${progCalc.qm}` : ''}</div>}
-          {progTrend && <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Тренд ({progTrend.n} зам.): сумма {progTrend.totalDelta > 0 ? '+' : ''}{progTrend.totalDelta}кг · вес {progTrend.bwDelta > 0 ? '+' : ''}{progTrend.bwDelta}кг{progTrend.sinclairDelta != null ? ` · Sinclair ${progTrend.sinclairDelta > 0 ? '+' : ''}${progTrend.sinclairDelta}` : ''}{progTrend.bestSinclair != null ? ` · лучший ${progTrend.bestSinclair} (${progTrend.bestDate})` : ''}{progTrend.qDelta != null ? ` · Q ${progTrend.qDelta > 0 ? '+' : ''}${progTrend.qDelta}` : ''}{progTrend.bestQ != null ? ` · лучший Q ${progTrend.bestQ} (${progTrend.bestQDate})` : ''}</div>}
-          {ageScaleNote && <div data-wl="age-scale" style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>🎂 {ageScaleNote.note}</div>}
-          <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center' }}>
-            <button type="button" data-wl="phase-snap" onClick={takePhaseSnapshot} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'rgba(168,85,247,0.12)', border: '1px solid rgba(168,85,247,0.25)', color: '#a78bfa', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>🗂 Фазы: снимок ({weakPoints.length || 0})</button>
-            {phaseTrend ? <span data-wl="phase-trend" style={{ fontSize: 10, color: '#fff' }}>{phaseTrend.text} · пересними через 4–6 нед</span> : <span style={{ fontSize: 10, color: '#fff' }}>Re-screen фаз: 2+ снимка покажут «ушло/висит»</span>}
+          {progCalc && <div className="wl-note wl-tone-ok wl-mt-6">Сумма {progCalc.total}кг · коэфф {progCalc.coeff?.toFixed(4)} · Sinclair {progCalc.sinclair} ({progCalc.cycle}){progCalc.q != null ? ` · Q-points ${progCalc.q}` : ''}{progCalc.qm != null ? ` · Q-masters ${progCalc.qm}` : ''}</div>}
+          {progTrend && <div className="wl-note wl-mt-4">Тренд ({progTrend.n} зам.): сумма {progTrend.totalDelta > 0 ? '+' : ''}{progTrend.totalDelta}кг · вес {progTrend.bwDelta > 0 ? '+' : ''}{progTrend.bwDelta}кг{progTrend.sinclairDelta != null ? ` · Sinclair ${progTrend.sinclairDelta > 0 ? '+' : ''}${progTrend.sinclairDelta}` : ''}{progTrend.bestSinclair != null ? ` · лучший ${progTrend.bestSinclair} (${progTrend.bestDate})` : ''}{progTrend.qDelta != null ? ` · Q ${progTrend.qDelta > 0 ? '+' : ''}${progTrend.qDelta}` : ''}{progTrend.bestQ != null ? ` · лучший Q ${progTrend.bestQ} (${progTrend.bestQDate})` : ''}</div>}
+          {ageScaleNote && <div data-wl="age-scale" className="wl-note wl-mt-4"><Icon name="calendar" size={13} aria-hidden /> {ageScaleNote.note}</div>}
+          <div className="wl-row wl-mt-6">
+            <button type="button" data-wl="phase-snap" onClick={takePhaseSnapshot} className="wl-btn wl-btn--info"><Icon name="layers" size={14} aria-hidden /> Фазы: снимок ({weakPoints.length || 0})</button>
+            {phaseTrend ? <span data-wl="phase-trend" className="wl-inline">{phaseTrend.text} · пересними через 4–6 нед</span> : <span className="wl-inline">Re-screen фаз: 2+ снимка покажут «ушло/висит»</span>}
           </div>
         </div>
         {weakPoints.length > 0 && (
-          <div data-wl="bridge-preview" style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.18)' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e' }}>📦 Что уедет в конструктор ({ruCount(weakPoints.length, ['фаза', 'фазы', 'фаз'])} · {specPreview?.totalWeeks ?? 0} нед спец-блока)</div>
+          <div data-wl="bridge-preview" className="wl-card wl-card--ok wl-mb-6">
+            <div className="wl-subhead wl-tone-ok"><Icon name="inbox" size={13} aria-hidden /> Что уедет в конструктор ({ruCount(weakPoints.length, ['фаза', 'фазы', 'фаз'])} · {specPreview?.totalWeeks ?? 0} нед спец-блока)</div>
             {weakPoints.map((wp) => {
               const pref = (state.preferredCorr || {})[wp];
               const top = top3For(wp);
               const ordered = pref ? [...top.filter((c) => c.id === pref), ...top.filter((c) => c.id !== pref)] : top;
               const c = ordered[0];
-              return c ? <div key={wp} style={{ fontSize: 10, color: '#fff', marginTop: 3 }}>{WL_WEAKPOINT_LABELS[wp] || wp} → {c.name} {c.protocol.sets}×{c.protocol.reps} @{c.protocol.pct}%{pref === c.id ? ' ⭐' : ''}</div> : null;
+              return c ? <div key={wp} className="wl-note wl-mt-3">{WL_WEAKPOINT_LABELS[wp] || wp} → {c.name} {c.protocol.sets}×{c.protocol.reps} @{c.protocol.pct}%{pref === c.id ? ' · выбрано' : ''}</div> : null;
             })}
             {/* ROUND-10: честный пустой стейт под фильтрами зала/уровня (иначе фаза молча исчезает) */}
             {(() => {
@@ -2474,20 +2491,20 @@ export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }
                 const empty = weakPoints.filter((wp) => top3For(wp).length === 0);
                 if (!empty.length) return null;
                 return (
-                  <div data-wl="corrections-empty" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)' }}>
-                    ⚠ Нет вариантов под фильтр зала/уровня для фаз: {empty.map((wp) => WL_WEAKPOINT_LABELS[wp] || wp).join(', ')} — ослабь фильтры или добавь снаряд (штангу).
+                  <div data-wl="corrections-empty" className="wl-card wl-card--compact wl-card--warn wl-note wl-tone-warn wl-mt-4">
+                    <Icon name="alertTriangle" size={13} aria-hidden /> Нет вариантов под фильтр зала/уровня для фаз: {empty.map((wp) => WL_WEAKPOINT_LABELS[wp] || wp).join(', ')} — ослабь фильтры или добавь снаряд (штангу).
                   </div>
                 );
               } catch { return null; }
             })()}
-            <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Инъекция в план — кнопкой ниже (⭐ первыми); мост — «Применить».</div>
+            <div className="wl-note wl-mt-4">Инъекция в план — кнопкой ниже (отмеченные — первыми); мост — «Применить».</div>
           </div>
         )}
-        <div className="dl-actionbar wl-exportbar">
-          <button type="button" data-wl="apply-bottom" onClick={applyToConstructor} className="dl-btn dl-btn--primary wl-btn-grow" style={{ flex: 1, minHeight: 48 }}>→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
-          <button type="button" data-wl="export-html" onClick={handleExport} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 HTML</button>
-          <button type="button" data-wl="print" onClick={handlePrint} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Печать</button>
-          <button type="button" data-wl="export-csv" onClick={handleExportCsv} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📊 CSV</button>
+        <div className="wl-actionbar wl-exportbar">
+          <button type="button" data-wl="apply-bottom" onClick={applyToConstructor} className="wl-btn wl-btn--primary wl-btn-grow">→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+          <button type="button" data-wl="export-html" onClick={handleExport} className="wl-btn wl-btn--lg"><Icon name="file" size={14} aria-hidden /> HTML</button>
+          <button type="button" data-wl="print" onClick={handlePrint} className="wl-btn wl-btn--lg"><Icon name="share" size={14} aria-hidden /> Печать</button>
+          <button type="button" data-wl="export-csv" onClick={handleExportCsv} className="wl-btn wl-btn--lg"><Icon name="download" size={14} aria-hidden /> CSV</button>
         </div>
       </section>
     </div>

@@ -7,7 +7,7 @@
  *
  * Декомпозиция (волна 3 плана хабов) — вся разметка табов живёт отдельными файлами,
  * здесь остаются состояние/мемо/хендлеры/экспорт и композиция:
- *   `bb-hub-weak-tab.tsx` — «Слабые» (зоны, причины, топ-3, коррекции ⭐);
+ *   `bb-hub-weak-tab.tsx` — «Слабые» (зоны, причины, топ-3, коррекции);
  *   `bb-hub-screening-tab.tsx` — «Скрининг» (OHS/односторонний/драйвер/YBT/боль);
  *   `bb-hub-exercise-tab.tsx` — «Разбор» (техника, замены, SFR, LVP, рабочий коридор);
  *   `bb-hub-stimulus-tab.tsx` — «Стимул-карта»; `bb-hub-symmetry-tab.tsx` — «Пропорции»;
@@ -17,6 +17,7 @@
  *   `bb-hub-zones.ts` — цвета зон; `bb-hub-export.ts` — единая PRO-мета для HTML/CSV/печати.
  */
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { Icon } from '../../kit/Icon';
 import { isNativeApp } from '../../../core/app-platform';
 import { printHtmlApk } from '../../../core/apk-share';
 import { ruCount } from '../../../engines/ru-plural';
@@ -103,6 +104,7 @@ import { useBbHubProfile } from './hooks/use-bb-hub-profile';
 import { useBbHubLive } from './hooks/use-bb-hub-live';
 import { useBbHubScreening } from './hooks/use-bb-hub-screening';
 import './bb-hub-lab.css';
+import { useDiagT } from './diagnostic-studio-i18n';
 
 // Состояние/словари/хранилище — в `bb-hub-state.ts` (волна 3 плана хабов):
 // тип состояния, дефолты, миграции localStorage и RU-подписи движковых id.
@@ -116,7 +118,17 @@ export interface BBDiagnosticsHubProps {
   initialTab?: BBTab;
 }
 
+const BB_TAB_EN: Record<string, string> = {
+  weak: 'Weak',
+  screening: 'Screening',
+  exercise: 'Breakdown',
+  stimulus: 'Stimulus map',
+  symmetry: 'Proportions',
+  volume: 'Volume · Recovery',
+};
+
 export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }) => {
+  const { t: dgT, locale: dgLocale } = useDiagT();
   // Чтение + миграции хранилища — в `bb-hub-state.ts` (loadBbHubState), правила 1:1.
   const [state, setState] = useState<BBState>(loadBbHubState);
   const [tab, setTab] = useState<BBTab>(() =>
@@ -160,7 +172,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {
       // Тихий отказ терял настройки хаба (замеры/скрининг) без единого сигнала.
-      setToast('⚠ Настройки хаба не сохранились — переполнено хранилище (очисти старые планы/замеры)');
+      setToast('Настройки хаба не сохранились — переполнено хранилище (очисти старые планы/замеры)');
       scheduleToastClear(3000);
     }
   }, [state, scheduleToastClear]);
@@ -311,13 +323,6 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     && !state.poseResults.front && !state.poseResults.side
     // Сохранённый план — это уже данные: хаб его аудирует (баланс/стимул/объём).
     && !savedPlan;
-  const sColor = noDataAtAll
-    ? 'var(--text-muted, rgba(248,250,252,0.58))'
-    : sLevel === 'critical'
-      ? 'var(--dl-danger, var(--danger))'
-      : sLevel === 'warn'
-        ? 'var(--dl-warn, var(--warning))'
-        : 'var(--dl-ok, var(--success))';
   const sLabel = noDataAtAll ? 'НЕТ ДАННЫХ' : sLevel === 'ok' ? 'ОК' : sLevel === 'warn' ? 'ВНИМАНИЕ' : 'КРИТИЧНО';
   // Фокус внимания: изоляция слабой зоны → внутренний, иначе внешний (нагрузка %1RM — в Анализе силы)
   const mmcAdvice = useMemo(() => {
@@ -389,7 +394,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     try { weakCausesPayload = weakCauses as Record<string, unknown>; } catch { /* noop */ }
     try {
       specPayload = specBlock;
-      // PRO-CORR-FIX: в мост едет ТОТ ЖЕ порядок, что и в инъекцию/экспорт — ⭐-выбор
+      // PRO-CORR-FIX: в мост едет ТОТ ЖЕ порядок, что и в инъекцию/экспорт — выбор
       // библиотеки первым, каталожный топ-3 только как добор. Раньше уходил чисто
       // top3ByZone, и выбор звезды в приёмнике расходился с показанным/вставленным.
       const seen = new Set<string>();
@@ -515,7 +520,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       // AUDIT 2026-11: раньше здесь стоял source:'intellectual', и planner-bridge
       // подставлял targetCycleId из ПЛ-сессии (window.__intellectual_cycle_id /
       // he_pl_session.selectedCycleId). Если последний цикл был силовым, приёмник
-      // ББ-авто отбрасывал payload как «не ББ», а хаб уже показывал «✓ Применено».
+      // ББ-авто отбрасывал payload как «не ББ», а хаб уже показывал «Применено».
       // Диагностика — это ББ-канал: source 'bb-auto' маршрутизируется только в ББ.
       source: 'bb-auto',
     });
@@ -555,7 +560,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       localStorage.setItem('he_profile_v2', JSON.stringify(p));
       try { window.dispatchEvent(new CustomEvent('profile-updated')); } catch {}
       const restrRu: Record<string, string> = { ankle: 'голеностоп', hip: 'таз', shoulder: 'плечо', lower_back: 'поясница' };
-      setToast(`✓ Подвижность ${uniq.map((r) => restrRu[r] || r).join(', ') || 'в порядке'} → профиль (ББ-авто учтёт)`);
+      setToast(`Подвижность ${uniq.map((r) => restrRu[r] || r).join(', ') || 'в порядке'} → профиль (ББ-авто учтёт)`);
       scheduleToastClear(2500);
     } catch {}
   };
@@ -606,7 +611,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       if (p && p.valid) {
         const store = saveBbLvpProfile(p);
         setLvpSaved(Object.keys(store).length);
-        setToast(`✓ LVP ${p.lift}: e1RM ≈ ${p.e1rm} кг (r² ${p.r2}) — профиль сохранён`);
+        setToast(`LVP ${p.lift}: e1RM ≈ ${p.e1rm} кг (r² ${p.r2}) — профиль сохранён`);
       } else {
         setToast(p ? `LVP: r² ${p.r2} — мало/шумно, профиль не сохранён` : 'LVP: нужно 3+ точки с разбросом (формат «вес скорость»)');
       }
@@ -648,7 +653,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     // Э5 PRO-5: причины — мемо weakCauses (с auditFor: «показано = экспортировано»), PRO-мета — общий сборщик
     const html = buildBBDiagnosticsHtml(report, { date: localIsoDate(), level, plan: bbPlan, weakHeads: exportHeads, weakCauses: weakCauses as any, specBlock: specBlock as any, ...pro2Meta } as any);
     downloadHtml(html, `bb-diagnostics-${localIsoDate()}.html`);
-    setToast('✓ HTML-файл сохранён (движения: причины + спец-блок + разбор + скрининг)');
+    setToast('HTML-файл сохранён (движения: причины + спец-блок + разбор + скрининг)');
     scheduleToastClear(2000);
   };
   /**
@@ -660,7 +665,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     const html = buildBBDiagnosticsHtml(report, { date: localIsoDate(), level, plan: bbPlan, weakHeads: exportHeads, weakCauses: weakCauses as any, specBlock: specBlock as any, ...pro2Meta } as any);
     if (isNativeApp()) {
       void printHtmlApk(html, `bb-diagnostics-${localIsoDate()}.html`);
-      setToast('🖨 HTML-отчёт сохранён для печати/отправки');
+      setToast('HTML-отчёт сохранён для печати/отправки');
       scheduleToastClear(2500);
       return;
     }
@@ -668,7 +673,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       const w = window.open('', '_blank');
       if (!w) {
         downloadHtml(html, `bb-diagnostics-${localIsoDate()}.html`);
-        setToast('⚠ Окно печати заблокировано — сохранил HTML-файл, печать из него');
+        setToast('Окно печати заблокировано — сохранил HTML-файл, печать из него');
         scheduleToastClear(3000);
         return;
       }
@@ -676,11 +681,11 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       w.document.close();
       w.focus();
       w.print();
-      setToast('🖨 Печать открыта в новом окне');
+      setToast('Печать открыта в новом окне');
       scheduleToastClear(2000);
     } catch {
       downloadHtml(html, `bb-diagnostics-${localIsoDate()}.html`);
-      setToast('⚠ Печать не открылась — сохранил HTML-файл');
+      setToast('Печать не открылась — сохранил HTML-файл');
       scheduleToastClear(3000);
     }
   };
@@ -688,7 +693,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     // Э5 PRO-5: тот же объект меты, что HTML (CSV больше не теряет driver_subs)
     const csv = buildBBDiagnosticsCsv(report, bbPlan as any, { weakCauses: weakCauses as any, weakHeads: exportHeads, specBlock: specBlock as any, ...pro2Meta });
     downloadCsv(csv, `bb-diagnostics-${localIsoDate()}.csv`);
-    setToast('✓ CSV экспорт (движения: причины + спец-блок + разбор + скрининг)');
+    setToast('CSV экспорт (движения: причины + спец-блок + разбор + скрининг)');
     scheduleToastClear(2000);
   };
 
@@ -728,10 +733,10 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       }
       const next = setAnnualBlockConfig(plan, key, patch as any);
       saveAnnualTrainingPlan(next);
-      setToast(`✓ Спец-блок → годовой план (${key}): слабые + специализация, блок помечен stale`);
+      setToast(`Спец-блок → годовой план (${key}): слабые + специализация, блок помечен stale`);
       scheduleToastClear(3000);
     } catch {
-      setToast('⚠ Не удалось применить в годовой план');
+      setToast('Не удалось применить в годовой план');
       scheduleToastClear(2000);
     }
   };
@@ -760,10 +765,10 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
         return;
       }
       downloadBBSpecIcs(ics, `bb-spec-${localIsoDate()}.ics`);
-      setToast('📅 Календарь спец-блока скачан');
+      setToast('Календарь спец-блока скачан');
       scheduleToastClear(2000);
     } catch {
-      setToast('⚠ Не удалось собрать календарь');
+      setToast('Не удалось собрать календарь');
       scheduleToastClear(2000);
     }
   };
@@ -868,7 +873,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
   }, [report.weakZonesGranular, report.symmetry.ratios, weakCauses, level, effSex, planAudit, inPlanExerciseIds, profileEquipment, asymMax]);
 
   // PRO-CORR: библиотека коррекций — зона + причина + сигналы скринингов (единый corrSignalsFor: паритет с экспортом/вставкой).
-  // ⭐ Выбор пользователя поднимает запись наверх ОДИН ЗДЕСЬ — карточка, оба экспорта, блок волны,
+  // Выбор пользователя поднимает запись наверх ОДИН ЗДЕСЬ — карточка, оба экспорта, блок волны,
   // превью моста и инъекция в план читают этот же мемо (правка ранжира в 4 копиях = расхождение).
   const correctiveTopByZone = useMemo(() => {
     const out: Record<string, ReturnType<typeof rankCorrectives>> = {};
@@ -1138,7 +1143,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     } catch { return []; }
   }, [report.weakZonesGranular, bbPlan]);
 
-  // Слабые головки для подсветки библиотеки (🎯 бьёт в цель)
+  // Слабые головки для подсветки библиотеки (бьёт в цель)
   const libWeakHeads = useMemo(() => {
     try {
       return report.weakZonesGranular.map(weakHeadForZone).filter(Boolean) as string[];
@@ -1349,7 +1354,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     try { window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'bb' } as any)); localStorage.setItem('he_training_planning_track', 'bb'); } catch {}
   };
 
-  // 🎯 Худшее упражнение плана по полному диагнозу (со слабыми головками) — открыть на разбор
+  // Худшее упражнение плана по полному диагнозу (со слабыми головками) — открыть на разбор
   const selectWorstExercise = () => {
     if (!bbPlan) {
       setToast('Нет плана ББ — собери в ББ-авто');
@@ -1394,7 +1399,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       return;
     }
     setState((st) => ({ ...st, exerciseSelectedId: worst!.id, stimCheating: false, stimShortRom: false, stimSetupNote: '' }));
-    setToast(`🎯 Худшее в плане: ${worst.name} (${worst.score}/100) — разбираем`);
+    setToast(`Худшее в плане: ${worst.name} (${worst.score}/100) — разбираем`);
     scheduleToastClear(3000);
   };
 
@@ -1417,22 +1422,22 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       try { localStorage.setItem('he_bb_measure_history', JSON.stringify(next)); } catch { /* noop */ }
       return next;
     });
-    setToast(`✓ Снимок замеров ${entry.date} сохранён`);
+    setToast(`Снимок замеров ${entry.date} сохранён`);
     scheduleToastClear(2500);
   };
 
-  // 💉 Инъекция коррекций в сохранённый план (лениво — мемы ниже недоступны из-за TDZ).
+  // Инъекция коррекций в сохранённый план (лениво — мемы ниже недоступны из-за TDZ).
   // Пишет he_bb_plan_saved (+снапшот he_bb_plan_saved_prev) и будит конструктор событием he-bb-plan-saved.
   const handleInjectToPlan = () => {
     try {
       const gate = assessBbRedFlags({ acutePain: state.acutePain, swelling: state.swelling, numbness: state.numbness, jointClickPain: state.jointClickPain });
       if (gate.blocked) {
-        setToast(`⛔ ${gate.text}`);
+        setToast(`${gate.text}`);
         scheduleToastClear(3000);
         return;
       }
       if (gate.active) {
-        setToast(`⚠ ${gate.text} — вставляем только технику, без объёма`);
+        setToast(`${gate.text} — вставляем только технику, без объёма`);
         scheduleToastClear(3000);
       }
     } catch { /* noop */ }
@@ -1590,7 +1595,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
       const block = hasValidation
         ? bbPlanSaveBlockReason(working as any, safety)
         : (safety.riskLevel === 'dangerous'
-          ? `⛔ План не записан: SafetyScore ${safety.score}/100 (<60 — критические риски). ${safety.recommendations?.[0] || ''}`.trim()
+          ? `План не записан: SafetyScore ${safety.score}/100 (<60 — критические риски). ${safety.recommendations?.[0] || ''}`.trim()
           : null);
       if (block) {
         setToast(block);
@@ -1637,7 +1642,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
     // detail обязателен: конструктор по нему отличает «вставку диагностики» от
     // «план из годового планировщика» и не затирает несохранённую сборку молча.
     try { window.dispatchEvent(new CustomEvent('he-bb-plan-saved', { detail: { source: 'bb-diag-injection', injected, zones, date: localIsoDate() } })); } catch { /* noop */ }
-    setToast(`✓ Вставлено коррекций: ${injected} (нед: ${nWeeks})${skipNote ? ` · пропущено (${skipNote})` : ''} · открыт ББ-авто`);
+    setToast(`Вставлено коррекций: ${injected} (нед: ${nWeeks})${skipNote ? ` · пропущено (${skipNote})` : ''} · открыт ББ-авто`);
     scheduleToastClear(3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'bb' } as any));
@@ -1741,32 +1746,31 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
 
   return (
     <div className="train-bbdiag bb-lab" data-bb="hub-root">
-      <header className="dl-hero bb-lab-hero">
-        <div className="dl-hero-top">
-          <div className="dl-hero-icon" aria-hidden="true">💪</div>
-          <div className="dl-hero-copy">
-            <div className="dl-eyebrow">ББ · ДВИЖЕНИЯ И ТЕХНИКА</div>
-            <h3 className="dl-title">Движения ББ — диагностика</h3>
-            <p className="dl-desc">Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — ⚡ Интеллект, объём — 📐 Объём-хаб, суставы — 🦴 Ортопедия (здесь только ссылки).</p>
+      <header className="bb-lab-hero">
+        <div className="bb-lab-hero-top">
+          <div className="bb-lab-hero-icon" aria-hidden="true"><Icon name="dumbbell" size={22} /></div>
+          <div className="bb-lab-hero-copy">
+            <div className="bb-lab-eyebrow">{dgT('ББ · ДВИЖЕНИЯ И ТЕХНИКА', 'BB · MOVEMENT & TECHNIQUE')}</div>
+            <div className="bb-lab-title" role="heading" aria-level={3}>{dgT('Движения ББ — диагностика', 'BB Movement Diagnostics')}</div>
+            <p className="bb-lab-desc">Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — Интеллект, объём — Объём-хаб, суставы — Ортопедия (здесь только ссылки).</p>
           </div>
-          <div className="dl-hero-side">
-            <div className="dl-score bb-lab-gauge">
+          <div className="bb-lab-hero-side">
+            <div className="bb-lab-gauge" data-state={noDataAtAll ? 'nodata' : sLevel}>
               <div
                 data-bb="score"
                 data-state={noDataAtAll ? 'nodata' : sLevel}
                 title={noDataAtAll ? 'Данных нет: скрининг не заполнен, замеров и дневника нет — балл не считается' : undefined}
                 className="bb-lab-ring"
-                style={{
-                  background: `conic-gradient(${noDataAtAll ? 'var(--dl-line)' : sColor} ${noDataAtAll ? 0 : score}%, var(--dl-line) 0)`,
-                  borderColor: noDataAtAll ? 'var(--dl-line-strong)' : sColor,
-                  color: noDataAtAll ? 'var(--dl-muted)' : 'var(--dl-fg)',
-                }}
+                style={{ ['--bb-pct' as string]: `${noDataAtAll ? 0 : score}` } as React.CSSProperties}
               >
+                <svg className="bb-lab-ring__svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+                  <circle className="bb-lab-ring__track" cx="18" cy="18" r="16" />
+                  <circle className="bb-lab-ring__arc" cx="18" cy="18" r="16" pathLength="100" />
+                </svg>
                 <span className="bb-lab-ring__val">{noDataAtAll ? '—' : score}</span>
               </div>
               <div
-                className="dl-score-sub bb-lab-ring__label"
-                style={{ color: noDataAtAll ? 'var(--dl-muted)' : sColor }}
+                className="bb-lab-ring__label"
                 title={noDataAtAll
                   ? 'Пока нечего оценивать: сюда должны прийти скрининг, замеры или дневник'
                   : report.score.verificationMissing.length
@@ -1777,27 +1781,27 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
           </div>
         </div>
 
-        <div className="dl-chips bb-lab-chips" role="group" aria-label="Статус диагностики">
-          <span className="dl-chip">Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
-          <span className={`dl-chip${report.weakMusclesCanonical.length ? ' dl-chip--accent' : ''}`}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
-          <span className={`dl-chip${!report.symmetry.tested ? '' : report.symmetry.score < 70 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
-          <span className={`dl-chip${report.stimulus.noPlan ? '' : report.stimulus.scorePenalty ? ' dl-chip--warn' : ' dl-chip--accent'}`}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
-          {planAudit && <span className={`dl-chip${planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>SFR {planAudit.avgSfr ?? '—'}</span>}
-          {planAudit && <span className={`dl-chip${planAudit.lengthenedRatio < 0.3 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
-          {report.score.floors.length > 0 && <span className="dl-chip dl-chip--danger">порог: {report.score.floors[0]}</span>}
+        <div className="bb-lab-chips" role="group" aria-label="Статус диагностики">
+          <span className="bb-lab-chip">Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
+          <span className="bb-lab-chip" data-tone={report.weakMusclesCanonical.length ? 'accent' : undefined}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
+          <span className="bb-lab-chip" data-tone={!report.symmetry.tested ? undefined : report.symmetry.score < 70 ? 'danger' : 'accent'}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
+          <span className="bb-lab-chip" data-tone={report.stimulus.noPlan ? undefined : report.stimulus.scorePenalty ? 'warn' : 'accent'}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
+          {planAudit && <span className="bb-lab-chip" data-tone={planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'danger' : 'accent'}>SFR {planAudit.avgSfr ?? '—'}</span>}
+          {planAudit && <span className="bb-lab-chip" data-tone={planAudit.lengthenedRatio < 0.3 ? 'danger' : 'accent'}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
+          {report.score.floors.length > 0 && <span className="bb-lab-chip" data-tone="danger">порог: {report.score.floors[0]}</span>}
         </div>
 
-        <div className="dl-callout bb-lab-howto">
+        <div className="bb-lab-callout bb-lab-howto">
           Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
         </div>
 
-        <div className="dl-chips bb-lab-steps" role="group" aria-label="Этапы данных">
-          <span className={`dl-chip${enteredMeasures.length >= 3 ? ' dl-chip--accent' : ' dl-chip--warn'}`}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
-          <span className={`dl-chip${diarySessions.length >= 4 ? ' dl-chip--accent' : ' dl-chip--warn'}`}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
-          <span className={`dl-chip${report.weakZonesGranular.length ? ' dl-chip--accent' : ''}`}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
+        <div className="bb-lab-chips bb-lab-steps" role="group" aria-label="Этапы данных">
+          <span className="bb-lab-chip" data-tone={enteredMeasures.length >= 3 ? 'accent' : 'warn'}>1.Замеры {enteredMeasures.length >= 3 ? <Icon name="check" size={14} /> : '→ Пропорции'}</span>
+          <span className="bb-lab-chip" data-tone={diarySessions.length >= 4 ? 'accent' : 'warn'}>2.Дневник/план {diarySessions.length >= 4 ? <><Icon name="check" size={14} /> {diarySessions.length}</> : '→ введи тренировки'}</span>
+          <span className="bb-lab-chip" data-tone={report.weakZonesGranular.length ? 'accent' : undefined}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
         </div>
 
-        {toast && <div className="dl-callout dl-callout--accent bb-lab-toast" role="status" aria-live="polite">{toast}</div>}
+        {toast && <div className="bb-lab-callout bb-lab-callout--accent bb-lab-toast" role="status" aria-live="polite">{toast}</div>}
       </header>
 
       <BbNextActionsCard
@@ -1807,9 +1811,9 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
         onGoTab={(id) => setTab(id as BBTab)}
       />
 
-      <div className="dl-panel bb-lab-workbench" data-bb="tabs-card">
+      <div className="bb-lab-panel bb-lab-workbench" data-bb="tabs-card">
         <div className="bb-lab-tabbar">
-          <div className="dl-tabs bb-lab-tabs" data-bb="tabs-row">
+          <div className="bb-lab-tabs" data-bb="tabs-row">
             {TAB_DEFS.map(t => (
               <button
                 key={t.id}
@@ -1818,13 +1822,13 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
                 aria-pressed={tab === t.id}
                 data-bb="tab"
                 data-active={tab === t.id ? '1' : '0'}
-                className={`dl-tab${tab === t.id ? ' is-active' : ''}`}
+                className={`bb-lab-tab${tab === t.id ? ' is-active' : ''}`}
               >
-                {t.icon} {t.label}
+                <Icon name={t.icon} size={16} /> {dgLocale === 'en' ? BB_TAB_EN[t.id] ?? t.label : t.label}
               </button>
             ))}
           </div>
-          <button type="button" onClick={applyToConstructor} data-bb="apply-top" className="dl-btn dl-btn--primary bb-lab-apply-top">→ В ББ-авто</button>
+          <button type="button" onClick={applyToConstructor} data-bb="apply-top" className="bb-lab-btn bb-lab-btn--primary bb-lab-apply-top">→ В ББ-авто</button>
         </div>
 
         <div className="bb-lab-body" data-tab={tab}>
@@ -1976,7 +1980,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
         </div>
       </div>
 
-      <footer className="dl-panel bb-lab-footer" data-bb="footer">
+      <footer className="bb-lab-panel bb-lab-footer" data-bb="footer">
         <div className="bb-lab-footer__head">
           <div className="bb-lab-footer__summary">Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
           <div className="bb-lab-footer__findings">{report.findings.slice(0, 3).join(' · ') || '—'}</div>
@@ -1985,31 +1989,31 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
         <div
           data-bb="diag-history"
           data-trend={diagTrend.delta == null || diagTrend.delta === 0 ? 'flat' : diagTrend.delta > 0 ? 'up' : 'down'}
-          className="dl-callout bb-lab-history"
+          className="bb-lab-callout bb-lab-history"
         >{diagTrend.text}</div>
         {/* AUDIT 2026-11 (BB-D-38): ориентиры по возрасту/полу считались, но не показывались. */}
         {(teenNoteText || (femaleNotesShort && femaleNotesShort.length > 0)) && (
-          <div data-bb="sex-age-notes" className="dl-callout bb-lab-notes">
-            {teenNoteText ? `🧒 ${teenNoteText}` : ''}
+          <div data-bb="sex-age-notes" className="bb-lab-callout bb-lab-notes">
+            {teenNoteText ? <><Icon name="info" size={14} /> {teenNoteText}</> : ''}
             {teenNoteText && femaleNotesShort && femaleNotesShort.length ? ' · ' : ''}
-            {femaleNotesShort && femaleNotesShort.length ? `♀ ${femaleNotesShort.join(' · ')}` : ''}
+            {femaleNotesShort && femaleNotesShort.length ? <><Icon name="info" size={14} /> {femaleNotesShort.join(' · ')}</> : ''}
           </div>
         )}
-        {sLevel === 'critical' && <div className="dl-callout dl-callout--danger bb-lab-critical">⚠️ Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
+        {sLevel === 'critical' && <div className="bb-lab-callout bb-lab-callout--danger bb-lab-critical"><Icon name="alertTriangle" size={16} /> Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
         {specBlock && (
-          <div className="dl-card bb-lab-spec" data-bb="spec-block">
+          <div className="bb-lab-card bb-lab-spec" data-bb="spec-block">
             <div className="bb-lab-spec__head">
               <b>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
               <span className="bb-lab-spec__len"><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
-              <button type="button" onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" className="dl-btn bb-lab-spec__toggle">{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
+              <button type="button" onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" className="bb-lab-btn bb-lab-btn--sm bb-lab-spec__toggle">{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
             </div>
             <div className="bb-lab-spec__why">{specBlock.rationale.join(' · ')}</div>
             {state.showSpecBlock && <div className="bb-lab-spec__weeks">{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что реально уедет в конструктор (паритет с ТА/стронг/арм) */}
-        <div className="dl-card bb-lab-bridge" data-bb="bridge-preview">
-          <b className="bb-lab-bridge__title">📦 Что уедет в конструктор</b>
+        <div className="bb-lab-card bb-lab-bridge" data-bb="bridge-preview">
+          <b className="bb-lab-bridge__title"><Icon name="inbox" size={16} /> Что уедет в конструктор</b>
           {(() => {
             try {
               const lines: string[] = [];
@@ -2024,7 +2028,7 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
                   return c?.name ? String(c.name) : first.corr.exerciseId;
                 } catch { return first.corr.exerciseId; }
               }).filter((x): x is string => !!x);
-              if (names.length) lines.push(`Упражнения (⭐ первым): ${names.slice(0, 6).join(', ')}`);
+              if (names.length) lines.push(`Упражнения (первым): ${names.slice(0, 6).join(', ')}`);
               const det = Array.isArray(correctiveDetailForExport) ? correctiveDetailForExport.slice(0, 3) : [];
               if (det.length) lines.push(`Коррекции: ${det.map((d) => `${weakRu(String((d as { zone?: unknown }).zone ?? ''))}: ${String((d as { protocol?: unknown }).protocol ?? '')}`).join(' · ')}`);
               if (corrBlockLines) lines.push(`Блок: ${corrBlockLines.block.summary}`);
@@ -2036,12 +2040,12 @@ export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }
           })()}
         </div>
         <div className="bb-lab-actions" data-bb="export-row">
-          <button type="button" onClick={applyToConstructor} data-bb="apply-bottom" className="dl-btn dl-btn--primary bb-lab-apply-bottom">→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
-          <button type="button" onClick={handleExport} data-bb="export-html" className="dl-btn bb-lab-export">⤓ HTML</button>
-          <button type="button" onClick={handleExportPrint} data-bb="export-print" className="dl-btn bb-lab-export">🖨 Печать</button>
-          <button type="button" onClick={handleExportCsv} data-bb="export-csv" className="dl-btn bb-lab-export">📊 Таблица</button>
+          <button type="button" onClick={applyToConstructor} data-bb="apply-bottom" className="bb-lab-btn bb-lab-btn--primary bb-lab-apply-bottom">→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
+          <button type="button" onClick={handleExport} data-bb="export-html" className="bb-lab-btn bb-lab-export"><Icon name="download" size={16} /> HTML</button>
+          <button type="button" onClick={handleExportPrint} data-bb="export-print" className="bb-lab-btn bb-lab-export"><Icon name="file" size={16} /> Печать</button>
+          <button type="button" onClick={handleExportCsv} data-bb="export-csv" className="bb-lab-btn bb-lab-export"><Icon name="list" size={16} /> Таблица</button>
         </div>
-        <div className="bb-lab-footer__note">Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
+        <div className="bb-lab-footer__note">Объём: <b>Объём-хаб</b> · Нагрузка: <b>Интеллект</b> · Суставы: <b>Суставы и ортопедия</b> · Сила: <b>Анализ силы</b> — без дублей, только чтение.</div>
       </footer>
     </div>
   );

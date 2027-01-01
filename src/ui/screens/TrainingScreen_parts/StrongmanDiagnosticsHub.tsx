@@ -11,7 +11,7 @@ import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event
 import { CONTEST_PRESETS } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { SM_BIOMECH, diagnoseSMWeakPoint, SM_WEAKPOINT_CORRECTION, SM_WEAKPOINT_LABELS, type SMWeakPoint } from '../../../engines/strength-sport/strength-sport-sm-biomechanics.engine';
-import { scoreSM, smScoreColor } from '../../../engines/strength-sport/strength-sport-sm-scoring.engine';
+import { scoreSM } from '../../../engines/strength-sport/strength-sport-sm-scoring.engine';
 import { assessOHS, OHS_NORMS, appendOHSSnapshot, ohsScoreTrend } from '../../../engines/strength-sport/strength-sport-ohs.engine';
 import { buildSMBackup, smStorageBytes, restoreSMBackup, isSMBackupShape, SM_STORAGE_KEYS } from '../../../engines/strength-sport/strength-sport-sm-storage.engine';
 import { VBT_SS_THRESHOLDS } from '../../../engines/strength-sport/strength-sport-vbt.engine';
@@ -69,7 +69,9 @@ import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '../../../core/apk-share';
 import { ruCount, RU_KEYS, RU_SETS } from '../../../engines/ru-plural';
+import { Icon, type IconName } from '../../kit/Icon';
 import './strongman-diag-lab.css';
+import { useDiagT } from './diagnostic-studio-i18n';
 
 const STORAGE_KEY = 'he_strongman_diagnostics_hub_v1';
 
@@ -231,14 +233,14 @@ const DEFAULT_STATE: SMState = {
   corrLevel: '', corrEquipment: [], corrFatigue: false,
 };
 
-const TAB_DEFS: Array<{ id: SMTab; label: string; icon: string; desc: string }> = [
-  { id: 'press', label: 'Жим', icon: '🏋️', desc: 'лог/аксель/жим' },
-  { id: 'carry', label: 'Переноски', icon: '🚜', desc: 'йок/фермер/рама' },
-  { id: 'load', label: 'Загрузки', icon: '🪨', desc: 'камни/мешок/кега' },
-  { id: 'grip', label: 'Хват/Кор', icon: '✊', desc: 'хват + кор + кондиция' },
-  { id: 'mobility', label: 'Мобильность', icon: '🧘', desc: 'ОГС (OHS) 6 + качание' },
-  { id: 'video', label: 'Видео', icon: '📹', desc: 'Качание/траектория' },
-  { id: 'correction', label: 'Коррекция', icon: '🛠️', desc: 'фаза → причина → топ-3 → доза' },
+const TAB_DEFS: Array<{ id: SMTab; label: string; icon: IconName; desc: string }> = [
+  { id: 'press', label: 'Жим', icon: 'dumbbell', desc: 'лог/аксель/жим' },
+  { id: 'carry', label: 'Переноски', icon: 'move', desc: 'йок/фермер/рама' },
+  { id: 'load', label: 'Загрузки', icon: 'kettlebell', desc: 'камни/мешок/кега' },
+  { id: 'grip', label: 'Хват/Кор', icon: 'target', desc: 'хват + кор + кондиция' },
+  { id: 'mobility', label: 'Мобильность', icon: 'activity', desc: 'ОГС (OHS) 6 + качание' },
+  { id: 'video', label: 'Видео', icon: 'camera', desc: 'Качание/траектория' },
+  { id: 'correction', label: 'Коррекция', icon: 'edit', desc: 'фаза → причина → топ-3 → доза' },
 ];
 
 const PRESS_OPTS = [
@@ -291,38 +293,23 @@ const SM_PHASE_SHORT: Record<string, string> = {
   yoke_turn: 'йок-разворот', farmers_grip: 'хват', grip_support: 'опора', core_brace: 'кор', conditioning: 'кондиция',
 };
 
-const HUB_SF = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
-
-/** Свитч-тогл топ-уровня: трек 52×32, слайд-кноб, янтарный glow во вкл. */
-const HubToggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; style?: React.CSSProperties }> = ({ checked, onChange, label, style }) => (
+/** Свитч-тогл: трек 52×32, слайд-кноб, акцент во включённом состоянии. */
+const HubToggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: React.ReactNode; className?: string }> = ({ checked, onChange, label, className }) => (
   <button
     type="button"
     role="switch"
     aria-checked={checked}
     onClick={() => onChange(!checked)}
-    style={{
-      display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', minHeight: 56,
-      borderRadius: 16, cursor: 'pointer', textAlign: 'left', fontFamily: HUB_SF,
-    background: checked ? 'rgba(59,130,246,0.14)' : '#0a1629',
-    border: '1px solid', borderColor: checked ? 'rgba(59,130,246,0.45)' : '#1f3a5f',
-    color: '#fff', fontSize: 14, fontWeight: checked ? 700 : 500,
-    boxShadow: checked ? '0 0 16px rgba(59,130,246,0.35)' : 'none',
-      ...style,
-    }}
+    className={`sm-toggle${className ? ` ${className}` : ''}`}
   >
-    <span style={{
-      width: 52, height: 32, borderRadius: 16, padding: 3, display: 'flex',
-      justifyContent: checked ? 'flex-end' : 'flex-start', flexShrink: 0, transition: 'all 0.2s',
-      background: checked ? 'linear-gradient(135deg,#3b82f6,#a855f7)' : 'rgba(255,255,255,0.14)',
-      boxShadow: checked ? '0 0 14px rgba(59,130,246,0.45)' : 'inset 0 1px 3px rgba(0,0,0,0.3)',
-    }}>
-      <span style={{ width: 26, height: 26, borderRadius: 13, background: '#fff', boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }} />
+    <span className="sm-toggle__track" aria-hidden="true">
+      <span className="sm-toggle__knob" />
     </span>
-    <span style={{ flex: 1, lineHeight: 1.35 }}>{label}</span>
+    <span className="sm-toggle__label">{label}</span>
   </button>
 );
 
-/** Попап-селект топ-уровня: карточка 60px + шит с пружиной, деском и Done. */
+/** Попап-селект: карточка 60px + шит выбора. */
 const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ id: string; label: string; desc?: string }>; onChange: (v: string) => void }> = ({ label, value, options, onChange }) => {
   const [open, setOpen] = React.useState(false);
   const sel = options.find(o => o.id === value);
@@ -333,40 +320,35 @@ const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ 
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={label}
-        style={{
-          width: '100%', padding: '10px 14px', minHeight: 60, borderRadius: 16, cursor: 'pointer',
-          background: '#0a1629', border: '1px solid #1f3a5f',
-          color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2,
-          textAlign: 'left', fontFamily: HUB_SF,
-        }}
+        className="sm-select"
       >
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1.2, color: '#3b82f6' }}>{label.toUpperCase()}</span>
-        <span style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sel ? sel.label : 'Выбрать…'}</span>
-          <span style={{ fontSize: 12, color: '#fff', flexShrink: 0 }}>▾</span>
+        <span className="sm-select__label">{label.toUpperCase()}</span>
+        <span className="sm-select__value">
+          <span className="sm-select__text">{sel ? sel.label : 'Выбрать…'}</span>
+          <span className="sm-select__chevron" aria-hidden="true"><Icon name="chevronDown" size={14} /></span>
         </span>
       </button>
       {open && (
-        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'strongmanDiagFade 0.22s ease' }}>
-          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'strongmanDiagSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
-            <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(140,190,255,0.30)', margin: '10px auto 0' }} />
-            <div style={{ padding: '14px 16px 10px', fontSize: 15, fontWeight: 800, color: '#fff', textAlign: 'center' }}>{label}</div>
-            <div style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation">
+          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label}>
+            <div className="sm-sheet-handle" aria-hidden="true" />
+            <div className="sm-sheet-title">{label}</div>
+            <div className="sm-sheet-list">
               {options.map(o => {
                 const active = o.id === value;
                 return (
-                  <button type="button" key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`sm-sheet-opt${active ? ' is-active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', minHeight: 60, borderRadius: 14, cursor: 'pointer', textAlign: 'left', background: active ? 'rgba(59,130,246,0.16)' : '#0a1629', border: active ? '1px solid #3b82f6' : '1px solid transparent', color: '#fff', fontSize: 16, fontWeight: active ? 700 : 500 }}>
-                    <span className="sm-sheet-radio" style={{ width: 22, height: 22, borderRadius: 11, border: '2px solid', borderColor: active ? '#3b82f6' : 'rgba(255,255,255,0.30)', background: active ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{active ? '✓' : ''}</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.label}</span>
-                      {o.desc && <span className="sm-sheet-desc" style={{ display: 'block', fontSize: 13, color: active ? '#3b82f6' : '#fff', marginTop: 2 }}>{o.desc}</span>}
+                  <button type="button" key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`sm-sheet-opt${active ? ' is-active' : ''}`}>
+                    <span className="sm-sheet-radio" aria-hidden="true">{active ? <Icon name="check" size={12} /> : null}</span>
+                    <span className="sm-sheet-opt__text">
+                      <span className="sm-sheet-opt__label">{o.label}</span>
+                      {o.desc && <span className="sm-sheet-desc">{o.desc}</span>}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <div style={{ padding: '12px 16px' }}>
-              <button type="button" onClick={() => setOpen(false)} className="dl-btn dl-btn--primary sm-sheet-done">Готово</button>
+            <div className="sm-sheet-actions">
+              <button type="button" onClick={() => setOpen(false)} className="sm-btn sm-btn--primary sm-sheet-done">Готово</button>
             </div>
           </div>
         </div>
@@ -375,7 +357,7 @@ const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ 
   );
 };
 
-/** Красивый ввод числа: карточка 56px + шит со степпером, быстрыми кнопками и полем. Все кнопки ≥48px (АПК). */
+/** Ввод числа: карточка + шит со степпером, быстрыми кнопками и полем. Все кнопки ≥48px (АПК). */
 const HubNum: React.FC<{ label: string; value: string; onChange: (v: string) => void; placeholder?: string; unit?: string; step?: number }> = ({ label, value, onChange, placeholder, unit, step }) => {
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
@@ -395,38 +377,33 @@ const HubNum: React.FC<{ label: string; value: string; onChange: (v: string) => 
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`${label}: ${value || placeholder || 'не задано'}`}
-        style={{
-          width: '100%', padding: '8px 14px', minHeight: 56, borderRadius: 14, cursor: 'pointer',
-          background: '#0a1629', border: '1px solid #1f3a5f',
-          color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2,
-          textAlign: 'left', fontFamily: HUB_SF,
-        }}
+        className="sm-num"
       >
-        <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1.1, color: '#fff', textTransform: 'uppercase' }}>{label}{unit ? ` · ${unit}` : ''}</span>
-        <span style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{value || placeholder || '—'}</span>
-          <span style={{ fontSize: 12, color: '#fff', flexShrink: 0 }}>✎</span>
+        <span className="sm-num__label">{label}{unit ? ` · ${unit}` : ''}</span>
+        <span className="sm-num__value">
+          <span className="sm-num__text">{value || placeholder || '—'}</span>
+          <span className="sm-num__edit" aria-hidden="true"><Icon name="edit" size={14} /></span>
         </span>
       </button>
       {open && (
-        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'strongmanDiagFade 0.22s ease' }}>
-          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'strongmanDiagSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
-            <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(140,190,255,0.30)', margin: '10px auto 0' }} />
-            <div style={{ padding: '14px 16px 10px', fontSize: 15, fontWeight: 800, color: '#fff', textAlign: 'center' }}>{label}{unit ? ` (${unit})` : ''}</div>
-            <div style={{ padding: '0 16px', display: 'flex', gap: 8, alignItems: 'stretch' }}>
-              <button type="button" onClick={() => bump(-st)} aria-label="Уменьшить" style={{ flexShrink: 0, width: 56, minHeight: 56, borderRadius: 14, border: '1px solid #1f3a5f', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 22, fontWeight: 800, cursor: 'pointer' }}>−</button>
-              <input value={draft} onChange={e => setDraft(e.target.value)} inputMode="decimal" placeholder={placeholder || '0'} aria-label={label} style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: 10, fontSize: 16, minHeight: 44, fontWeight: 800, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }} />
-              <button type="button" onClick={() => bump(st)} aria-label="Увеличить" style={{ flexShrink: 0, width: 56, minHeight: 56, borderRadius: 14, border: '1px solid #1f3a5f', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 22, fontWeight: 800, cursor: 'pointer' }}>+</button>
+        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation">
+          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label}>
+            <div className="sm-sheet-handle" aria-hidden="true" />
+            <div className="sm-sheet-title">{label}{unit ? ` (${unit})` : ''}</div>
+            <div className="sm-sheet-stepper">
+              <button type="button" onClick={() => bump(-st)} aria-label="Уменьшить" className="sm-sheet-step">−</button>
+              <input value={draft} onChange={e => setDraft(e.target.value)} inputMode="decimal" placeholder={placeholder || '0'} aria-label={label} className="sm-sheet-input" />
+              <button type="button" onClick={() => bump(st)} aria-label="Увеличить" className="sm-sheet-step">+</button>
             </div>
-            <div style={{ padding: '10px 16px 0', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div className="sm-sheet-quick">
               {[['−5', -5 * st], ['−1', -st], ['+1', st], ['+5', 5 * st]].map(([t, d]) => (
-                <button key={t as string} type="button" onClick={() => bump(d as number)} style={{ flex: '1 1 60px', minHeight: 48, borderRadius: 12, border: '1px solid #1f3a5f', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>{t as string}</button>
+                <button key={t as string} type="button" onClick={() => bump(d as number)} className="sm-sheet-quick__btn">{t as string}</button>
               ))}
-              <button type="button" onClick={() => setDraft('')} style={{ flex: '1 1 60px', minHeight: 48, borderRadius: 12, border: '1px solid #1f3a5f', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>Очистить</button>
+              <button type="button" onClick={() => setDraft('')} className="sm-sheet-quick__btn">Очистить</button>
             </div>
-            <div style={{ padding: '12px 16px', display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => setOpen(false)} className="dl-btn dl-btn--ghost sm-sheet-cancel" style={{ flex: 1 }}>Отмена</button>
-              <button type="button" onClick={() => commit(draft)} className="dl-btn dl-btn--primary sm-sheet-done sm-sheet-done--grow">Готово</button>
+            <div className="sm-sheet-actions">
+              <button type="button" onClick={() => setOpen(false)} className="sm-btn sm-btn--ghost sm-sheet-cancel">Отмена</button>
+              <button type="button" onClick={() => commit(draft)} className="sm-btn sm-btn--primary sm-sheet-done sm-sheet-done--grow">Готово</button>
             </div>
           </div>
         </div>
@@ -440,7 +417,18 @@ export interface StrongmanDiagnosticsHubProps {
   initialTab?: SMTab;
 }
 
+const SM_TAB_EN: Record<string, string> = {
+  press: 'Press',
+  carry: 'Carries',
+  load: 'Loads',
+  grip: 'Grip/Core',
+  mobility: 'Mobility',
+  video: 'Video',
+  correction: 'Correction',
+};
+
 export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = ({ initialTab }) => {
+  const { t: dgT, locale: dgLocale } = useDiagT();
   const [state, setState] = useState<SMState>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -461,7 +449,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'press',
   );
   const [toast, setToast] = useState<string>('');
-  // SM-C3: ⭐ предпочитаемые коррекции (фаза → библиотечный sm_* id), персист отдельно от замеров
+  // SM-C3: предпочитаемые коррекции (фаза → библиотечный sm_* id), персист отдельно от замеров
   const [smPrefCorr, setSmPrefCorr] = useState<Record<string, string>>(() => {
     try {
       const raw = localStorage.getItem('he_sm_preferred_corr_v1');
@@ -628,7 +616,6 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
 
   const score = scoring.score;
   const level = scoring.level;
-  const sColor = smScoreColor(level);
 
   const limiterForPhase = useMemo(() => {
     const wp = smWeakPoints[0];
@@ -831,7 +818,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planNonce]);
   const smAudit = useMemo(() => { try { return auditSMPlan(smPlan); } catch { return null; } }, [smPlan]);
-  // доза карточек (⭐ выбранное упражнение или top-1 каждой фазы) → протоколы инъекции
+  // доза карточек (выбранное упражнение или top-1 каждой фазы) → протоколы инъекции
   const smCorrProtocols = useMemo(() => {
     const out: Record<string, { sets: number; reps: number; pct: number }> = {};
     for (const wp of smWeakPoints as string[]) {
@@ -1186,7 +1173,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       smCorrections: smCorrExport,
       correctiveSession: smCorrSession.map((c) => ({ id: c.id, phase: c.phase, kind: c.kind, sets: c.protocolAdj.sets, reps: c.protocolAdj.reps, pct: c.protocolAdj.pct, cue: c.cues[0], source: c.source })),
       correctiveBlock: smCorrBlock,
-      // SM-C3: ⭐ + причины + детальные строки (мост как TA-C9: trim/дедуп/кап в приёмнике)
+      // SM-C3: + причины + детальные строки (мост как TA-C9: trim/дедуп/кап в приёмнике)
       smPreferredCorr: Object.keys(smPrefCorr).length ? smPrefCorr : null,
       // O2: фильтры зала хаба — приёмник отдаёт им приоритет над своими (показано = вставится)
       smCorrEquipment: state.corrEquipment.length ? state.corrEquipment : null,
@@ -1236,7 +1223,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       data,
       source: 'intellectual',
     });
-    setToast(`✓ Применено в Стронг-конструктор: ${weakPoints.join(', ')} (score ${score})`);
+    setToast(`Применено в Стронг-конструктор: ${weakPoints.join(', ')} (score ${score})`);
     setTimeout(()=>setToast(''),3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'strength' } as any));
@@ -1256,14 +1243,14 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     const { calibrateSMLVP: fit } = { calibrateSMLVP: calibrateSMLVP };
     const prof = fit(lift, pts.map((p, i) => ({ ...p, loadKg: undefined })));
     if (!prof) { setToast('LVP не сошёлся — скорость должна падать с весом'); setTimeout(() => setToast(''), 2500); return; }
-    // Wave-0 Э0.4: раньше запись была в пустом catch, а тост «✓ LVP …» показывался ВСЕГДА —
+    // Wave-0 Э0.4: раньше запись была в пустом catch, а тост «LVP …» показывался ВСЕГДА —
     // то есть калибровка могла потеряться (квота), а пользователь видел успех. Теперь честно.
     let lvpSaved = false;
     try { lvpSaved = saveSMLVPProfile(prof); } catch { lvpSaved = false; }
-    setState((s) => ({ ...s, lvpResult: `r² ${prof.r2} ${prof.valid ? '✓ valid' : '⚠ проверь'} · slope ${prof.slope}` }));
+    setState((s) => ({ ...s, lvpResult: `r² ${prof.r2} ${prof.valid ? 'valid' : 'проверь'} · slope ${prof.slope}` }));
     setToast(lvpSaved
-      ? `✓ LVP ${lift}: r² ${prof.r2}${prof.valid ? '' : ' — проверь измерения'}`
-      : `⚠ LVP ${lift} посчитан (r² ${prof.r2}), но НЕ сохранён — хранилище переполнено`);
+      ? `LVP ${lift}: r² ${prof.r2}${prof.valid ? '' : ' — проверь измерения'}`
+      : `LVP ${lift} посчитан (r² ${prof.r2}), но НЕ сохранён — хранилище переполнено`);
     setTimeout(() => setToast(''), 3000);
   };
 
@@ -1280,13 +1267,13 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     try {
       const hist = loadSMProgress();
       // saveSMProgress возвращает false при переполнении хранилища — прежний
-      // `catch` был недостижим (функция не бросала) и «✓ сохранено» врало.
+      // `catch` был недостижим (функция не бросала) и «сохранено» врало.
       const ok = saveSMProgress(appendSMProgress(hist, entry as never));
       if (ok) setSmDataNonce((n) => n + 1);
-      setToast(ok ? '✓ Прогресс сохранён (лимит 60)' : '⚠ Прогресс НЕ сохранён — хранилище переполнено');
+      setToast(ok ? 'Прогресс сохранён (лимит 60)' : 'Прогресс НЕ сохранён — хранилище переполнено');
       setTimeout(() => setToast(''), ok ? 2000 : 3000);
     } catch {
-      setToast('⚠ Прогресс не сохранён — хранилище переполнено');
+      setToast('Прогресс не сохранён — хранилище переполнено');
       setTimeout(() => setToast(''), 3000);
     }
   };
@@ -1300,7 +1287,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       });
       saveSMGripProfile(p);
       setSmDataNonce((n) => n + 1);
-      setToast(`✓ Профиль хвата: щипок ${p.pinchSec} сек / сдавливание ${p.crushSec} сек / опора ${p.supportSec} сек`);
+      setToast(`Профиль хвата: щипок ${p.pinchSec} сек / сдавливание ${p.crushSec} сек / опора ${p.supportSec} сек`);
       setTimeout(() => setToast(''), 2500);
     } catch { /* noop */ }
   };
@@ -1314,7 +1301,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       localStorage.setItem(SM_OHS_HIST_KEY, JSON.stringify(next));
       setSmDataNonce((n) => n + 1);
       const tr = ohsScoreTrend(next);
-      setToast(`✓ Снапшот приседа (OHS) ${ohs.totalScore}/6${tr && tr.n >= 2 ? ` · тренд ${tr.delta >= 0 ? '+' : ''}${tr.delta}` : ''}`);
+      setToast(`Снапшот приседа (OHS) ${ohs.totalScore}/6${tr && tr.n >= 2 ? ` · тренд ${tr.delta >= 0 ? '+' : ''}${tr.delta}` : ''}`);
       setTimeout(() => setToast(''), 2500);
     } catch { /* noop */ }
   };
@@ -1331,7 +1318,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       );
       setToast(`${shareOutcomeLabel(o)} · ${Object.keys(b.data).length}/${SM_STORAGE_KEYS.length} ключей · ${(smStoreBytes.total / 1024).toFixed(1)} КБ`);
       setTimeout(() => setToast(''), 2500);
-    } catch { setToast('⚠ Бэкап не собран'); setTimeout(() => setToast(''), 2500); }
+    } catch { setToast('Бэкап не собран'); setTimeout(() => setToast(''), 2500); }
   };
 
   // Wave-0 Э0.4: бэкап без восстановления — ложное обещание («данные в безопасности», а вернуть
@@ -1341,13 +1328,13 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
   const handleSMRestore = (file: File) => {
     const done = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
     const reader = new FileReader();
-    reader.onerror = () => done('⚠ Не удалось прочитать файл');
+    reader.onerror = () => done('Не удалось прочитать файл');
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || ''));
-        if (!isSMBackupShape(parsed)) { done('⚠ Это не бэкап стронг-хаба (неизвестный формат)'); return; }
+        if (!isSMBackupShape(parsed)) { done('Это не бэкап стронг-хаба (неизвестный формат)'); return; }
         const res = restoreSMBackup(parsed);
-        if (!res.restored.length) { done('⚠ Восстановить нечего — в файле нет известных ключей'); return; }
+        if (!res.restored.length) { done('Восстановить нечего — в файле нет известных ключей'); return; }
         // перечитываем зеркало хаба (STORAGE_KEY) и инкрементируем нонс мемов истории/LVP/размера
         try {
           const rawState = localStorage.getItem(STORAGE_KEY);
@@ -1360,9 +1347,9 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
         } catch { /* состояние не трогаем — восстановленные ключи истории уже подхвачены */ }
         setSmDataNonce((n) => n + 1);
         setPlanNonce((n) => n + 1);
-        done(`✓ Восстановлено ${ruCount(res.restored.length, RU_KEYS)}${res.failed.length ? ` · не записано ${res.failed.length} (квота)` : ''} — данные хаба обновлены`);
+        done(`Восстановлено ${ruCount(res.restored.length, RU_KEYS)}${res.failed.length ? ` · не записано ${res.failed.length} (квота)` : ''} — данные хаба обновлены`);
       } catch {
-        done('⚠ Файл повреждён — не JSON');
+        done('Файл повреждён — не JSON');
       }
     };
     reader.readAsText(file);
@@ -1383,7 +1370,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       localStorage.setItem(key, JSON.stringify(next));
       setSmDataNonce((n) => n + 1);
       const tr = smGripTrend(next);
-      setToast(`✓ Снапшот хвата ${d.diffPct}%${tr && tr.n >= 2 ? ` · тренд ${tr.deltaPp} п.п.` : ''}`);
+      setToast(`Снапшот хвата ${d.diffPct}%${tr && tr.n >= 2 ? ` · тренд ${tr.deltaPp} п.п.` : ''}`);
       setTimeout(() => setToast(''), 2500);
     } catch { /* noop */ }
   };
@@ -1395,7 +1382,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     // АПК: downloadSMIcs кладёт Blob в <a download> и в WebView файл теряется → saveTextFileApk
     saveTextFileApk(`sm-spec-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8')
       .then(o => { setToast(shareOutcomeLabel(o)); setTimeout(() => setToast(''), 2000); })
-      .catch(() => { setToast('⚠ Календарь не собран'); setTimeout(() => setToast(''), 2000); });
+      .catch(() => { setToast('Календарь не собран'); setTimeout(() => setToast(''), 2000); });
   };
 
   const handleSaveAnnual = () => {
@@ -1409,11 +1396,11 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     // (buildAnnualFromSSCycles, mode strongman/hybrid) — фокус-недели применяются, если попадают
     // в собранный год. Отдельно отличаем неудачную запись от успешной.
     if (!ok) {
-      setToast('⚠ Годовой оверлей не записан (квота/хранилище)');
+      setToast('Годовой оверлей не записан (квота/хранилище)');
       setTimeout(() => setToast(''), 3000);
       return;
     }
-    setToast(`📦 Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой план из циклов читает его: фокус-недели применятся, если попадают в собранный год.`);
+    setToast(`Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой план из циклов читает его: фокус-недели применятся, если попадают в собранный год.`);
     setTimeout(() => setToast(''), 4000);
   };
 
@@ -1452,7 +1439,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     setHasInjectPrev(true);
     setPlanNonce((n) => n + 1);
     try { window.dispatchEvent(new Event('he-strength-sport-plan-saved')); } catch { /* noop */ }
-    setSmInjectMsg(`✓ Вставлено коррекций: ${res.injected}${res.skippedBudget ? ` · бюджет ${res.skippedBudget}` : ''}${res.skippedDup ? ` · дубли ${res.skippedDup}` : ''} (нед: ${weekIdxs.length})`);
+    setSmInjectMsg(`Вставлено коррекций: ${res.injected}${res.skippedBudget ? ` · бюджет ${res.skippedBudget}` : ''}${res.skippedDup ? ` · дубли ${res.skippedDup}` : ''} (нед: ${weekIdxs.length})`);
     setTimeout(() => setSmInjectMsg(''), 3500);
   };
 
@@ -1468,7 +1455,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       setHasInjectPrev(false);
       setPlanNonce((n) => n + 1);
       try { window.dispatchEvent(new Event('he-strength-sport-plan-saved')); } catch { /* noop */ }
-      setSmInjectMsg('↩ Откат выполнен — план восстановлен');
+      setSmInjectMsg('Откат выполнен — план восстановлен');
       setTimeout(() => setSmInjectMsg(''), 2500);
     } catch { setSmInjectMsg('Откат не удался'); setTimeout(() => setSmInjectMsg(''), 2000); }
   };
@@ -1479,7 +1466,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     const opt = smOptByPhase[wp as string];
     if (opt) toggle(opt.group, opt.id);
     setTab(hubTabForSMPhase(wp as any) as any);
-    setToast(`🎯 Открыта слабая фаза: ${SM_WEAKPOINT_LABELS[wp as SMWeakPoint] || wp}`);
+    setToast(`Открыта слабая фаза: ${SM_WEAKPOINT_LABELS[wp as SMWeakPoint] || wp}`);
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -1488,7 +1475,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     const r = smPoseCheckFromCsv(state.poseCsv, state.poseLift, state.poseSex || null);
     if (!r) { setToast('Углы не распознаны (время,таз,колено,голеностоп,плечо)'); setTimeout(() => setToast(''), 2000); return; }
     setPoseResult({ verdict: r.result.verdict, lines: r.result.lines, n: r.result.n });
-    setToast(`✓ Углы: n=${r.result.n} → ${ruVerdict(r.result.verdict)}`);
+    setToast(`Углы: n=${r.result.n} → ${ruVerdict(r.result.verdict)}`);
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -1496,12 +1483,12 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     const r = smAutoAnglesFromCsv(state.poseCsv, state.poseLift);
     if (!r.valid) {
       setAutoAngles(null);
-      setToast(`✕ ${r.error}`);
+      setToast(r.error);
       setTimeout(() => setToast(''), 2500);
       return;
     }
     setAutoAngles({ verdict: r.verdict, lines: r.lines });
-    setToast(`✓ Авто-углы: n=${r.angles.n} → ${ruVerdict(r.verdict)}`);
+    setToast(`Авто-углы: n=${r.angles.n} → ${ruVerdict(r.verdict)}`);
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -1526,7 +1513,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       (p.training as any).mobilityRestrictions = uniq;
       localStorage.setItem('he_profile_v2', JSON.stringify(p));
       try { window.dispatchEvent(new CustomEvent('profile-updated')); } catch {}
-      setToast(`✓ Подвижность ${uniq.join(', ') || 'ОК'} → профиль`);
+      setToast(`Подвижность ${uniq.join(', ') || 'ОК'} → профиль`);
       setTimeout(() => setToast(''), 2500);
     } catch {}
   };
@@ -1584,7 +1571,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
         const o = await saveTextFileApk(`strongman-diagnostics-${localIsoDate()}.html`, html, 'text/html;charset=utf-8');
         setToast(shareOutcomeLabel(o));
         setTimeout(()=>setToast(''),2000);
-      } catch { setToast('⚠ HTML не собран'); setTimeout(()=>setToast(''),2000); }
+      } catch { setToast('HTML не собран'); setTimeout(()=>setToast(''),2000); }
     };
   /** Паритет с ТА `data-wl="print"`. АПК-безопасный путь: printHtmlApk на native
    *  сохраняет .html в Documents + Share (системная печать оттуда), на web — окно печати. */
@@ -1597,7 +1584,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
       setToast(shareOutcomeLabel(o));
       setTimeout(()=>setToast(''),2500);
     } catch {
-      setToast('⚠ Печать недоступна — сохрани HTML');
+      setToast('Печать недоступна — сохрани HTML');
       setTimeout(()=>setToast(''),2500);
     }
   };
@@ -1606,7 +1593,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
         const o = await saveCsvApk(`strongman-diagnostics-${localIsoDate()}.csv`, buildSMCsv(smExportSnap() as any));
         setToast(shareOutcomeLabel(o));
         setTimeout(()=>setToast(''),2000);
-      } catch { setToast('⚠ CSV не собран'); setTimeout(()=>setToast(''),2000); }
+      } catch { setToast('CSV не собран'); setTimeout(()=>setToast(''),2000); }
     };
 
   const smBiomechForWeak = (wp: string) => {
@@ -1617,9 +1604,9 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
   };
 
   // Единый заголовок секции внутри вкладки (каркас «Замеры → Фазы → Методы → Вспомогательное»):
-  // Blackline Lab — тонкая линейка-акцент темы вместо синих полос.
+  // Lumen Ledger — серифный подзаголовок с акцентной линейкой темы.
   const smSectionHeader = (title: string) => (
-    <div className="dl-section-title sm-section-title">{title}</div>
+    <div className="sm-section-title">{title}</div>
   );
 
   // Инлайн-блок «методы с выбором упражнения» прямо на табе движения (паритет с ТА top3Block):
@@ -1630,7 +1617,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
     const pref = smPrefCorr[sm as string];
     return (
       <div data-sm="phase-top3" className="sm-top3">
-        <div className="sm-top3__head">🏋️ Методы с выбором упражнения {pref ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}</div>
+        <div className="sm-top3__head">Методы с выбором упражнения {pref ? '· выбрано' : '· нажми — пойдёт первым в план'}</div>
         {tops.map((c) => {
           const sel = pref === c.id;
           const pick = () => setSmPrefCorr((prev) => {
@@ -1650,10 +1637,10 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               onClick={pick}
               className={`sm-pick${sel ? ' is-selected' : ''}`}
             >
-              <span aria-hidden className="sm-pick__ico">{sel ? '⭐' : '☆'}</span>
+              <span aria-hidden className="sm-pick__ico"><Icon name="star" size={16} /></span>
               <b className="sm-pick__name">{c.target}</b>
               <span className="sm-pick__dose">{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%</span>
-              <span className="sm-pick__mark">{sel ? '✓' : 'Выбрать'}</span>
+              <span className="sm-pick__mark">{sel ? 'Выбрано' : 'Выбрать'}</span>
             </button>
           );
         })}
@@ -1662,78 +1649,82 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
   };
 
   return (
-    <div className="dl-hub train-strongdiag">
-      <div data-sm="hero" className="dl-hero sm-hero">
-        <div className="dl-hero-top">
-          <div className="dl-hero-icon" aria-hidden="true">🏋️</div>
-          <div className="dl-hero-copy">
-            <div className="dl-eyebrow">Стронгмен · диагностика PRO</div>
-            <div className="dl-title">Стронгмен-диагностика — хаб PRO</div>
-            <p className="dl-desc">16 фаз × углы + биомеханика + скорость (VBT) + присед над головой (OHS) + хват + качание (sway) + симулятор.</p>
+    <div className="train-strongdiag">
+      <div data-sm="hero" className="sm-hero">
+        <div className="sm-hero-top">
+          <div className="sm-hero-icon" aria-hidden="true"><Icon name="dumbbell" size={22} /></div>
+          <div className="sm-hero-copy">
+            <div className="sm-eyebrow">Стронгмен · диагностика PRO</div>
+            <div className="sm-title">Стронгмен-диагностика — хаб PRO</div>
+            <p className="sm-desc">16 фаз × углы + биомеханика + скорость (VBT) + присед над головой (OHS) + хват + качание (sway) + симулятор.</p>
           </div>
-          <div className="dl-hero-side">
-            <div className="dl-score">
-              <div className="sm-score-ring" style={{ background: `conic-gradient(${sColor} ${score}%, var(--dl-line) 0)` }}>
+          <div className="sm-hero-side">
+            <div className="sm-score">
+              <div className="sm-score-ring" data-tone={level}>
+                <svg className="sm-score-ring__svg" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+                  <circle className="sm-score-ring__track" cx="22" cy="22" r="19" />
+                  <circle className="sm-score-ring__fill" cx="22" cy="22" r="19" pathLength={100} strokeDasharray={`${score} 100`} />
+                </svg>
                 <span className="sm-score-ring__val">{score}</span>
               </div>
-              <div className="dl-score-sub" style={{ color: sColor }}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
+              <div className="sm-score-sub" data-tone={level}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
             </div>
           </div>
         </div>
-        <div className="dl-chips" aria-label="Сводка стронгмен-диагностики">
-          <span className="dl-chip">ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span className="dl-chip">{weakPoints.length ? ruCount(weakPoints.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
-          <span className={`dl-chip ${ohs.level === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
-          <span className={`dl-chip ${gripFails > 0 ? 'dl-chip--warn' : 'dl-chip--ok'}`}>{gripFails > 0 ? `grip ${gripFails}/3` : 'grip OK'}</span>
-          <span className={`dl-chip ${swayDiag ? (swayDiag.severity === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger') : ''}`}>{swayDiag ? `sway ${swayDiag.swayCm} см` : 'sway —'}</span>
-          <span className={`dl-chip ${vbtLoss ? (vbtLoss.exceeded ? 'dl-chip--danger' : 'dl-chip--ok') : ''}`}>{vbtLoss ? `VBT ${vbtLoss.lossPct}%` : 'VBT —'}</span>
-          {scoring.floors.length > 0 && <span className="dl-chip dl-chip--danger">порог: {scoring.floors[0]}</span>}
+        <div className="sm-chips" aria-label="Сводка стронгмен-диагностики">
+          <span className={`sm-chip${acwr ? (acwr.zone === 'dangerous' ? ' sm-chip--danger' : acwr.zone === 'caution' ? ' sm-chip--warn' : ' sm-chip--ok') : ''}`}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'}</span>
+          <span className="sm-chip">{weakPoints.length ? ruCount(weakPoints.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
+          <span className={`sm-chip ${ohs.level === 'ok' ? 'sm-chip--ok' : 'sm-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
+          <span className={`sm-chip ${gripFails > 0 ? 'sm-chip--warn' : 'sm-chip--ok'}`}>{gripFails > 0 ? `grip ${gripFails}/3` : 'grip OK'}</span>
+          <span className={`sm-chip ${swayDiag ? (swayDiag.severity === 'ok' ? 'sm-chip--ok' : 'sm-chip--danger') : ''}`}>{swayDiag ? `sway ${swayDiag.swayCm} см` : 'sway —'}</span>
+          <span className={`sm-chip ${vbtLoss ? (vbtLoss.exceeded ? 'sm-chip--danger' : 'sm-chip--ok') : ''}`}>{vbtLoss ? `VBT ${vbtLoss.lossPct}%` : 'VBT —'}</span>
+          {scoring.floors.length > 0 && <span className="sm-chip sm-chip--danger">порог: {scoring.floors[0]}</span>}
         </div>
         {(diaryWeaks.length>0 || diaryPhases.length>0) && (
-          <div className="dl-chips" aria-label="Наблюдения из дневника">
-            {diaryWeaks.length>0 && <span className="dl-chip dl-chip--ok">📓 Дневник: {diaryWeaks.map(w=> `${w.label}`).join(', ')}</span>}
-            {diaryPhases.length>0 && <span className="dl-chip dl-chip--info">📓 Фаза по дневнику: {diaryPhases.join(' · ')}</span>}
+          <div className="sm-chips" aria-label="Наблюдения из дневника">
+            {diaryWeaks.length>0 && <span className="sm-chip sm-chip--ok">Дневник: {diaryWeaks.map(w=> `${w.label}`).join(', ')}</span>}
+            {diaryPhases.length>0 && <span className="sm-chip sm-chip--info">Фаза по дневнику: {diaryPhases.join(' · ')}</span>}
           </div>
         )}
-        <div className="dl-callout">
-          <span aria-hidden="true">🧭</span>
+        <div className="sm-callout">
+          <span className="sm-callout__ico" aria-hidden="true"><Icon name="info" size={16} /></span>
           <span>Выбери слабые фазы (углы + биомеханика) + качание 3/5 см + скорость 15% + хват из 3 тестов → общий балл. Кнопка <b>«Применить в Стронг-конструктор»</b> отправит данные с биомеханикой и контестом.</span>
         </div>
-        <details className="dl-card sm-details">
-          <summary>📊 Детали расчёта — лимитеры, физика, симулятор, причины</summary>
+        <details className="sm-details">
+          <summary className="sm-details__sum"><Icon name="list" size={16} /> Детали расчёта — лимитеры, физика, симулятор, причины</summary>
           <div className="sm-details__body">
-            {limiterForPhase.length>0 && <div className="dl-callout"><span aria-hidden="true">💡</span><span>Лимитеры для {SM_BIOMECH[smWeakPoints[0] as SMWeakPoint]?.label || smWeakPoints[0]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
-            {(passportResult.errors.length>0 || passportResult.warnings.length>0) && <div className={`dl-callout ${passportResult.errors.length ? 'dl-callout--danger' : 'dl-callout--warn'}`}>{passportResult.errors.length? `⛔ ${passportResult.errors.join(' · ')}` : `⚠ ${passportResult.warnings.join(' · ')}`}</div>}
-            {enodeCorrected != null && swayCm != null && <div className="dl-callout">Поправка Энода: {swayCm} см → {enodeCorrected} см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · камень {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с</div>}
-            <div className="dl-callout">Осевая: {axialProgress.curM} м / {axialProgress.mrv} м (лимит {axialProgress.pct}%) · {axialQuant.text} · {axialQuant.recipe} · кондиция {state.conditioningFail? 'провалена — санки 10×30 м' : 'в норме — рывки 8×10 сек/50 сек'} · {swayDiag? `качание ${swayDiag.swayCm} см` : 'качание —'}</div>
-            {carryPhys && <div className="dl-callout dl-callout--accent">🚜 Йок-физика (Legg/Hindle): {carryPhys.note}</div>}
-            {stoneMom && <div className="dl-callout dl-callout--warn">🪨 Камень-момент (Harris): {stoneMom.note}</div>}
-            {contestSim && <div className="dl-callout">{contestSim.hasEstimate ? `🏆 Симулятор: ${contestSim.predictedPlace} место из 10 · сумма ${contestSim.totalPoints} очков · слабые ${contestSim.weakEvents.join(', ') || '—'} · порядок ${contestSim.recOrder.join(' → ')}` : `🏆 Симулятор: прогноза нет — ${contestSim.noDataNote || 'нет данных по ивентам'}`}</div>}
-            {attemptsBridge && attemptsBridge.rationale.length > 1 && <div className="dl-callout dl-callout--ok">🎯 Попытки: {attemptsBridge.rationale.slice(1, 4).join(' · ')}{attemptsBridge.medley ? ` · Медли (medley) ${attemptsBridge.medley.totalTimeS} сек / лимит ${attemptsBridge.medley.timeCapS} сек` : ''}</div>}
-            {smCauses.length > 0 && <div className="dl-callout">🧬 Причины: {smCauses.map((c) => `${c.zone}: ${SM_WEAK_CAUSE_LABELS[c.cause]} (${c.confidence})`).join(' · ')}</div>}
-            {smRankTop.length > 0 && <div className="dl-callout dl-callout--accent">⭐ Топ-коррекция: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
-            {smSpec && <div className="dl-callout">📅 Спец-блок: {smSpec.weakPoints.join(', ')} × {smSpec.totalWeeks} нед · {smSpec.weeks[0]?.note || ''} · раскладка по дням ивента</div>}
-            {bicepsWarn.length > 0 && <div className="dl-callout dl-callout--danger">🦾 Безопасность: {bicepsWarn.join(' · ')}</div>}
-            {holdDiag && <div className="dl-callout dl-callout--ok">✊ Удержание: {holdDiag.verdict}</div>}
-            {anthroDiag && <div className="dl-callout">📏 Антро: {anthroDiag.loadAdvice} {anthroDiag.pickupAdvice}</div>}
-            {logDipDiag && <div className={`dl-callout ${logDipDiag.verdict === 'ok' ? 'dl-callout--ok' : 'dl-callout--warn'}`}>📐 Лог-дип: {logDipDiag.text}{logDipDiag.drivePowerW != null ? ` · drive ~${logDipDiag.drivePowerW}Вт` : ''}</div>}
-            {gripAsymDiag && gripAsymDiag.isAsym && <div className="dl-callout dl-callout--warn">⚖️ Асимметрия хвата: {gripAsymDiag.text}</div>}
+            {limiterForPhase.length>0 && <div className="sm-callout"><span className="sm-callout__ico" aria-hidden="true"><Icon name="info" size={16} /></span><span>Лимитеры для {SM_BIOMECH[smWeakPoints[0] as SMWeakPoint]?.label || smWeakPoints[0]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
+            {(passportResult.errors.length>0 || passportResult.warnings.length>0) && <div className={`sm-callout ${passportResult.errors.length ? 'sm-callout--danger' : 'sm-callout--warn'}`}>{passportResult.errors.length? passportResult.errors.join(' · ') : passportResult.warnings.join(' · ')}</div>}
+            {enodeCorrected != null && swayCm != null && <div className="sm-callout">Поправка Энода: {swayCm} см → {enodeCorrected} см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · камень {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с</div>}
+            <div className="sm-callout">Осевая: {axialProgress.curM} м / {axialProgress.mrv} м (лимит {axialProgress.pct}%) · {axialQuant.text} · {axialQuant.recipe} · кондиция {state.conditioningFail? 'провалена — санки 10×30 м' : 'в норме — рывки 8×10 сек/50 сек'} · {swayDiag? `качание ${swayDiag.swayCm} см` : 'качание —'}</div>
+            {carryPhys && <div className="sm-callout sm-callout--accent">Йок-физика (Legg/Hindle): {carryPhys.note}</div>}
+            {stoneMom && <div className="sm-callout sm-callout--warn">Камень-момент (Harris): {stoneMom.note}</div>}
+            {contestSim && <div className="sm-callout">{contestSim.hasEstimate ? `Симулятор: ${contestSim.predictedPlace} место из 10 · сумма ${contestSim.totalPoints} очков · слабые ${contestSim.weakEvents.join(', ') || '—'} · порядок ${contestSim.recOrder.join(' → ')}` : `Симулятор: прогноза нет — ${contestSim.noDataNote || 'нет данных по ивентам'}`}</div>}
+            {attemptsBridge && attemptsBridge.rationale.length > 1 && <div className="sm-callout sm-callout--ok">Попытки: {attemptsBridge.rationale.slice(1, 4).join(' · ')}{attemptsBridge.medley ? ` · Медли (medley) ${attemptsBridge.medley.totalTimeS} сек / лимит ${attemptsBridge.medley.timeCapS} сек` : ''}</div>}
+            {smCauses.length > 0 && <div className="sm-callout">Причины: {smCauses.map((c) => `${c.zone}: ${SM_WEAK_CAUSE_LABELS[c.cause]} (${c.confidence})`).join(' · ')}</div>}
+            {smRankTop.length > 0 && <div className="sm-callout sm-callout--accent">Топ-коррекция: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
+            {smSpec && <div className="sm-callout">Спец-блок: {smSpec.weakPoints.join(', ')} × {smSpec.totalWeeks} нед · {smSpec.weeks[0]?.note || ''} · раскладка по дням ивента</div>}
+            {bicepsWarn.length > 0 && <div className="sm-callout sm-callout--danger">Безопасность: {bicepsWarn.join(' · ')}</div>}
+            {holdDiag && <div className="sm-callout sm-callout--ok">Удержание: {holdDiag.verdict}</div>}
+            {anthroDiag && <div className="sm-callout">Антро: {anthroDiag.loadAdvice} {anthroDiag.pickupAdvice}</div>}
+            {logDipDiag && <div className={`sm-callout ${logDipDiag.verdict === 'ok' ? 'sm-callout--ok' : 'sm-callout--warn'}`}>Лог-дип: {logDipDiag.text}{logDipDiag.drivePowerW != null ? ` · drive ~${logDipDiag.drivePowerW}Вт` : ''}</div>}
+            {gripAsymDiag && gripAsymDiag.isAsym && <div className="sm-callout sm-callout--warn">Асимметрия хвата: {gripAsymDiag.text}</div>}
           </div>
         </details>
-        {toast && <div className="dl-callout dl-callout--ok sm-toast" role="status">{toast}</div>}
+        {toast && <div className="sm-callout sm-callout--ok sm-toast" role="status">{toast}</div>}
         <div className="sm-hero-actions">
-          <button type="button" onClick={applyMobilityToProfile} className="dl-btn dl-btn--soft">→ Мобильность в профиль</button>
+          <button type="button" onClick={applyMobilityToProfile} className="sm-btn sm-btn--soft">→ Мобильность в профиль</button>
         </div>
       </div>
 
-      <section className="dl-panel sm-nav-panel" aria-label="Выбор движения и слабые фазы">
-        <div className="dl-panel__head sm-nav-head">
+      <section className="sm-nav-panel" aria-label="Выбор движения и слабые фазы">
+        <div className="sm-nav-head">
           <div>
-            <div className="dl-kicker">Рабочие вкладки</div>
-            <h3 className="dl-panel-title">🧭 Выбор движения и слабые фазы</h3>
+            <div className="sm-kicker">{dgT('Рабочие вкладки', 'Workspace tabs')}</div>
+            <div className="sm-panel-title" role="heading" aria-level={3}>{dgT('Выбор движения и слабые фазы', 'Exercise selection and weak phases')}</div>
           </div>
         </div>
-        <div data-sm="top-nav" role="tablist" aria-label="Разделы диагностики" className="dl-tabs sm-tabs">
+        <div data-sm="top-nav" role="tablist" aria-label={dgT('Разделы диагностики', 'Diagnostic sections')} className="sm-tabs">
           {TAB_DEFS.map(t => {
             const activeTab = tab === t.id;
             return (
@@ -1745,31 +1736,32 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
                 aria-pressed={activeTab}
                 data-sm={`top-tab-${t.id}`}
                 onClick={() => setTab(t.id)}
-                className={`dl-tab${activeTab ? ' is-active' : ''}`}
+                className={`sm-tab${activeTab ? ' is-active' : ''}`}
               >
-                <span aria-hidden="true">{t.icon}</span> {t.label}
+                <Icon name={t.icon} size={16} />
+                <span>{dgLocale === 'en' ? SM_TAB_EN[t.id] ?? t.label : t.label}</span>
               </button>
             );
           })}
-          <button type="button" data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" className="dl-btn dl-btn--primary sm-apply" style={{ marginLeft: 'auto' }}>→ Применить в Стронг</button>
+          <button type="button" data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" className="sm-btn sm-btn--primary sm-apply">→ Применить в Стронг</button>
         </div>
       </section>
-      <div className="dl-panel sm-tab-panel">
+      <div className="sm-tab-panel">
 
         {tab==='press' && (
           <div>
-            {smSectionHeader('📥 Замеры')}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
+            {smSectionHeader('Замеры')}
+            <div className="sm-grid">
               <HubNum label="Лог" unit="кг" value={state.logKg} onChange={v=>setState(s=>({...s, logKg:v}))} placeholder="100" step={2.5} />
               <HubNum label="Аксель" unit="кг" value={state.axleKg} onChange={v=>setState(s=>({...s, axleKg:v}))} placeholder="120" step={2.5} />
               <HubNum label="VBT лог — лучшая" unit="м/с" value={state.vbtLogBest} onChange={v=>setState(s=>({...s, vbtLogBest:v}))} placeholder="0.85" step={0.05} />
               <HubNum label="VBT лог — последняя" unit="м/с" value={state.vbtLogLast} onChange={v=>setState(s=>({...s, vbtLogLast:v}))} placeholder="0.65" step={0.05} />
             </div>
-            {smSectionHeader('🎯 Слабые фазы (4)')}
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
+            {smSectionHeader('Слабые фазы (4)')}
+            <div className="sm-row sm-row--mb">
               {PRESS_OPTS.map(o=>{ const on = state.pressWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
-                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} className="sm-choice">
+                  <span className="sm-choice__dot" aria-hidden="true">{on ? <Icon name="check" size={12} /> : null}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1777,57 +1769,57 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} className="dl-card sm-bio-card">
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label} <span style={{ color:'#fff', fontWeight:500 }}>· {bio.joint} {bio.angleRangeDeg[0]}-{bio.angleRangeDeg[1]}° · {bio.keyJoint}</span></div>
-                  <div style={{ fontSize:12, color:'#fff' }}>{bio.weakMuscles.join(', ')} · {bio.references.join(', ')}</div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:4, lineHeight:1.4 }}>{bio.biomechanicalReason}</div>
-                  <div style={{ fontSize:13, color:'#5ee', marginTop:4 }}>{bio.corrections.join(' · ')} · {bio.loadCues}</div>
+                <div key={id} className="sm-bio-card">
+                  <div className="sm-bio-card__title">{bio.label} <span className="sm-bio-card__meta">· {bio.joint} {bio.angleRangeDeg[0]}-{bio.angleRangeDeg[1]}° · {bio.keyJoint}</span></div>
+                  <div className="sm-bio-card__text">{bio.weakMuscles.join(', ')} · {bio.references.join(', ')}</div>
+                  <div className="sm-bio-card__text">{bio.biomechanicalReason}</div>
+                  <div className="sm-bio-card__corr">{bio.corrections.join(' · ')} · {bio.loadCues}</div>
                 </div>
               );
             })}
-            {state.pressWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
+            {state.pressWeak.length > 0 && smSectionHeader('Методы с выбором упражнения')}
             {state.pressWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное и контест')}
-            <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Ивенты: {Object.keys(EVENT_META).slice(0,4).join(', ')} — {VBT_SS_THRESHOLDS.log_press ? `VBT log ${VBT_SS_THRESHOLDS.log_press.optimalMin}/${VBT_SS_THRESHOLDS.log_press.stopMin} м/с` : ''}</div>
-            <details open style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:52, display:'flex', alignItems:'center' }}>🏆 Контест пакет</summary>
-              <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
-              <div style={{ marginTop:6 }}><HubPopupSelect label="Контест" value={state.contestId} onChange={v=>setState(s=>({...s, contestId:v}))} options={[{ id:'', label:'Без контеста (база)', desc:'общий план' }, ...Object.entries(CONTEST_PRESETS as any).map(([id,c]:any)=> ({ id: String(id), label: String(c.name) }))]} /></div>
-              <HubToggle checked={state.turnNeeded} onChange={v=>setState(s=>({...s, turnNeeded:v}))} label="Разворот 180° (йок/фермер)" style={{ marginTop:6 }} />
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:6 }}>
+            {smSectionHeader('Вспомогательное и контест')}
+            <div className="sm-note sm-note--gap">Ивенты: {Object.keys(EVENT_META).slice(0,4).join(', ')} — {VBT_SS_THRESHOLDS.log_press ? `VBT log ${VBT_SS_THRESHOLDS.log_press.optimalMin}/${VBT_SS_THRESHOLDS.log_press.stopMin} м/с` : ''}</div>
+            <details open className="sm-fold">
+              <summary className="sm-fold__sum"><Icon name="award" size={16} /> Контест пакет</summary>
+              <div className="sm-fold__body">
+              <div className="sm-mt"><HubPopupSelect label="Контест" value={state.contestId} onChange={v=>setState(s=>({...s, contestId:v}))} options={[{ id:'', label:'Без контеста (база)', desc:'общий план' }, ...Object.entries(CONTEST_PRESETS as any).map(([id,c]:any)=> ({ id: String(id), label: String(c.name) }))]} /></div>
+              <HubToggle checked={state.turnNeeded} onChange={v=>setState(s=>({...s, turnNeeded:v}))} label="Разворот 180° (йок/фермер)" className="sm-toggle--mt" />
+              <div className="sm-grid sm-mt">
                 <HubNum label="Платформа" unit="см" value={state.platformHeightCm} onChange={v=>setState(s=>({...s, platformHeightCm:v}))} placeholder="140" step={5} />
                 <HubToggle checked={state.tackyUsed} onChange={v=>setState(s=>({...s, tackyUsed:v}))} label="Смола липкая (tacky) есть" />
               </div>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:6 }}>
+              <div className="sm-grid sm-mt">
                 <HubNum label="Диаметр лога" unit="см" value={state.diameterCm} onChange={v=>setState(s=>({...s, diameterCm:v}))} placeholder="30" step={1} />
                 <HubPopupSelect label="Покрытие" value={state.surface} onChange={v=>setState(s=>({...s, surface:v}))} options={[{ id:'', label:'Не выбрано' }, { id:'резина', label:'Резина' }, { id:'трава', label:'Трава' }, { id:'асфальт', label:'Асфальт' }, { id:'песок', label:'Песок' }]} />
               </div>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+              <div className="sm-grid sm-grid--sm sm-mt">
                 <HubNum label="Дип 8–12" unit="см" value={state.logDipCm} onChange={v=>setState(s=>({...s, logDipCm:v}))} placeholder="10" step={1} />
                 <HubNum label="Дип время" unit="мс" value={state.logDipMs} onChange={v=>setState(s=>({...s, logDipMs:v}))} placeholder="200" step={10} />
                 <HubNum label="Вес тела" unit="кг" value={state.bodyweightKg} onChange={v=>setState(s=>({...s, bodyweightKg:v}))} placeholder="105" step={1} />
                 <HubNum label="Тяга (аксель)" unit="кг" value={state.deadliftKg} onChange={v=>setState(s=>({...s, deadliftKg:v}))} placeholder="250" step={2.5} />
               </div>
-              {logDipDiag && <div style={{ fontSize:12, color: logDipDiag.verdict === 'ok' ? '#22c55e' : '#f59e0b', marginTop:4 }}>{logDipDiag.text} (Renals braking/propulsion, Zhang dip 0.20с)</div>}
-              {logWindowDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🪵 {logWindowDiag.text}</div>}
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:6 }}>
+              {logDipDiag && <div className={`sm-note sm-note--flag ${logDipDiag.verdict === 'ok' ? 'is-ok' : 'is-warn'}`}>{logDipDiag.text} (Renals braking/propulsion, Zhang dip 0.20с)</div>}
+              {logWindowDiag && <div className="sm-note">{logWindowDiag.text}</div>}
+              <div className="sm-grid sm-mt">
                 <HubPopupSelect label="Стратегия попыток" value={state.strategy} onChange={v=>setState(s=>({...s, strategy:v}))} options={[{ id:'conservative', label:'Осторожная', desc:'85 / 92 / 98' }, { id:'balanced', label:'Сбалансированная', desc:'88 / 95 / 100' }, { id:'aggressive', label:'Агрессивная', desc:'90 / 97 / 102' }]} />
                 <HubPopupSelect label="Хват тяги" value={state.mixGrip} onChange={v=>setState(s=>({...s, mixGrip:v}))} options={[{ id:'overhand', label:'Верхний / крюк' }, { id:'mixed', label:'Разнохват', desc:'риск бицепса' }, { id:'straps', label:'Лямки' }]} />
               </div>
-              <HubToggle checked={state.armsBent} onChange={v=>setState(s=>({...s, armsBent:v}))} label="Руки согнуты на камне/шине (риск бицепса)" style={{ marginTop:6 }} />
-              {attemptsBridge && attemptsBridge.rationale.length > 0 && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{attemptsBridge.rationale.slice(0, 4).join(' · ')}</div>}
-              <div style={{ marginTop:6 }}>
+              <HubToggle checked={state.armsBent} onChange={v=>setState(s=>({...s, armsBent:v}))} label="Руки согнуты на камне/шине (риск бицепса)" className="sm-toggle--mt" />
+              {attemptsBridge && attemptsBridge.rationale.length > 0 && <div className="sm-note">{attemptsBridge.rationale.slice(0, 4).join(' · ')}</div>}
+              <div className="sm-mt">
                 <HubPopupSelect label="Формат ивента" value={state.eventFormat} onChange={v=>setState(s=>({...s, eventFormat:v as SMEventFormat}))} options={[{ id:'max', label:SM_EVENT_FORMAT_LABEL.max }, { id:'reps', label:SM_EVENT_FORMAT_LABEL.reps }, { id:'medley', label:SM_EVENT_FORMAT_LABEL.medley }, { id:'height', label:SM_EVENT_FORMAT_LABEL.height }]} />
               </div>
               {logDiamCls && (
-                <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>
+                <div className="sm-note">
                   {logDiameterNote(logDiamCm)}
                   {scaledLogAttempts && ` → лог: ${scaledLogAttempts.opener}/${scaledLogAttempts.second}/${scaledLogAttempts.third} кг`}
                   {logDiamCls === 'large' ? ' · большой лог тяжелее — снижай заявку' : logDiamCls === 'small' ? ' · малый лог быстрее — можно смелее' : ''}
                 </div>
               )}
               {formatPlan && state.eventFormat !== 'max' && (
-                <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>📋 {formatPlan.lines.join(' · ')}</div>
+                <div className="sm-note">{formatPlan.lines.join(' · ')}</div>
               )}
               </div>
             </details>
@@ -1836,21 +1828,21 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
 
         {tab==='carry' && (
           <div>
-            {smSectionHeader('📥 Замеры')}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
+            {smSectionHeader('Замеры')}
+            <div className="sm-grid">
               <HubNum label="Йок" unit="кг" value={state.yokeKg} onChange={v=>setState(s=>({...s, yokeKg:v}))} placeholder="300" step={5} />
               <HubNum label="Фермер (на руку)" unit="кг" value={state.farmersKg} onChange={v=>setState(s=>({...s, farmersKg:v}))} placeholder="120" step={2.5} />
               <HubNum label="Качание (Sway)" unit="см" value={state.swayCm} onChange={v=>setState(s=>({...s, swayCm:v}))} placeholder="2.5" step={0.5} />
               <HubNum label="VBT йок — лучшая" unit="м/с" value={state.vbtYokeBest} onChange={v=>setState(s=>({...s, vbtYokeBest:v}))} placeholder="1.45" step={0.05} />
               <HubNum label="VBT йок — последняя" unit="м/с" value={state.vbtYokeLast} onChange={v=>setState(s=>({...s, vbtYokeLast:v}))} placeholder="1.20" step={0.05} />
             </div>
-            {swayDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{swayDiag.text} · порог 3/5 см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} м/с</div>}
-            {vbtLoss && <div style={{ fontSize:12, color: vbtLoss.exceeded?'#ef4444':'#22c55e', marginTop:4 }}>VBT потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation} · порог 15% carry (MHV-декремент &gt;15% = стоп, PoinT GO)</div>}
-            {smSectionHeader('🎯 Слабые фазы (5)')}
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
+            {swayDiag && <div className="sm-note sm-note--gap">{swayDiag.text} · порог 3/5 см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} м/с</div>}
+            {vbtLoss && <div className={`sm-note sm-note--flag ${vbtLoss.exceeded ? 'is-danger' : 'is-ok'}`}>VBT потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation} · порог 15% carry (MHV-декремент &gt;15% = стоп, PoinT GO)</div>}
+            {smSectionHeader('Слабые фазы (5)')}
+            <div className="sm-row sm-row--mb">
               {CARRY_OPTS.map(o=>{ const on = state.carryWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
-                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} className="sm-choice">
+                  <span className="sm-choice__dot" aria-hidden="true">{on ? <Icon name="check" size={12} /> : null}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1858,74 +1850,74 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} className="dl-card sm-bio-card">
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label} <span style={{ color:'#fff', fontWeight:500 }}>· {bio.angleRangeDeg.join('-')}°</span></div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{bio.biomechanicalReason}</div>
-                  <div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')}</div>
+                <div key={id} className="sm-bio-card">
+                  <div className="sm-bio-card__title">{bio.label} <span className="sm-bio-card__meta">· {bio.angleRangeDeg.join('-')}°</span></div>
+                  <div className="sm-bio-card__text">{bio.biomechanicalReason}</div>
+                  <div className="sm-bio-card__corr">{bio.corrections.join(' · ')}</div>
                 </div>
               );
             })}
-            {state.carryWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
+            {state.carryWeak.length > 0 && smSectionHeader('Методы с выбором упражнения')}
             {state.carryWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — локомоция, хват, разворот')}
-            {carryPhys ? <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Физика: {carryPhys.note}{carryPhys.rateLimited ? ' · разгон 0–5м частотой, дальше крейсер коротким шагом' : ''}</div> : <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Физика йока: введи вес тела (вкладка Жим) + йок, кг → скорость/шаг/темп/оценка</div>}
-            {farmersClass && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Фермер-класс: {farmersClass} (на руку, {athleteSex === 'female' ? 'Ж' : 'М'} нормы FitnessVolt)</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            {smSectionHeader('Вспомогательное — локомоция, хват, разворот')}
+            {carryPhys ? <div className="sm-note sm-note--gap">Физика: {carryPhys.note}{carryPhys.rateLimited ? ' · разгон 0–5м частотой, дальше крейсер коротким шагом' : ''}</div> : <div className="sm-note sm-note--gap">Физика йока: введи вес тела (вкладка Жим) + йок, кг → скорость/шаг/темп/оценка</div>}
+            {farmersClass && <div className="sm-note">Фермер-класс: {farmersClass} (на руку, {athleteSex === 'female' ? 'Ж' : 'М'} нормы FitnessVolt)</div>}
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Отрезок 0–5 м" unit="сек" value={state.carrySplit1S} onChange={v=>setState(s=>({...s, carrySplit1S:v}))} placeholder="4.0" step={0.5} />
               <HubNum label="Отрезок 5–15 м" unit="сек" value={state.carrySplit2S} onChange={v=>setState(s=>({...s, carrySplit2S:v}))} placeholder="7.0" step={0.5} />
               <HubNum label="Отрезок 15–20 м" unit="сек" value={state.carrySplit3S} onChange={v=>setState(s=>({...s, carrySplit3S:v}))} placeholder="4.5" step={0.5} />
             </div>
-            {carrySplitDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>⏱ {carrySplitDiag.lines.join(' · ')}</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            {carrySplitDiag && <div className="sm-note">{carrySplitDiag.lines.join(' · ')}</div>}
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Длина шага" unit="м" value={state.strideLengthM} onChange={v=>setState(s=>({...s, strideLengthM:v}))} placeholder="1.14" step={0.05} />
               <HubNum label="Темп шагов" unit="Гц" value={state.strideRateHz} onChange={v=>setState(s=>({...s, strideRateHz:v}))} placeholder="1.62" step={0.05} />
               <HubNum label="Контакт" unit="с" value={state.stanceS} onChange={v=>setState(s=>({...s, stanceS:v}))} placeholder="0.42" step={0.01} />
               <HubNum label="Факт 20м (заступ)" unit="с" value={state.run20mS} onChange={v=>setState(s=>({...s, run20mS:v}))} placeholder="14.5" step={0.5} />
               <HubNum label="Разворот 180°" unit="с" value={state.carryTurnS} onChange={v=>setState(s=>({...s, carryTurnS:v}))} placeholder="2.5" step={0.5} />
             </div>
-            <HubToggle checked={state.turnDrop} onChange={v=>setState(s=>({...s, turnDrop:v}))} label="Дроп на развороте (слабое место медли)" style={{ marginTop:6 }} />
-            {carryLocoDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🚜 {carryLocoDiag.lines.join(' · ')}</div>}
-            {carryTurnDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>↩️ {carryTurnDiag.text}</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <HubToggle checked={state.turnDrop} onChange={v=>setState(s=>({...s, turnDrop:v}))} label="Дроп на развороте (слабое место медли)" className="sm-toggle--mt" />
+            {carryLocoDiag && <div className="sm-note">{carryLocoDiag.lines.join(' · ')}</div>}
+            {carryTurnDiag && <div className="sm-note">{carryTurnDiag.text}</div>}
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Время заступа" unit="с" value={state.gripRunSec} onChange={v=>setState(s=>({...s, gripRunSec:v}))} placeholder="40" step={5} />
               <HubNum label="Дропы/заступ" unit="шт" value={state.gripDrops} onChange={v=>setState(s=>({...s, gripDrops:v}))} placeholder="0" step={1} />
               <HubNum label="Съём" unit="мс" value={state.pickupMs} onChange={v=>setState(s=>({...s, pickupMs:v}))} placeholder="900" step={100} />
             </div>
-            {gripCarryDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>✊ {gripCarryDiag.lines.join(' · ')}{(() => {
+            {gripCarryDiag && <div className="sm-note">{gripCarryDiag.lines.join(' · ')}{(() => {
               const d = state.gripDrops !== '' && Number.isFinite(parseFloat(state.gripDrops)) ? parseFloat(state.gripDrops) : 0;
               const v = carryLocoDiag?.speedModelMS;
               if (!(d > 0) || !(v != null && v > 0)) return '';
               const pred = Math.round((20 / v + d * 6) * 10) / 10;
               return ` · прогноз 20м с дропами: ~${pred}с (модель + ${d}×6с)`;
             })()}</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Чемодан L" unit="с" value={state.suitcaseLeftS} onChange={v=>setState(s=>({...s, suitcaseLeftS:v}))} placeholder="30" step={1} />
               <HubNum label="Чемодан R" unit="с" value={state.suitcaseRightS} onChange={v=>setState(s=>({...s, suitcaseRightS:v}))} placeholder="30" step={1} />
             </div>
-            {suitcaseDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🧳 {suitcaseDiag.text}</div>}
-            <div style={{ marginTop:6, padding:'10px 12px', borderRadius:14, background:'#0a1629', border:'1px dashed #1f3a5f', textAlign:'center' }}>
-              <div style={{ fontSize:13, color:'#fff' }}>📹 Качание при переноске — измеряй боковое вручную (макс(x) − мин(x))</div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Сними сбоку 30 кадров/с и занеси макс(x)/мин(x) числом во вкладку «Видео». Импорт Kinovea CSV убран 2026-09-27.</div>
+            {suitcaseDiag && <div className="sm-note">{suitcaseDiag.text}</div>}
+            <div className="sm-box sm-box--dashed sm-mt">
+              <div className="sm-box__lead">Качание при переноске — измеряй боковое вручную (макс(x) − мин(x))</div>
+              <div className="sm-note sm-note--flat">Сними сбоку 30 кадров/с и занеси макс(x)/мин(x) числом во вкладку «Видео». Импорт Kinovea CSV убран 2026-09-27.</div>
             </div>
           </div>
         )}
 
         {tab==='load' && (
           <div>
-            {smSectionHeader('📥 Замеры')}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
+            {smSectionHeader('Замеры')}
+            <div className="sm-grid">
               <HubNum label="Камень" unit="кг" value={state.stoneKg} onChange={v=>setState(s=>({...s, stoneKg:v}))} placeholder="140" step={2.5} />
               <HubNum label="Качание камня (Sway)" unit="см" value={state.swayCm} onChange={v=>setState(s=>({...s, swayCm:v}))} placeholder="2.0" step={0.5} />
               <HubNum label="VBT камень — лучшая" unit="м/с" value={state.vbtStoneBest} onChange={v=>setState(s=>({...s, vbtStoneBest:v}))} placeholder="0.75" step={0.05} />
               <HubNum label="VBT камень — последняя" unit="м/с" value={state.vbtStoneLast} onChange={v=>setState(s=>({...s, vbtStoneLast:v}))} placeholder="0.55" step={0.05} />
             </div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Контест пресеты: {Object.values(CONTEST_PRESETS as any).slice(0,3).map((c:any)=>c.name).join(', ')} · stone VBT {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с · платформа {state.platformHeightCm || '—'}см</div>
-            <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{state.tackyUsed ? '✓ Смола (tacky) учтена — руки не сгибать' : '⚠ Без смолы — риск сгибания рук + разрыв бицепса'}</div>
-            {smSectionHeader('🎯 Слабые фазы (3)')}
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
+            <div className="sm-note sm-note--gap">Контест пресеты: {Object.values(CONTEST_PRESETS as any).slice(0,3).map((c:any)=>c.name).join(', ')} · stone VBT {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с · платформа {state.platformHeightCm || '—'}см</div>
+            <div className={`sm-note sm-note--flag ${state.tackyUsed ? 'is-ok' : 'is-warn'}`}>{state.tackyUsed ? 'Смола (tacky) учтена — руки не сгибать' : 'Без смолы — риск сгибания рук + разрыв бицепса'}</div>
+            {smSectionHeader('Слабые фазы (3)')}
+            <div className="sm-row sm-row--mb">
               {LOAD_OPTS.map(o=>{ const on = state.loadWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
-                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} className="sm-choice">
+                  <span className="sm-choice__dot" aria-hidden="true">{on ? <Icon name="check" size={12} /> : null}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1933,17 +1925,17 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} className="dl-card sm-bio-card">
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label}</div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{bio.biomechanicalReason}</div>
-                  <div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')} · {bio.loadCues}</div>
+                <div key={id} className="sm-bio-card">
+                  <div className="sm-bio-card__title">{bio.label}</div>
+                  <div className="sm-bio-card__text">{bio.biomechanicalReason}</div>
+                  <div className="sm-bio-card__corr">{bio.corrections.join(' · ')} · {bio.loadCues}</div>
                 </div>
               );
             })}
-            {state.loadWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
+            {state.loadWeak.length > 0 && smSectionHeader('Методы с выбором упражнения')}
             {state.loadWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — фазы камня и тайр')}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            {smSectionHeader('Вспомогательное — фазы камня и тайр')}
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Рабочий % от макса" unit="%" value={state.workPct} onChange={v=>setState(s=>({...s, workPct:v}))} placeholder="90" step={1} />
               <HubNum label="Камень хват" unit="сек" value={state.stoneGripS} onChange={v=>setState(s=>({...s, stoneGripS:v}))} placeholder="1.2" step={0.1} />
               <HubNum label="Камень 1-я тяга" unit="сек" value={state.stonePull1S} onChange={v=>setState(s=>({...s, stonePull1S:v}))} placeholder="2.5" step={0.5} />
@@ -1951,29 +1943,29 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               <HubNum label="Камень 2-я тяга" unit="сек" value={state.stonePull2S} onChange={v=>setState(s=>({...s, stonePull2S:v}))} placeholder="2.5" step={0.5} />
               <HubNum label="Дней до старта" unit="дн" value={state.daysToStart} onChange={v=>setState(s=>({...s, daysToStart:v}))} placeholder="14" step={1} />
             </div>
-            <HubToggle checked={state.stoneZeroLap} onChange={v=>setState(s=>({...s, stoneZeroLap:v}))} label="Zero-lap one-motion (без перевала на колени)" style={{ marginTop:6 }} />
-            <HubToggle checked={state.stonePeakWeek} onChange={v=>setState(s=>({...s, stonePeakWeek:v}))} label="Пиковая неделя — камень ≥90% разрешён" style={{ marginTop:6 }} />
-            <div style={{ marginTop:6 }}>
+            <HubToggle checked={state.stoneZeroLap} onChange={v=>setState(s=>({...s, stoneZeroLap:v}))} label="Zero-lap one-motion (без перевала на колени)" className="sm-toggle--mt" />
+            <HubToggle checked={state.stonePeakWeek} onChange={v=>setState(s=>({...s, stonePeakWeek:v}))} label="Пиковая неделя — камень ≥90% разрешён" className="sm-toggle--mt" />
+            <div className="sm-mt">
               <HubPopupSelect label="Стиль 2-й тяги" value={state.stonePull2Style} onChange={v=>setState(s=>({...s, stonePull2Style:v as '' | 'pop' | 'grind'}))} options={[{ id:'', label:'Не указан' }, { id:'pop', label:'Pop — взрыв в конце', desc:'топ-профиль' }, { id:'grind', label:'Grind — дожим', desc:'медленно' }]} />
             </div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Руки-канаты: локти прямые, хват вперёд центра, обхват максимум (Hooper) — сгибание = разрыв бицепса</div>
-            {stonePhase && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>⏱ {stonePhase.lines.join(' · ')}</div>}
-            {stoneLapDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🪨 {stoneLapDiag.text}</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <div className="sm-note">Руки-канаты: локти прямые, хват вперёд центра, обхват максимум (Hooper) — сгибание = разрыв бицепса</div>
+            {stonePhase && <div className="sm-note">{stonePhase.lines.join(' · ')}</div>}
+            {stoneLapDiag && <div className="sm-note">{stoneLapDiag.text}</div>}
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Поздний 1-я тяга" unit="сек" value={state.stoneRepLatePull1S} onChange={v=>setState(s=>({...s, stoneRepLatePull1S:v}))} placeholder="2.8" step={0.5} />
               <HubNum label="Поздний колени" unit="сек" value={state.stoneRepLateLapS} onChange={v=>setState(s=>({...s, stoneRepLateLapS:v}))} placeholder="1.8" step={0.5} />
               <HubNum label="Поздняя 2-я" unit="сек" value={state.stoneRepLatePull2S} onChange={v=>setState(s=>({...s, stoneRepLatePull2S:v}))} placeholder="3.0" step={0.5} />
               <HubNum label="Тайр 2-я тяга" unit="сек" value={state.tyrePull2S} onChange={v=>setState(s=>({...s, tyrePull2S:v}))} placeholder="0.8" step={0.1} />
             </div>
-            {stoneFatigueDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>📉 {stoneFatigueDiag.lines.join(' · ')}</div>}
-            {tyreDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🛞 {tyreDiag.text} · {SM_TYRE_CORRECTIVES[0].target} ({SM_TYRE_CORRECTIVES[0].protocol})</div>}
+            {stoneFatigueDiag && <div className="sm-note">{stoneFatigueDiag.lines.join(' · ')}</div>}
+            {tyreDiag && <div className="sm-note">{tyreDiag.text} · {SM_TYRE_CORRECTIVES[0].target} ({SM_TYRE_CORRECTIVES[0].protocol})</div>}
           </div>
         )}
 
         {tab==='grip' && (
           <div>
-            {smSectionHeader('📥 Замеры')}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6 }}>
+            {smSectionHeader('Замеры')}
+            <div className="sm-grid sm-grid--sm">
               <HubNum label="Опора · Support (фермер)" unit="сек" value={state.gripHoldSec} onChange={v=>setState(s=>({...s, gripHoldSec:v}))} placeholder="60" step={5} />
               <HubNum label="Щипок · Pinch" unit="сек" value={state.pinchHoldSec} onChange={v=>setState(s=>({...s, pinchHoldSec:v}))} placeholder="20" step={1} />
               <HubNum label="Сдавливание · Crush (аксель)" unit="сек" value={state.axleHoldSec} onChange={v=>setState(s=>({...s, axleHoldSec:v}))} placeholder="30" step={1} />
@@ -1982,92 +1974,92 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               <HubNum label="Удержание фермера" unit="сек" value={state.farmersHoldSec} onChange={v=>setState(s=>({...s, farmersHoldSec:v}))} placeholder="60" step={5} />
               <HubNum label="Аксель верхним хватом" unit="кг" value={state.axleDohKg} onChange={v=>setState(s=>({...s, axleDohKg:v}))} placeholder="140" step={2.5} />
             </div>
-            <HubToggle checked={state.conditioningFail} onChange={v=>setState(s=>({...s, conditioningFail:v}))} label="Кондиция провалена (медли дольше 60 сек)" style={{ marginTop:6 }} />
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <HubToggle checked={state.conditioningFail} onChange={v=>setState(s=>({...s, conditioningFail:v}))} label="Кондиция провалена (медли дольше 60 сек)" className="sm-toggle--mt" />
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubPopupSelect label="Щипковый блок · Pinch" value={state.pinchWidth} onChange={v=>setState(s=>({...s, pinchWidth:v}))} options={[{ id:'2in', label:'2″', desc:'норма 30 сек' }, { id:'3in', label:'3″', desc:'норма 20 сек' }, { id:'4in', label:'4″', desc:'норма 15 сек' }]} />
               <HubPopupSelect label="Кистевой эспандер · CoC" value={state.cocLevel} onChange={v=>setState(s=>({...s, cocLevel:v}))} options={[{ id:'coc1', label:'CoC 1', desc:'норма 20 сек' }, { id:'coc1_5', label:'CoC 1.5', desc:'норма 30 сек' }, { id:'coc2', label:'CoC 2', desc:'норма 40 сек' }]} />
               <HubPopupSelect label="Толстый гриф · FatGrip, мм" value={state.fatGripMm} onChange={v=>setState(s=>({...s, fatGripMm:v}))} options={[{ id:'38', label:'38', desc:'стандарт' }, { id:'50', label:'50', desc:'аксель' }, { id:'60', label:'60', desc:'толстый' }]} />
             </div>
-            <div style={{ display:'flex', gap:6, marginTop:6 }}>
-              <button type="button" onClick={handleSaveGripProfile} className="dl-btn dl-btn--primary sm-snapshot-btn">💾 Профиль хвата</button>
-              <span style={{ fontSize:12, color:'#fff', alignSelf:'center' }}>Опора/щипок/сдавливание — раздельно</span>
+            <div className="sm-row sm-row--tight sm-row--mt">
+              <button type="button" onClick={handleSaveGripProfile} className="sm-btn sm-btn--primary sm-snapshot-btn"><Icon name="checkCircle" size={16} /> Профиль хвата</button>
+              <span className="sm-note sm-note--inline">Опора/щипок/сдавливание — раздельно</span>
             </div>
-            {holdDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{holdDiag.verdict} · {holdDiag.details.join(' · ')}</div>}
-            {smSectionHeader('🎯 Слабые фазы (4)')}
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
+            {holdDiag && <div className="sm-note">{holdDiag.verdict} · {holdDiag.details.join(' · ')}</div>}
+            {smSectionHeader('Слабые фазы (4)')}
+            <div className="sm-row sm-row--mb">
               {GRIP_OPTS.map(o=>{ const on = state.gripWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
-                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} className="sm-choice">
+                  <span className="sm-choice__dot" aria-hidden="true">{on ? <Icon name="check" size={12} /> : null}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
             {weakPoints.filter(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }).map(id=>{
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
-              return <div key={id} className="dl-card sm-bio-card"><div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label}</div><div style={{ fontSize:12, color:'#fff' }}>{bio.biomechanicalReason}</div><div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')}</div></div>;
+              return <div key={id} className="sm-bio-card"><div className="sm-bio-card__title">{bio.label}</div><div className="sm-bio-card__text">{bio.biomechanicalReason}</div><div className="sm-bio-card__corr">{bio.corrections.join(' · ')}</div></div>;
             })}
-            {weakPoints.some(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }) && smSectionHeader('🏋️ Методы с выбором упражнения')}
+            {weakPoints.some(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }) && smSectionHeader('Методы с выбором упражнения')}
             {weakPoints.map(id=>{ const bio = smBiomechForWeak(id); if (!bio || !['grip_support','core_brace','conditioning','farmers_grip'].includes(bio.weakPoint)) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — диагностика хвата, бицепс, геркулес')}
-            <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>Хват: провалы {gripFails}/3 (калибровка {gripFailsCal}/3) {gripFails>=2?'— профилактика: молот 3×12 + щипок 2×15': '— норма'} · осевая {axialOverload?'перегруз — чемодан 2×20 м': 'в норме'} · {axialQuant.text}</div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Бюджет McGill: {axialQuant.breakdown.join(' · ')}</div>
-            <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Нагрузка (ACWR) {acwr? `${acwr.ratio.toFixed(2)}` : '—'} · кондиция: рывки 8×10 сек/50 сек</div>
+            {smSectionHeader('Вспомогательное — диагностика хвата, бицепс, геркулес')}
+            <div className="sm-note">Хват: провалы {gripFails}/3 (калибровка {gripFailsCal}/3) {gripFails>=2?'— профилактика: молот 3×12 + щипок 2×15': '— норма'} · осевая {axialOverload?'перегруз — чемодан 2×20 м': 'в норме'} · {axialQuant.text}</div>
+            <div className="sm-note">Бюджет McGill: {axialQuant.breakdown.join(' · ')}</div>
+            <div className="sm-note sm-note--gap">Нагрузка (ACWR) {acwr? `${acwr.ratio.toFixed(2)}` : '—'} · кондиция: рывки 8×10 сек/50 сек</div>
             {(() => {
               const sess = smCondSessionFor({ conditioningFail: state.conditioningFail || state.gripWeak.includes('conditioning'), mhvDecrementPct: vbtLoss?.lossPct ?? null });
               return (
-                <div style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.18)' }}>
-                  <div style={{ fontSize:14, fontWeight:800, color:'#60a5fa' }}>Кондиция → {sess.modality}</div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:2 }}>{sess.sets}× {sess.work} / отдых {sess.rest} · {sess.hrZone} · {sess.note}</div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Все системы: {allSMCondSessions().map((s) => `${s.goal} ${s.sets}×${s.work}`).join(' · ')}</div>
+                <div className="sm-box sm-box--info sm-mt-8">
+                  <div className="sm-box__title">Кондиция → {sess.modality}</div>
+                  <div className="sm-note sm-note--flat">{sess.sets}× {sess.work} / отдых {sess.rest} · {sess.hrZone} · {sess.note}</div>
+                  <div className="sm-note">Все системы: {allSMCondSessions().map((s) => `${s.goal} ${s.sets}×${s.work}`).join(' · ')}</div>
                 </div>
               );
             })()}
-            <HubToggle checked={state.bicepsHistory} onChange={v=>setState(s=>({...s, bicepsHistory:v}))} label="Травма бицепса в прошлом" style={{ marginTop:6 }} />
-            <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>
-              🦾 Риск бицепса {bicepsRisk.score}/100 ({bicepsRisk.level === 'high' ? 'высокий' : bicepsRisk.level === 'moderate' ? 'умеренный' : 'низкий'})
+            <HubToggle checked={state.bicepsHistory} onChange={v=>setState(s=>({...s, bicepsHistory:v}))} label="Травма бицепса в прошлом" className="sm-toggle--mt" />
+            <div className="sm-note">
+              Риск бицепса {bicepsRisk.score}/100 ({bicepsRisk.level === 'high' ? 'высокий' : bicepsRisk.level === 'moderate' ? 'умеренный' : 'низкий'})
               {bicepsRisk.gate ? ' · ГЕЙТ: только лямки/нейтраль' : ''} · {bicepsRisk.lines.slice(-1)[0]}
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Геркулес удержание" unit="сек" value={state.herculesSec} onChange={v=>setState(s=>({...s, herculesSec:v}))} placeholder="40" step={5} />
               <HubNum label="Геркулес вес" unit="кг/рука" value={state.herculesKg} onChange={v=>setState(s=>({...s, herculesKg:v}))} placeholder="160" step={5} />
               <HubNum label="Падения в медли" unit="шт" value={state.medleyDrops} onChange={v=>setState(s=>({...s, medleyDrops:v}))} placeholder="0" step={1} />
             </div>
-            {holdEventDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>🏛 {holdEventDiag.lines.join(' · ')}</div>}
+            {holdEventDiag && <div className="sm-note">{holdEventDiag.lines.join(' · ')}</div>}
           </div>
         )}
 
         {tab==='mobility' && (
           <div>
-            <div className="dl-section-title sm-tab-heading">Подвижность — присед над головой (OHS) 6 + асимметрия + качание</div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:8 }}>
-                            <HubToggle checked={state.ohsHeelsFlat} onChange={v=>setState(s=>({...s, ohsHeelsFlat:v}))} label="Пятки плоско" />
+            <div className="sm-section-title sm-tab-heading">Подвижность — присед над головой (OHS) 6 + асимметрия + качание</div>
+            <div className="sm-grid sm-mb-8">
+              <HubToggle checked={state.ohsHeelsFlat} onChange={v=>setState(s=>({...s, ohsHeelsFlat:v}))} label="Пятки плоско" />
               <HubToggle checked={!state.ohsKneeValgus} onChange={v=>setState(s=>({...s, ohsKneeValgus:!v}))} label="Колени без вальгуса" />
               <HubToggle checked={state.ohsHipBelowParallel} onChange={v=>setState(s=>({...s, ohsHipBelowParallel:v}))} label="Таз ниже параллели" />
               <HubToggle checked={state.ohsTrunkUpright} onChange={v=>setState(s=>({...s, ohsTrunkUpright:v}))} label="Корпус вертикально" />
               <HubToggle checked={state.ohsArmsOverMidfoot} onChange={v=>setState(s=>({...s, ohsArmsOverMidfoot:v}))} label="Руки над стопой" />
               <HubToggle checked={state.ohsLumbarNeutral} onChange={v=>setState(s=>({...s, ohsLumbarNeutral:v}))} label="Нейтраль поясницы" />
             </div>
-            <div style={{ padding:'12px 14px', borderRadius:14, background: ohs.level==='ok'?'rgba(34,197,94,0.08)': ohs.level==='warn'?'rgba(245,158,11,0.08)':'rgba(239,68,68,0.08)', border:`1px solid ${ohs.level==='ok'?'rgba(34,197,94,0.18)': ohs.level==='warn'?'rgba(245,158,11,0.18)':'rgba(239,68,68,0.18)'}`, marginBottom:8 }}>
-              <div style={{ fontSize:14, fontWeight:800, color: ohs.level==='ok'?'#22c55e': ohs.level==='warn'?'#f59e0b':'#ef4444' }}>Присед над головой (OHS) {ohs.totalScore}/6 {ohs.level==='ok'?'ОК':ohs.level==='warn'?'ВНИМАНИЕ':'КРИТ'} · провалы {ohs.failed} {ohs.primaryDriver? `· причина ${ohs.primaryDriver}`:''}</div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{ohs.recommendation} {ohs.needsPhysio?'· нужен врач':''}</div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Нормы колено-стена (Knee-to-wall) ≥{OHS_NORMS.kneeToWallCm.optimal} см (порог {OHS_NORMS.kneeToWallCm.cutoff}), голеностоп {OHS_NORMS.ankleDeg.range}</div>
+            <div className="sm-box sm-mb-8" data-tone={ohs.level}>
+              <div className="sm-box__title">Присед над головой (OHS) {ohs.totalScore}/6 {ohs.level==='ok'?'ОК':ohs.level==='warn'?'ВНИМАНИЕ':'КРИТ'} · провалы {ohs.failed} {ohs.primaryDriver? `· причина ${ohs.primaryDriver}`:''}</div>
+              <div className="sm-note sm-note--flat">{ohs.recommendation} {ohs.needsPhysio?'· нужен врач':''}</div>
+              <div className="sm-note">Нормы колено-стена (Knee-to-wall) ≥{OHS_NORMS.kneeToWallCm.optimal} см (порог {OHS_NORMS.kneeToWallCm.cutoff}), голеностоп {OHS_NORMS.ankleDeg.range}</div>
               {ohs.failed >= 2 && (
-                <div data-sm="corr-mobility" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.18)' }}>
-                  <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ OHS {ohs.failed}/6 → сначала мобильность (щадящие дозы −5%): {(smWeakPoints as string[]).filter((wp) => (smCauseByPhase as Record<string, string>)[wp] === 'mobility').join(', ') || 'yoke_pickup, stone_lap, log_clean'} · пауза-присед / фронт-присед с паузой / перекат + RDL</div>
-                  <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--soft sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
+                <div data-sm="corr-mobility" className="sm-box sm-box--info sm-mt-8">
+                  <div className="sm-box__title">OHS {ohs.failed}/6 → сначала мобильность (щадящие дозы −5%): {(smWeakPoints as string[]).filter((wp) => (smCauseByPhase as Record<string, string>)[wp] === 'mobility').join(', ') || 'yoke_pickup, stone_lap, log_clean'} · пауза-присед / фронт-присед с паузой / перекат + RDL</div>
+                  <button type="button" onClick={() => setTab('correction')} className="sm-btn sm-btn--soft sm-correction-link">→ Открыть Коррекцию</button>
                 </div>
               )}
-              <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleSaveOHSSnap} className="dl-btn dl-btn--primary sm-snapshot-btn">📸 Снапшот приседа (OHS)</button>
-                <span style={{ fontSize:12, color:'#fff' }}>{smOhsTrend && smOhsTrend.n >= 2 ? `тренд ${smOhsTrend.delta >= 0 ? '+' : ''}${smOhsTrend.delta} за ${smOhsTrend.n} зам.` : `история ${smOhsHist.length}/10`}</span>
+              <div className="sm-row sm-row--tight sm-row--mt">
+                <button type="button" onClick={handleSaveOHSSnap} className="sm-btn sm-btn--primary sm-snapshot-btn"><Icon name="checkCircle" size={16} /> Снапшот приседа (OHS)</button>
+                <span className="sm-note sm-note--inline">{smOhsTrend && smOhsTrend.n >= 2 ? `тренд ${smOhsTrend.delta >= 0 ? '+' : ''}${smOhsTrend.delta} за ${smOhsTrend.n} зам.` : `история ${smOhsHist.length}/10`}</span>
               </div>
-              <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>⚖️ Пол атлета: {athleteSexLabel(athleteSex)}{athleteSex ? ' — нормы камня/йока по полу' : ' — укажи пол во вкладке Видео или в профиле'}</div>
+              <div className="sm-note">Пол атлета: {athleteSexLabel(athleteSex)}{athleteSex ? ' — нормы камня/йока по полу' : ' — укажи пол во вкладке Видео или в профиле'}</div>
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:6 }}>
+            <div className="sm-grid sm-mb">
               <HubNum label="Колено-стена (Knee-to-wall)" unit="см" value={state.kneeToWallCm} onChange={v=>setState(s=>({...s, kneeToWallCm:v}))} placeholder="12" step={1} />
               <HubNum label="Голеностоп" unit="°" value={state.ankleDeg} onChange={v=>setState(s=>({...s, ankleDeg:v}))} placeholder="35" step={1} />
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:6 }}>
+            <div className="sm-grid sm-mb">
               <HubNum label="YBT anterior L" unit="см" value={state.ybtAntL} onChange={v=>setState(s=>({...s, ybtAntL:v}))} placeholder="62" step={1} />
               <HubNum label="YBT anterior R" unit="см" value={state.ybtAntR} onChange={v=>setState(s=>({...s, ybtAntR:v}))} placeholder="60" step={1} />
               <HubNum label="YBT postmed L" unit="см" value={state.ybtPmL} onChange={v=>setState(s=>({...s, ybtPmL:v}))} placeholder="95" step={1} />
@@ -2079,74 +2071,74 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               <HubNum label="YBT-UQ R (лог)" unit="см" value={state.ybtUqR} onChange={v=>setState(s=>({...s, ybtUqR:v}))} placeholder="108" step={1} />
               <HubNum label="Side-hop 30с" unit="шт" value={state.sideHop} onChange={v=>setState(s=>({...s, sideHop:v}))} placeholder="32" step={1} />
             </div>
-            {ybtDiag && <div style={{ fontSize:12, color:'#fff', marginBottom:6 }}>⚖️ {ybtDiag.lines.join(' · ')}</div>}
-            {sideHopDiag && <div style={{ fontSize:12, color:'#fff', marginBottom:6 }}>🦘 {sideHopDiag.text}</div>}
-            <div style={{ fontSize:11, color:'#fff', marginBottom:6 }}>{SM_SCREENING_DISCLAIMER}</div>
-            <div style={{ marginTop: 6 }} data-sm="ortho-screen">
+            {ybtDiag && <div className="sm-note sm-note--mb">{ybtDiag.lines.join(' · ')}</div>}
+            {sideHopDiag && <div className="sm-note sm-note--mb">{sideHopDiag.text}</div>}
+            <div className="sm-note sm-note--sm sm-note--mb">{SM_SCREENING_DISCLAIMER}</div>
+            <div className="sm-mt" data-sm="ortho-screen">
               <OrthoScreenCard compact />
             </div>
-            <div style={{ display:'flex', gap:6, marginBottom:6, alignItems:'center', flexWrap:'wrap' }}>
-              <span style={{ fontSize:13, color:'#fff' }}>Подъём пятки 2.5 см (heel-raise)</span>
-              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'better'}))} aria-pressed={state.heelRetest==='better'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='better'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='better'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Лучше</button>
-              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'same'}))} aria-pressed={state.heelRetest==='same'} style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.heelRetest==='same'?'#3b82f6':'#1f3a5f', background: state.heelRetest==='same'?'rgba(59,130,246,0.14)':'#0a1629', color: '#fff', fontSize:13, fontWeight:700 }}>Без изм</button>
-              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:''}))} aria-label="Сбросить тест пятки" style={{ padding:'10px 16px', minHeight:44, borderRadius:999, border:'1px solid #1f3a5f', background:'#0a1629', color:'#fff', fontSize:13, fontWeight:700 }}>Сброс</button>
+            <div className="sm-row sm-row--tight sm-row--mb">
+              <span className="sm-note sm-note--flat sm-note--lead">Подъём пятки 2.5 см (heel-raise)</span>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'better'}))} aria-pressed={state.heelRetest==='better'} className="sm-pill">Лучше</button>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:'same'}))} aria-pressed={state.heelRetest==='same'} className="sm-pill">Без изм</button>
+              <button type="button" onClick={()=>setState(s=>({...s, heelRetest:''}))} aria-label="Сбросить тест пятки" className="sm-pill">Сброс</button>
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
+            <div className="sm-grid">
               <HubNum label="Левая макс" unit="кг" value={state.leftMax} onChange={v=>setState(s=>({...s, leftMax:v}))} placeholder="100" step={2.5} />
               <HubNum label="Правая макс" unit="кг" value={state.rightMax} onChange={v=>setState(s=>({...s, rightMax:v}))} placeholder="102" step={2.5} />
             </div>
             {asymmetry && (
-              <div style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background: asymmetry.isCrit?'rgba(239,68,68,0.08)': asymmetry.isAsym?'rgba(245,158,11,0.08)':'rgba(34,197,94,0.08)', border:`1px solid ${asymmetry.isCrit?'rgba(239,68,68,0.2)': asymmetry.isAsym?'rgba(245,158,11,0.2)':'rgba(34,197,94,0.2)'}` }}>
-                <div style={{ fontSize:14, fontWeight:800, color: asymmetry.isCrit?'#ef4444': asymmetry.isAsym?'#f59e0b':'#22c55e' }}>Асимметрия {asymmetry.diff}% {asymmetry.isCrit?'КРИТ ≥12%': asymmetry.isAsym?'ВНИМАНИЕ ≥7%':'— норма <7%'} {asymmetry.isAsym? `→ слабее ${asymmetry.weaker === 'left' ? 'слева' : 'справа'}`:''}</div>
-                <div style={{ fontSize:12, color:'#fff' }}>Пороги 7/12% — предиктор distal biceps tear (Heazlewood). {gripAsymDiag ? gripAsymDiag.text : ''}</div>
-                <button type="button" onClick={handleSaveGripSnap} className="dl-btn dl-btn--primary sm-snapshot-btn" style={{ marginTop: 8 }}>📸 Снапшот хвата (лев/прав)</button>
+              <div className="sm-box sm-mt-8" data-tone={asymmetry.isCrit ? 'critical' : asymmetry.isAsym ? 'warn' : 'ok'}>
+                <div className="sm-box__title">Асимметрия {asymmetry.diff}% {asymmetry.isCrit?'КРИТ ≥12%': asymmetry.isAsym?'ВНИМАНИЕ ≥7%':'— норма <7%'} {asymmetry.isAsym? `→ слабее ${asymmetry.weaker === 'left' ? 'слева' : 'справа'}`:''}</div>
+                <div className="sm-note sm-note--flat">Пороги 7/12% — предиктор distal biceps tear (Heazlewood). {gripAsymDiag ? gripAsymDiag.text : ''}</div>
+                <button type="button" onClick={handleSaveGripSnap} className="sm-btn sm-btn--primary sm-snapshot-btn sm-mt-8"><Icon name="checkCircle" size={16} /> Снапшот хвата (лев/прав)</button>
                 {asymmetry.isAsym && (
-                  <div data-sm="corr-split" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
-                    <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ Слабее {asymmetry.weaker === 'left' ? 'слева' : 'справа'} → односторонняя добивка +1 сет (15–25%): farmers_grip → вис + молоток · grip_support → pinch block + axle hold</div>
-                    <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--soft sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
+                  <div data-sm="corr-split" className="sm-box sm-box--warn sm-mt-8">
+                    <div className="sm-box__title">Слабее {asymmetry.weaker === 'left' ? 'слева' : 'справа'} → односторонняя добивка +1 сет (15–25%): farmers_grip → вис + молоток · grip_support → pinch block + axle hold</div>
+                    <button type="button" onClick={() => setTab('correction')} className="sm-btn sm-btn--soft sm-correction-link">→ Открыть Коррекцию</button>
                   </div>
                 )}
               </div>
             )}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:6 }}>
+            <div className="sm-grid sm-mt">
               <HubNum label="Рост (антро)" unit="см" value={state.anthroHeight} onChange={v=>setState(s=>({...s, anthroHeight:v}))} placeholder="182" step={1} />
               <HubNum label="Размах рук" unit="см" value={state.anthroArmSpan} onChange={v=>setState(s=>({...s, anthroArmSpan:v}))} placeholder="186" step={1} />
             </div>
-            {anthroDiag && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{anthroDiag.loadAdvice} {anthroDiag.pickupAdvice} (tacky ≈{anthroDiag.tackyHeightCm}см)</div>}
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginTop:6 }}>
+            {anthroDiag && <div className="sm-note">{anthroDiag.loadAdvice} {anthroDiag.pickupAdvice} (tacky ≈{anthroDiag.tackyHeightCm}см)</div>}
+            <div className="sm-grid sm-mt">
               <HubNum label="Качание боковое (Sway)" unit="см" value={state.swayCm} onChange={v=>setState(s=>({...s, swayCm:v}))} placeholder="2.5" step={0.5} />
               <HubToggle checked={state.tackyUsed} onChange={v=>setState(s=>({...s, tackyUsed:v}))} label="Смола липкая (tacky)" />
             </div>
-            {swayDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{swayDiag.text} · снимай видео сбоку 30 кадров/с</div>}
+            {swayDiag && <div className="sm-note">{swayDiag.text} · снимай видео сбоку 30 кадров/с</div>}
           </div>
         )}
 
         {tab==='video' && (
           <div>
-            <div className="dl-section-title sm-tab-heading">Траектория и углы: качание (Sway) + скорость переноски</div>
-            <div style={{ fontSize:12, color:'#fff', marginBottom:6 }}>Полевая методика: телефон сбоку 30 кадров/с, петля по горизонтали = качание. Скорость переноски: скорость ходьбы, м/с. Значения вносятся вручную; гониометр и разбор углов — ниже.</div>
-            <div style={{ fontSize:12, color:'#fff', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:'10px 12px', marginBottom:6 }}>Импорт Kinovea CSV убран 2026-09-27 — новых треков из CSV не будет. Всё остальное (качание, скорость, Энод, углы суставов, калибровка скорость-нагрузка, прогресс) работает как раньше.</div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <div className="sm-section-title sm-tab-heading">Траектория и углы: качание (Sway) + скорость переноски</div>
+            <div className="sm-note sm-note--flat sm-note--mb">Полевая методика: телефон сбоку 30 кадров/с, петля по горизонтали = качание. Скорость переноски: скорость ходьбы, м/с. Значения вносятся вручную; гониометр и разбор углов — ниже.</div>
+            <div className="sm-box sm-box--plain sm-box--text sm-mb">Импорт Kinovea CSV убран 2026-09-27 — новых треков из CSV не будет. Всё остальное (качание, скорость, Энод, углы суставов, калибровка скорость-нагрузка, прогресс) работает как раньше.</div>
+            <div className="sm-grid sm-grid--sm sm-mt">
               <HubNum label="Качание (Sway)" unit="см" value={state.swayCm} onChange={v=>setState(s=>({...s, swayCm:v}))} placeholder="3.2" step={0.5} />
               <HubNum label="Высота подъёма (yMax)" unit="см" value={state.yMaxCm} onChange={v=>setState(s=>({...s, yMaxCm:v}))} placeholder="85" step={5} />
               <HubNum label="VBT йок — скорость" unit="м/с" value={state.vbtYokeLast} onChange={v=>setState(s=>({...s, vbtYokeLast:v}))} placeholder="1.25" step={0.05} />
             </div>
-            {swayDiag && <div style={{ marginTop:6, padding:'12px 14px', borderRadius:14, background: swayDiag.severity==='critical'?'rgba(239,68,68,0.08)': swayDiag.severity==='warn'?'rgba(245,158,11,0.08)':'rgba(34,197,94,0.08)', border:`1px solid ${swayDiag.severity==='ok'?'rgba(34,197,94,0.2)': swayDiag.severity==='warn'?'rgba(245,158,11,0.2)':'rgba(239,68,68,0.2)'}` }}><div style={{ fontSize:14, fontWeight:800, color: swayDiag.severity==='ok'?'#22c55e': swayDiag.severity==='warn'?'#f59e0b':'#ef4444' }}>{swayDiag.text}</div><div style={{ fontSize:12, color:'#fff' }}>Порог качания 3/5 см — {swayDiag.isReal?'реально выше порога':'в пределах шума'}</div></div>}
-            {vbtLoss && <div style={{ marginTop:6, padding:'12px 14px', borderRadius:14, background: vbtLoss.exceeded?'rgba(239,68,68,0.08)':'rgba(34,197,94,0.08)', border:`1px solid ${vbtLoss.exceeded?'rgba(239,68,68,0.2)':'rgba(34,197,94,0.2)'}` }}><div style={{ fontSize:14, fontWeight:800, color: vbtLoss.exceeded?'#ef4444':'#22c55e' }}>VBT потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation}</div><div style={{ fontSize:12, color:'#fff' }}>Порог carry 15% (Hindle stride 1.83м) vs TA 10% — VBT yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} м/с</div></div>}
+            {swayDiag && <div className="sm-box sm-mt" data-tone={swayDiag.severity}><div className="sm-box__title">{swayDiag.text}</div><div className="sm-note sm-note--flat">Порог качания 3/5 см — {swayDiag.isReal?'реально выше порога':'в пределах шума'}</div></div>}
+            {vbtLoss && <div className="sm-box sm-mt" data-tone={vbtLoss.exceeded ? 'critical' : 'ok'}><div className="sm-box__title">VBT потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation}</div><div className="sm-note sm-note--flat">Порог carry 15% (Hindle stride 1.83м) vs TA 10% — VBT yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} м/с</div></div>}
             {smMetricTops.length > 0 && (
-              <div data-sm="corr-video" style={{ marginTop:6, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
-                <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>🛠️ Замер → коррекция: {smMetricTops.map((t) => `${t.tag} → ${t.name} ${t.dose}`).join(' · ')}</div>
-                <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--primary sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
+              <div data-sm="corr-video" className="sm-box sm-box--warn sm-mt">
+                <div className="sm-box__title">Замер → коррекция: {smMetricTops.map((t) => `${t.tag} → ${t.name} ${t.dose}`).join(' · ')}</div>
+                <button type="button" onClick={() => setTab('correction')} className="sm-btn sm-btn--primary sm-correction-link">→ Открыть Коррекцию</button>
               </div>
             )}
-            <div style={{ marginTop:6, padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.16)', fontSize:12, color:'#fff' }}>VBT зоны: yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}-{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · farmers {VBT_SS_THRESHOLDS.farmers_walk_heavy.optimalMin}/{VBT_SS_THRESHOLDS.farmers_walk_heavy.stopMin} · stone {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} · log {VBT_SS_THRESHOLDS.log_press.optimalMin}/{VBT_SS_THRESHOLDS.log_press.stopMin} м/с</div>
-            <div style={{ marginTop:6, display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(160px, 1fr))', gap:6 }}>
-              <div style={{ padding:'12px 12px', borderRadius:14, background: swayCm!=null ? 'rgba(59,130,246,0.08)' : '#0a1629', border:'1px solid #1f3a5f', fontSize:12, color:'#fff' }}>Поправка Энода (Enode): было {swayCm ?? '—'} см → стало {enodeCorrected ?? '—'} см<br/><span style={{ fontSize:10, color:'#fff' }}>{swayCm ?? 0} ×1.08 −0.45 = {enodeCorrected ?? 0}</span></div>
-              <div style={{ padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.16)', fontSize:12, color:'#fff' }}>Сетка: yoke 1.30/1.00<br/>farmers 1.40/1.10<br/>stone 0.45/0.30<br/>log 0.32/0.20 м/с — стоп при &lt;stopMin</div>
+            <div className="sm-box sm-box--info sm-box--text sm-mt">VBT зоны: yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}-{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · farmers {VBT_SS_THRESHOLDS.farmers_walk_heavy.optimalMin}/{VBT_SS_THRESHOLDS.farmers_walk_heavy.stopMin} · stone {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} · log {VBT_SS_THRESHOLDS.log_press.optimalMin}/{VBT_SS_THRESHOLDS.log_press.stopMin} м/с</div>
+            <div className="sm-grid sm-grid--wide sm-mt">
+              <div className={`sm-box sm-box--text ${swayCm!=null ? 'sm-box--info' : 'sm-box--plain'}`}>Поправка Энода (Enode): было {swayCm ?? '—'} см → стало {enodeCorrected ?? '—'} см<br/><span className="sm-note sm-note--sm sm-note--flat">{swayCm ?? 0} ×1.08 −0.45 = {enodeCorrected ?? 0}</span></div>
+              <div className="sm-box sm-box--info sm-box--text">Сетка: yoke 1.30/1.00<br/>farmers 1.40/1.10<br/>stone 0.45/0.30<br/>log 0.32/0.20 м/с — стоп при &lt;stopMin</div>
             </div>
-            <details open style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>📷 Видеоуглы с телефона (авто-скелет и точки → таблица)</summary>
-              <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
+            <details open className="sm-fold">
+              <summary className="sm-fold__sum"><Icon name="camera" size={16} /> Видеоуглы с телефона (авто-скелет и точки → таблица)</summary>
+              <div className="sm-fold__body">
                 <VideoHubLinkCard
                   sport="sm"
                   exercise={state.poseLift}
@@ -2159,123 +2151,123 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
                       ...(rows.length ? { poseCsv: s.poseCsv ? `${s.poseCsv}\n${rows.join('\n')}` : rows.join('\n') } : {}),
                       ...(r.barXLoopCm != null ? { swayCm: String(r.barXLoopCm) } : {}),
                     }));
-                    setToast('✓ Замеры из Видео-хаба PRO подтянуты');
+                    setToast('Замеры из Видео-хаба PRO подтянуты');
                     setTimeout(() => setToast(''), 2500);
                   }}
                 />
               </div>
             </details>
-            <details style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>🦿 Углы суставов с видео (нормы)</summary>
-              <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
-              <div style={{ fontSize:12, color:'#fff', marginTop:2 }}>Трекер поз → выгрузка таблицы (время,таз,колено,голеностоп,плечо) → вставь ниже. Йок: таз 30–46° / колено 43–65°; лог: плечо ≥150°.</div>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <details className="sm-fold">
+              <summary className="sm-fold__sum"><Icon name="ruler" size={16} /> Углы суставов с видео (нормы)</summary>
+              <div className="sm-fold__body">
+              <div className="sm-note sm-note--tight">Трекер поз → выгрузка таблицы (время,таз,колено,голеностоп,плечо) → вставь ниже. Йок: таз 30–46° / колено 43–65°; лог: плечо ≥150°.</div>
+              <div className="sm-grid sm-grid--sm sm-mt">
                 <HubPopupSelect label="Снаряд (углы)" value={state.poseLift} onChange={v=>setState(s=>({...s, poseLift:v}))} options={[{ id:'yoke_walk', label:'Йок (Yoke)' }, { id:'farmers_walk', label:'Фермер (Farmers)' }, { id:'log_press', label:'Лог (Log)' }]} />
                 <HubPopupSelect label="Пол" value={state.poseSex} onChange={v=>setState(s=>({...s, poseSex:v as '' | 'male' | 'female'}))} options={[{ id:'', label:'Не указан' }, { id:'male', label:'Мужской' }, { id:'female', label:'Женский' }]} />
-                <div style={{ display:'flex', alignItems:'flex-end', gap:6, flexWrap:'wrap' }}>
-                  <button type="button" onClick={handlePoseParse} className="dl-btn dl-btn--primary sm-snapshot-btn">🦿 Разобрать углы</button>
-                  <button type="button" onClick={handleAutoAngles} className="dl-btn">📐 Авто-углы (ROM)</button>
+                <div className="sm-row sm-row--tight sm-row--end">
+                  <button type="button" onClick={handlePoseParse} className="sm-btn sm-btn--primary sm-snapshot-btn"><Icon name="scan" size={16} /> Разобрать углы</button>
+                  <button type="button" onClick={handleAutoAngles} className="sm-btn"><Icon name="ruler" size={16} /> Авто-углы (ROM)</button>
                 </div>
               </div>
-              <textarea value={state.poseCsv} onChange={e=>setState(s=>({...s, poseCsv:e.target.value}))} placeholder={'время,таз,колено,голеностоп,плечо\n0.00,24,8,90,170\n0.03,20,25,88,172'} style={{ width:'100%', height:64, marginTop:6, background:'#0a1629', color:'#fff', border:'1px solid #1f3a5f', borderRadius:14, padding:'12px 16px', fontSize:13, fontFamily:'monospace' }} />
-              {poseResult && <div style={{ marginTop:6, padding:'12px 12px', borderRadius:14, background: poseResult.verdict === 'ok' ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)', border:'1px solid #1f3a5f', fontSize:12, color: '#fff' }}>n={poseResult.n} · {ruVerdict(poseResult.verdict)} · {poseResult.lines.join(' · ')}</div>}
-              {autoAngles && <div style={{ marginTop:6, padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.18)', fontSize:12, color: '#fff' }}>📐 {ruVerdict(autoAngles.verdict)} · {autoAngles.lines.join(' · ')}</div>}
+              <textarea value={state.poseCsv} onChange={e=>setState(s=>({...s, poseCsv:e.target.value}))} placeholder={'время,таз,колено,голеностоп,плечо\n0.00,24,8,90,170\n0.03,20,25,88,172'} className="sm-pose-csv" />
+              {poseResult && <div className={`sm-box sm-box--text sm-mt ${poseResult.verdict === 'ok' ? 'sm-box--ok' : 'sm-box--warn'}`}>n={poseResult.n} · {ruVerdict(poseResult.verdict)} · {poseResult.lines.join(' · ')}</div>}
+              {autoAngles && <div className="sm-box sm-box--info sm-box--text sm-mt">{ruVerdict(autoAngles.verdict)} · {autoAngles.lines.join(' · ')}</div>}
               </div>
             </details>
-            <details style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'12px 14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>📈 Калибровка скорость-нагрузка (рампа → r²≥0.85)</summary>
-              <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <details className="sm-fold">
+              <summary className="sm-fold__sum"><Icon name="activity" size={16} /> Калибровка скорость-нагрузка (рампа → r²≥0.85)</summary>
+              <div className="sm-fold__body">
+              <div className="sm-grid sm-grid--sm sm-mt">
                 <HubPopupSelect label="Снаряд (профиль скорость-нагрузка)" value={state.lvpLift} onChange={v=>setState(s=>({...s, lvpLift:v}))} options={[{ id:'yoke_walk', label:'Йок (Yoke)' }, { id:'farmers_walk', label:'Фермер (Farmers)' }, { id:'stone_load', label:'Камень (Stone)' }, { id:'log_press', label:'Лог (Log)' }]} />
                 <HubNum label="Скорость 50%" unit="м/с" value={state.lvp50} onChange={v=>setState(s=>({...s, lvp50:v}))} placeholder="1.90" step={0.05} />
                 <HubNum label="Скорость 65%" unit="м/с" value={state.lvp65} onChange={v=>setState(s=>({...s, lvp65:v}))} placeholder="1.60" step={0.05} />
                 <HubNum label="Скорость 75%" unit="м/с" value={state.lvp75} onChange={v=>setState(s=>({...s, lvp75:v}))} placeholder="1.40" step={0.05} />
                 <HubNum label="Скорость 90%" unit="м/с" value={state.lvp90} onChange={v=>setState(s=>({...s, lvp90:v}))} placeholder="1.10" step={0.05} />
               </div>
-              <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleLvpFit} className="dl-btn dl-btn--primary sm-snapshot-btn">📈 Fit LVP</button>
-                <span style={{ fontSize:12, color:'#fff' }}>{state.lvpResult || (smLvpStored ? `сохранён r² ${smLvpStored.r2}${smLvpStored.valid ? ' ✓' : ' ⚠'}` : 'рампа 50/65/75/90 → r²≥0.85')}</span>
+              <div className="sm-row sm-row--tight sm-row--mt">
+                <button type="button" onClick={handleLvpFit} className="sm-btn sm-btn--primary sm-snapshot-btn"><Icon name="activity" size={16} /> Fit LVP</button>
+                <span className="sm-note sm-note--inline">{state.lvpResult || (smLvpStored ? `сохранён r² ${smLvpStored.r2}${smLvpStored.valid ? '' : ' — проверь'}` : 'рампа 50/65/75/90 → r²≥0.85')}</span>
               </div>
               </div>
             </details>
-            <details style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-              <summary style={{ padding:'14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:52, display:'flex', alignItems:'center' }}>📊 Прогресс стронга (йок / фермер / лог / лестница)</summary>
-              <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column' }}>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
+            <details className="sm-fold">
+              <summary className="sm-fold__sum"><Icon name="trendingDown" size={16} /> Прогресс стронга (йок / фермер / лог / лестница)</summary>
+              <div className="sm-fold__body">
+              <div className="sm-grid sm-grid--sm sm-mt">
                 <HubNum label="Йок 20 м" unit="сек" value={state.progYoke20m} onChange={v=>setState(s=>({...s, progYoke20m:v}))} placeholder="12.0" step={0.5} />
                 <HubNum label="Фермер 40 м" unit="сек" value={state.progFarmers40m} onChange={v=>setState(s=>({...s, progFarmers40m:v}))} placeholder="28.0" step={0.5} />
                 <HubNum label="Лог макс" unit="кг" value={state.progLogMax} onChange={v=>setState(s=>({...s, progLogMax:v}))} placeholder="110" step={2.5} />
                 <HubNum label="Лестница камней" unit="кг" value={state.progStoneLadder} onChange={v=>setState(s=>({...s, progStoneLadder:v}))} placeholder="140" step={2.5} />
                 <HubNum label="Вес тела" unit="кг" value={state.progBw} onChange={v=>setState(s=>({...s, progBw:v}))} placeholder="105" step={1} />
               </div>
-              <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleSaveProgress} className="dl-btn dl-btn--primary sm-snapshot-btn">💾 Снапшот прогресса</button>
-                <span style={{ fontSize:12, color:'#fff' }}>{smTrend ? `n=${smTrend.n} Δscore ${smTrend.scoreDelta} · best ${smTrend.bestScore} (${smTrend.bestDate})` : `история ${smProgressHist.length}/60`}</span>
+              <div className="sm-row sm-row--tight sm-row--mt">
+                <button type="button" onClick={handleSaveProgress} className="sm-btn sm-btn--primary sm-snapshot-btn"><Icon name="checkCircle" size={16} /> Снапшот прогресса</button>
+                <span className="sm-note sm-note--inline">{smTrend ? `n=${smTrend.n} Δscore ${smTrend.scoreDelta} · best ${smTrend.bestScore} (${smTrend.bestDate})` : `история ${smProgressHist.length}/60`}</span>
               </div>
               </div>
             </details>
-            <div style={{ marginTop:6, padding:'10px 12px', borderRadius:14, background:'#0a1629', border:'1px dashed #1f3a5f', textAlign:'center' }}>
-              <div style={{ fontSize:13, color:'#fff' }}>📹 Видео качания — измеряй боковое вручную: макс(x) − мин(x)</div>
-              <div style={{ marginTop:6, width:'100%', minHeight:52, background:'#0a1629', borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:13, border:'1px solid #1f3a5f' }}>Качание (Sway) 3 см — норма, больше 5 см — крит (McGill)</div>
+            <div className="sm-box sm-box--dashed sm-mt">
+              <div className="sm-box__lead">Видео качания — измеряй боковое вручную: макс(x) − мин(x)</div>
+              <div className="sm-range-note">Качание (Sway) 3 см — норма, больше 5 см — крит (McGill)</div>
             </div>
           </div>
         )}
 
         {tab==='correction' && (
           <div data-sm="corr-tab">
-            <div className="dl-section-title sm-tab-heading">🛠️ Коррекция движений — выбор движения → причина → методы с выбором упражнений</div>
-            <div data-sm="corr-filters" style={{ padding:'10px 12px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', marginBottom:8 }}>
-              <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>🎚️ Подбор: уровень · зал · усталость{(state.corrLevel || state.corrEquipment.length || state.corrFatigue) ? '' : ' · без фильтров'}</div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
+            <div className="sm-section-title sm-tab-heading">Коррекция движений — выбор движения → причина → методы с выбором упражнений</div>
+            <div data-sm="corr-filters" className="sm-box sm-box--plain sm-mb-8">
+              <div className="sm-box__label sm-box__label--mb">Подбор: уровень · зал · усталость{(state.corrLevel || state.corrEquipment.length || state.corrFatigue) ? '' : ' · без фильтров'}</div>
+              <div className="sm-row sm-row--tight sm-row--mb">
                 {SM_CORR_LEVELS.map((l) => (
-                  <button type="button" key={l.id} data-sm="corr-filter-level" data-active={state.corrLevel === l.id ? 'true' : 'false'} aria-pressed={state.corrLevel === l.id} onClick={() => setState((s) => ({ ...s, corrLevel: s.corrLevel === l.id ? '' : l.id }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrLevel === l.id ? '#3b82f6' : '#1f3a5f', background: state.corrLevel === l.id ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{l.label}</button>
+                  <button type="button" key={l.id} data-sm="corr-filter-level" data-active={state.corrLevel === l.id ? 'true' : 'false'} aria-pressed={state.corrLevel === l.id} onClick={() => setState((s) => ({ ...s, corrLevel: s.corrLevel === l.id ? '' : l.id }))} className="sm-filter">{l.label}</button>
                 ))}
               </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
+              <div className="sm-row sm-row--tight sm-row--mb">
                 {SM_CORR_EQUIP.map((e) => (
-                  <button type="button" key={e.id} data-sm="corr-filter-equip" data-active={state.corrEquipment.includes(e.id) ? 'true' : 'false'} aria-pressed={state.corrEquipment.includes(e.id)} onClick={() => setState((s) => ({ ...s, corrEquipment: s.corrEquipment.includes(e.id) ? s.corrEquipment.filter((x) => x !== e.id) : [...s.corrEquipment, e.id] }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrEquipment.includes(e.id) ? '#3b82f6' : '#1f3a5f', background: state.corrEquipment.includes(e.id) ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>{e.label}</button>
+                  <button type="button" key={e.id} data-sm="corr-filter-equip" data-active={state.corrEquipment.includes(e.id) ? 'true' : 'false'} aria-pressed={state.corrEquipment.includes(e.id)} onClick={() => setState((s) => ({ ...s, corrEquipment: s.corrEquipment.includes(e.id) ? s.corrEquipment.filter((x) => x !== e.id) : [...s.corrEquipment, e.id] }))} className="sm-filter">{e.label}</button>
                 ))}
               </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                <button type="button" data-sm="corr-filter-fatigue" data-active={state.corrFatigue ? 'true' : 'false'} aria-pressed={state.corrFatigue} onClick={() => setState((s) => ({ ...s, corrFatigue: !s.corrFatigue }))} style={{ padding:'10px 14px', minHeight:44, borderRadius:999, border:'1px solid', borderColor: state.corrFatigue ? '#3b82f6' : '#1f3a5f', background: state.corrFatigue ? 'rgba(59,130,246,0.20)' : 'transparent', color:'#fff', fontSize:13, fontWeight:800, cursor:'pointer' }}>😮‍💨 Щадящий при усталости</button>
+              <div className="sm-row sm-row--tight">
+                <button type="button" data-sm="corr-filter-fatigue" data-active={state.corrFatigue ? 'true' : 'false'} aria-pressed={state.corrFatigue} onClick={() => setState((s) => ({ ...s, corrFatigue: !s.corrFatigue }))} className="sm-filter">Щадящий при усталости</button>
               </div>
             </div>
             {smErrTags.tags.length > 0 && (
-              <div data-sm="corr-errtags" style={{ padding:'10px 12px', borderRadius:14, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.22)', marginBottom:8, fontSize:12, color:'#fff' }}>
-                <div style={{ fontWeight:800 }}>🔍 Замер → ошибка: {smErrTags.text}</div>
-                <div style={{ marginTop:4 }}>{smErrTags.tags.slice(0, 4).map((t) => {
+              <div data-sm="corr-errtags" className="sm-box sm-box--warn sm-mb-8">
+                <div className="sm-box__label">Замер → ошибка: {smErrTags.text}</div>
+                <div className="sm-note sm-note--flat">{smErrTags.tags.slice(0, 4).map((t) => {
                   const names = smCorrectivesByError(t as never).slice(0, 2).map((e) => e.target).join(' / ');
                   return `${SM_ERROR_TAG_RU[t as never] || t} → ${names}`;
                 }).join(' · ')}</div>
               </div>
             )}
             {smWeakPoints.length === 0 && (
-              <div data-sm="corr-empty" style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', fontSize:13, color:'#fff' }}>Выбери 1–4 слабые фазы на табах Жим / Переноски / Загрузки / Хват — здесь появится топ-3 с дозой, кью и прогрессией.</div>
+              <div data-sm="corr-empty" className="sm-box sm-box--plain sm-box--text">Выбери 1–4 слабые фазы на табах Жим / Переноски / Загрузки / Хват — здесь появится топ-3 с дозой, кью и прогрессией.</div>
             )}
             {smWeakPoints.map((wp) => {
               const cause = (smCauseByPhase as Record<string, string>)[wp as string];
               const tops = (smCorrTops as Record<string, ReturnType<typeof correctivesForSMWeakPoint>>)[wp as string] || [];
               return (
-                <div key={wp as string} data-sm="corr-card" className="dl-card sm-bio-card">
-                  <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{SM_WEAKPOINT_LABELS[wp as SMWeakPoint] || String(wp)} <span style={{ color:'#3b82f6', fontWeight:600 }}>· {cause ? `причина: ${SM_WEAK_CAUSE_LABELS[cause as keyof typeof SM_WEAK_CAUSE_LABELS] || cause}` : 'причина: техника (данных мало)'}</span></div>
+                <div key={wp as string} data-sm="corr-card" className="sm-bio-card">
+                  <div className="sm-bio-card__title">{SM_WEAKPOINT_LABELS[wp as SMWeakPoint] || String(wp)} <span className="sm-bio-card__cause">· {cause ? `причина: ${SM_WEAK_CAUSE_LABELS[cause as keyof typeof SM_WEAK_CAUSE_LABELS] || cause}` : 'причина: техника (данных мало)'}</span></div>
                   {tops.length === 0 && (
-                    <div data-sm="corr-empty-phase" style={{ fontSize:12, color:'#fff', marginTop:8, padding:'8px 10px', borderRadius:10, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(59,130,246,0.20)' }}>Под фильтры (зал/уровень) ничего не подошло — ослабь фильтры выше.</div>
+                    <div data-sm="corr-empty-phase" className="sm-box sm-box--warn sm-box--text sm-mt-8">Под фильтры (зал/уровень) ничего не подошло — ослабь фильтры выше.</div>
                   )}
                   {tops.map((c) => (
-                    <div key={c.id} data-sm="corr-row" style={{ marginTop:8, padding:'10px 12px', borderRadius:12, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-                      <div style={{ fontSize:13, fontWeight:800, color:'#fff', display:'flex', alignItems:'center', gap:8 }}>
+                    <div key={c.id} data-sm="corr-row" className="sm-corr-row">
+                      <div className="sm-corr-row__head">
                         <button type="button" data-sm="corr-star" data-active={smPrefCorr[wp as string] === c.id ? 'true' : 'false'} onClick={() => setSmPrefCorr((prev) => {
                           const next = { ...prev };
                           if (next[wp as string] === c.id) delete next[wp as string];
                           else next[wp as string] = c.id;
                           return next;
-                        })} aria-pressed={smPrefCorr[wp as string] === c.id} aria-label={`Предпочитаемая коррекция: ${c.target}`} style={{ minWidth:44, minHeight:44, borderRadius:12, border:'1px solid', borderColor: smPrefCorr[wp as string] === c.id ? '#3b82f6' : 'rgba(255,255,255,0.12)', background: smPrefCorr[wp as string] === c.id ? 'rgba(59,130,246,0.20)' : 'transparent', color: smPrefCorr[wp as string] === c.id ? '#3b82f6' : '#fff', fontSize:18, fontWeight:800, cursor:'pointer', flexShrink:0 }}>{smPrefCorr[wp as string] === c.id ? '⭐' : '☆'}</button>
-                        <span>{c.kind === 'technique' ? '🎯 Техника' : c.kind === 'strength' ? '💪 Сила' : '🧱 Стабильность'} · {c.target}</span>
+                        })} aria-pressed={smPrefCorr[wp as string] === c.id} aria-label={`Предпочитаемая коррекция: ${c.target}`} className="sm-star"><Icon name="star" size={16} /></button>
+                        <span><Icon name={c.kind === 'technique' ? 'target' : c.kind === 'strength' ? 'dumbbell' : 'layers'} size={14} /> {c.kind === 'technique' ? 'Техника' : c.kind === 'strength' ? 'Сила' : 'Стабильность'} · {c.target}</span>
                       </div>
-                      <div style={{ fontSize:12, color:'#fff', marginTop:2 }}>Доза: {c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}% · RIR {c.protocolAdj.rir} · {c.protocolAdj.tempo} · отдых {c.protocolAdj.restSeconds}с · <span style={{ color:'#3b82f6' }}>{c.doseNote}</span></div>
-                      <div style={{ fontSize:12, color:'#fff', marginTop:2 }}>Кью: {c.cues[0]}</div>
-                      <div style={{ fontSize:12, color:'#fff', marginTop:2 }}>Прогрессия: {c.progression} · Регресс: {c.regression}</div>
-                      <div style={{ fontSize:11, color:'#fff', marginTop:2 }}>Ошибки: {c.errors.join('; ')} · Источник: {c.source}</div>
+                      <div className="sm-note sm-note--tight">Доза: {c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}% · RIR {c.protocolAdj.rir} · {c.protocolAdj.tempo} · отдых {c.protocolAdj.restSeconds}с · <span className="sm-em">{c.doseNote}</span></div>
+                      <div className="sm-note sm-note--tight">Кью: {c.cues[0]}</div>
+                      <div className="sm-note sm-note--tight">Прогрессия: {c.progression} · Регресс: {c.regression}</div>
+                      <div className="sm-note sm-note--tight sm-note--sm">Ошибки: {c.errors.join('; ')} · Источник: {c.source}</div>
                       {(() => {
                         let d: ReturnType<typeof simulateSMCorrection> = null;
                         try {
@@ -2284,8 +2276,8 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
                         } catch { d = null; }
                         if (!d) return null;
                         return (
-                          <div data-sm="corr-sim" style={{ fontSize:11, color:'#fff', marginTop:3, padding:'6px 8px', borderRadius:8, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.18)' }}>
-                            <b style={{ color:'#3b82f6' }}>📈 Симуляция:</b> {d.summary} · ≈{d.weightEst} кг{d.distanceEstM > 0 ? ` · ≈${d.distanceEstM} м` : ''} · тоннаж {d.tonnageEst} · покрытие {d.coverageBefore}→{d.coverageAfter}{d.coveredFlip ? ' ⚠' : ''}
+                          <div data-sm="corr-sim" className="sm-box sm-box--info sm-box--text sm-mt-8">
+                            <b className="sm-em">Симуляция:</b> {d.summary} · ≈{d.weightEst} кг{d.distanceEstM > 0 ? ` · ≈${d.distanceEstM} м` : ''} · тоннаж {d.tonnageEst} · покрытие {d.coverageBefore}→{d.coverageAfter}{d.coveredFlip && <span className="sm-flag-warn"><Icon name="alertTriangle" size={12} /> проверь</span>}
                           </div>
                         );
                       })()}
@@ -2295,52 +2287,52 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               );
             })}
             {smCorrSession.length > 0 && (
-              <div data-sm="corr-session" style={{ padding:'12px 14px', borderRadius:14, background:'rgba(34,197,94,0.07)', border:'1px solid rgba(34,197,94,0.18)', marginBottom:8 }}>
-                <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>📋 Сессия коррекции (техника → сила → стабильность, ≤6)</div>
-                <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{smCorrSession.map((c) => `${c.id} ${c.protocolAdj.sets}×${c.protocolAdj.reps} @${c.protocolAdj.pct}%`).join(' · ')}</div>
+              <div data-sm="corr-session" className="sm-box sm-box--ok sm-mb-8">
+                <div className="sm-box__title">Сессия коррекции (техника → сила → стабильность, ≤6)</div>
+                <div className="sm-note sm-note--flat">{smCorrSession.map((c) => `${c.id} ${c.protocolAdj.sets}×${c.protocolAdj.reps} @${c.protocolAdj.pct}%`).join(' · ')}</div>
               </div>
             )}
             {smCorrBlock.length > 0 && (
-              <div data-sm="corr-block" style={{ padding:'12px 14px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.18)', marginBottom:8 }}>
-                <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>🌊 Волна коррекции ({smCorrBlock.length} нед, доза причины)</div>
-                <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{smCorrBlock.map((w) => `нед${w.week} ${w.name} ${w.sets}×`).join(' · ')}</div>
-                <div data-sm="corr-block-lines" style={{ fontSize:11, color:'#fff', marginTop:4 }}>{smCorrBlock.slice(0, 2).map((w) => `нед${w.week}: ${w.lines.slice(0, 2).join(' · ')}`).join(' | ')}</div>
+              <div data-sm="corr-block" className="sm-box sm-box--info sm-mb-8">
+                <div className="sm-box__title">Волна коррекции ({smCorrBlock.length} нед, доза причины)</div>
+                <div className="sm-note sm-note--flat">{smCorrBlock.map((w) => `нед${w.week} ${w.name} ${w.sets}×`).join(' · ')}</div>
+                <div data-sm="corr-block-lines" className="sm-note">{smCorrBlock.slice(0, 2).map((w) => `нед${w.week}: ${w.lines.slice(0, 2).join(' · ')}`).join(' | ')}</div>
               </div>
             )}
             {smWeakPoints.length > 0 && (
-              <button type="button" data-sm="corr-apply" onClick={applyToConstructor} className="dl-btn dl-btn--primary dl-btn--block sm-corr-apply">💉 Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · ⭐ ${Object.keys(smPrefCorr).length}` : ''})</button>
+              <button type="button" data-sm="corr-apply" onClick={applyToConstructor} className="sm-btn sm-btn--primary sm-btn--block sm-corr-apply"><Icon name="syringe" size={16} /> Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · выбрано ${Object.keys(smPrefCorr).length}` : ''})</button>
             )}
           </div>
         )}
       </div>
 
-      <div className="dl-panel sm-summary-panel">
-        <div className="dl-section-title sm-summary-title">📋 Итог и применение</div>
+      <div className="sm-panel sm-summary-panel">
+        <div className="sm-section-title sm-summary-title">Итог и применение</div>
         {smAudit && (
-          <div data-sm="sm-plan-audit" className="dl-card sm-audit">
-            <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>
-              📋 Аудит плана: {smAudit.hasPlan ? `покрытие фаз ${smAudit.coveredCount}/${SM_ALL_PHASES.length} · сетов ${smAudit.totalSets} · раб. недель ${smAudit.workWeeks}` : 'план стронга не собран — собери в Стронг-конструкторе'}
+          <div data-sm="sm-plan-audit" className="sm-card sm-audit">
+            <div className="sm-audit__title">
+              Аудит плана: {smAudit.hasPlan ? `покрытие фаз ${smAudit.coveredCount}/${SM_ALL_PHASES.length} · сетов ${smAudit.totalSets} · раб. недель ${smAudit.workWeeks}` : 'план стронга не собран — собери в Стронг-конструкторе'}
             </div>
             {smAudit.hasPlan && (
-              <div data-sm="sm-coverage" style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6 }}>
+              <div data-sm="sm-coverage" className="sm-coverage">
                 {SM_ALL_PHASES.map(ph => { const c = smAudit.byPhase[ph]; const worst = smAudit.worstPhase === ph; return (
                   <span key={ph} title={`${SM_WEAKPOINT_LABELS[ph]} — ${ruCount(c.sets, RU_SETS)}`} data-covered={c.covered?'true':'false'} data-worst={worst?'true':'false'} className="sm-cov">{SM_PHASE_SHORT[ph] || ph} {c.sets}</span>
                 ); })}
               </div>
             )}
             {smAudit.hasPlan && smAudit.worstPhase && (
-              <button type="button" data-sm="sm-worst" onClick={selectSmWorstPhase} className="dl-btn dl-btn--soft sm-worst-btn">🎯 Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
+              <button type="button" data-sm="sm-worst" onClick={selectSmWorstPhase} className="sm-btn sm-btn--soft sm-worst-btn"><Icon name="target" size={16} /> Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
             )}
-            <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-              <button type="button" data-sm="sm-inject" onClick={handleInjectSM} className="dl-btn dl-btn--primary sm-inject-btn" style={{ flex: '1 1 180px' }}>💉 Вставить коррекции в план ({smWeakPoints.length})</button>
-              {hasInjectPrev && <button type="button" data-sm="sm-rollback" onClick={handleRollbackSM} className="dl-btn sm-rollback-btn">↩ Откат</button>}
+            <div className="sm-row sm-row--tight sm-row--mt">
+              <button type="button" data-sm="sm-inject" onClick={handleInjectSM} className="sm-btn sm-btn--primary sm-inject-btn"><Icon name="syringe" size={16} /> Вставить коррекции в план ({smWeakPoints.length})</button>
+              {hasInjectPrev && <button type="button" data-sm="sm-rollback" onClick={handleRollbackSM} className="sm-btn sm-rollback-btn"><Icon name="refresh" size={16} /> Откат</button>}
             </div>
-            {smInjectMsg && <div data-sm="sm-inject-msg" className={`sm-inject-msg ${smInjectMsg.startsWith('✓') || smInjectMsg.startsWith('↩') ? 'is-ok' : 'is-warn'}`}>{smInjectMsg}</div>}
+            {smInjectMsg && <div data-sm="sm-inject-msg" className={`sm-inject-msg ${smInjectMsg.startsWith('Вставлено') || smInjectMsg.startsWith('Откат') ? 'is-ok' : 'is-warn'}`}>{smInjectMsg}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что уедет в конструктор (паритет с ТА/арм/армлифтингом) */}
-        <div className="dl-card sm-bridge-preview" data-sm="bridge-preview">
-          <b>📦 Что уедет в конструктор</b>
+        <div className="sm-card sm-bridge-preview" data-sm="bridge-preview">
+          <b><Icon name="inbox" size={16} /> Что уедет в конструктор</b>
           {(() => {
             try {
               const lines: string[] = [];
@@ -2348,7 +2340,7 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
               if (phases.length) {
                 lines.push(`Фазы: ${phases.map((p) => SM_WEAKPOINT_LABELS[p as keyof typeof SM_WEAKPOINT_LABELS] || p).join(', ')}`);
                 const pref = phases.map((p) => `${SM_PHASE_SHORT[p] || p}→${(smPrefCorr as Record<string, string>)[p] || 'авто'}`);
-                lines.push(`Предпочтения (⭐): ${pref.join(' · ')}`);
+                lines.push(`Предпочтения: ${pref.join(' · ')}`);
                 // ROUND-10: честный пустой стейт по фазам — иначе фаза без вариантов молча исчезает из превью
                 const perPhase = phases.map((p) => {
                   let top: any[] = [];
@@ -2385,47 +2377,47 @@ export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = (
             } catch { return null; }
           })()}
         </div>
-        <details className="dl-card sm-details sm-summary-details">
-          <summary>Сводка расчёта — находки, ранжир, спец-блок</summary>
+        <details className="sm-card sm-details sm-summary-details">
+          <summary className="sm-details__sum">Сводка расчёта — находки, ранжир, спец-блок</summary>
           <div className="sm-details__body sm-summary-details__body">
-        <div style={{ fontSize:12, color:'#fff' }}>Находки: {scoring.findings.map(f=>f.text).join(' · ') || '—'}</div>
-        {scoring.floors.length>0 && <div style={{ fontSize:12, color:'#fff' }}>Пороги: {scoring.floors.join(' · ')}</div>}
-        <div style={{ fontSize:13, color:'#fff' }}>Выбрано: {weakPoints.length? weakPoints.join(' · ') : '— баланс'} {smWeakPoints.length? `→ ${smWeakPoints.join(' · ')}` : ''}</div>
-        {smRankTop.length > 0 && <div style={{ fontSize:12, color:'#fff' }}>Ранжир: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
-        {smSpec && <div style={{ fontSize:12, color:'#fff' }}>Спец-блок {smSpec.totalWeeks}нед: {smSpec.weeks.slice(0, 3).map((w) => `нед${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}… · {smSpec.rationale[0]}</div>}
-        {logDiamCls && <div style={{ fontSize:12, color:'#fff' }}>Диаметр: {logDiameterNote(logDiamCm)}{scaledLogAttempts ? ` → ${scaledLogAttempts.opener}/${scaledLogAttempts.second}/${scaledLogAttempts.third} кг` : ''}</div>}
-        <div style={{ fontSize:12, color:'#fff' }}>Пол: {athleteSexLabel(athleteSex)}{sexStonePull ? ` · ${sexStonePull.lines.join(' · ')}` : ''}</div>
-        {stonePhase && <div style={{ fontSize:12, color:'#fff' }}>Фазы камня: {stonePhase.lines.join(' · ')}</div>}
-        {carrySplitDiag && <div style={{ fontSize:12, color:'#fff' }}>Отрезки: {carrySplitDiag.lines.join(' · ')}</div>}
-        <div style={{ fontSize:12, color:'#fff' }}>Бицепс: {bicepsRisk.score}/100 ({bicepsRisk.level === 'high' ? 'высокий' : bicepsRisk.level === 'moderate' ? 'умеренный' : 'низкий'}){bicepsRisk.gate ? ' · ГЕЙТ: только лямки/нейтраль' : ''}</div>
-        {holdEventDiag && <div style={{ fontSize:12, color:'#fff' }}>Ивент-холд: {holdEventDiag.lines.join(' · ')}</div>}
-        {formatPlan && <div style={{ fontSize:12, color:'#fff' }}>Формат ({SM_EVENT_FORMAT_LABEL[state.eventFormat]}): {formatPlan.lines.join(' · ')}</div>}
-        {autoAngles && <div style={{ fontSize:12, color:'#fff' }}>Авто-углы: {autoAngles.lines.join(' · ')}</div>}
+        <div className="sm-note sm-note--flat">Находки: {scoring.findings.map(f=>f.text).join(' · ') || '—'}</div>
+        {scoring.floors.length>0 && <div className="sm-note sm-note--flat">Пороги: {scoring.floors.join(' · ')}</div>}
+        <div className="sm-note sm-note--flat sm-note--lead">Выбрано: {weakPoints.length? weakPoints.join(' · ') : '— баланс'} {smWeakPoints.length? `→ ${smWeakPoints.join(' · ')}` : ''}</div>
+        {smRankTop.length > 0 && <div className="sm-note sm-note--flat">Ранжир: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
+        {smSpec && <div className="sm-note sm-note--flat">Спец-блок {smSpec.totalWeeks}нед: {smSpec.weeks.slice(0, 3).map((w) => `нед${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}… · {smSpec.rationale[0]}</div>}
+        {logDiamCls && <div className="sm-note sm-note--flat">Диаметр: {logDiameterNote(logDiamCm)}{scaledLogAttempts ? ` → ${scaledLogAttempts.opener}/${scaledLogAttempts.second}/${scaledLogAttempts.third} кг` : ''}</div>}
+        <div className="sm-note sm-note--flat">Пол: {athleteSexLabel(athleteSex)}{sexStonePull ? ` · ${sexStonePull.lines.join(' · ')}` : ''}</div>
+        {stonePhase && <div className="sm-note sm-note--flat">Фазы камня: {stonePhase.lines.join(' · ')}</div>}
+        {carrySplitDiag && <div className="sm-note sm-note--flat">Отрезки: {carrySplitDiag.lines.join(' · ')}</div>}
+        <div className="sm-note sm-note--flat">Бицепс: {bicepsRisk.score}/100 ({bicepsRisk.level === 'high' ? 'высокий' : bicepsRisk.level === 'moderate' ? 'умеренный' : 'низкий'}){bicepsRisk.gate ? ' · ГЕЙТ: только лямки/нейтраль' : ''}</div>
+        {holdEventDiag && <div className="sm-note sm-note--flat">Ивент-холд: {holdEventDiag.lines.join(' · ')}</div>}
+        {formatPlan && <div className="sm-note sm-note--flat">Формат ({SM_EVENT_FORMAT_LABEL[state.eventFormat]}): {formatPlan.lines.join(' · ')}</div>}
+        {autoAngles && <div className="sm-note sm-note--flat">Авто-углы: {autoAngles.lines.join(' · ')}</div>}
           </div>
         </details>
-        <div className="dl-section-title sm-section-title sm-year-title" data-sm="year-settings">🗓 Неделя и год</div>
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:6 }}>
+        <div className="sm-section-title sm-year-title" data-sm="year-settings">Неделя и год</div>
+        <div className="sm-grid sm-mb">
           <HubNum label="Спец-блок" unit="нед (4–8)" value={state.specWeeks} onChange={v=>setState(s=>({...s, specWeeks:v}))} placeholder="6" step={1} />
           <HubNum label="Год: старт-неделя" unit="нед" value={state.annualStartWeek} onChange={v=>setState(s=>({...s, annualStartWeek:v}))} placeholder="1" step={1} />
         </div>
-        {/* Нижняя панель действий — dl-actionbar: primary «Применить» + экспорт/бэкап в одном ряду */}
-        <div className="dl-actionbar sm-actionbar" data-sm="action-bar" style={{ display:'flex', gap:8, marginTop:6, flexWrap:'wrap', alignItems:'stretch' }}>
-          <button type="button" data-sm="apply-bottom" onClick={applyToConstructor} className="dl-btn dl-btn--primary sm-action-apply" style={{ flex: 1, minWidth: 0 }}>→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
-          <button type="button" data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" className="dl-btn sm-action-btn">📄 Выгрузка (HTML)</button>
-          <button type="button" data-sm="print" onClick={handlePrint} aria-label="Печать сводки" className="dl-btn sm-action-btn">🖨 Печать</button>
-          <button type="button" data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" className="dl-btn sm-action-btn">📥 Выгрузка (CSV)</button>
-          <button type="button" data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" className="dl-btn sm-action-btn">📅 Календарь (ICS)</button>
-          <button type="button" data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" className="dl-btn sm-action-btn">🗓 В годовой план</button>
-          <button type="button" data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" className="dl-btn sm-action-btn">📦 Резервная копия</button>
+        {/* Нижняя панель действий: primary «Применить» + экспорт/бэкап в одном ряду */}
+        <div className="sm-actionbar" data-sm="action-bar">
+          <button type="button" data-sm="apply-bottom" onClick={applyToConstructor} className="sm-btn sm-btn--primary sm-action-apply">→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+          <button type="button" data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" className="sm-btn sm-action-btn"><Icon name="file" size={16} /> Выгрузка (HTML)</button>
+          <button type="button" data-sm="print" onClick={handlePrint} aria-label="Печать сводки" className="sm-btn sm-action-btn"><Icon name="download" size={16} /> Печать</button>
+          <button type="button" data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" className="sm-btn sm-action-btn"><Icon name="download" size={16} /> Выгрузка (CSV)</button>
+          <button type="button" data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" className="sm-btn sm-action-btn"><Icon name="calendar" size={16} /> Календарь (ICS)</button>
+          <button type="button" data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" className="sm-btn sm-action-btn"><Icon name="calendar" size={16} /> В годовой план</button>
+          <button type="button" data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" className="sm-btn sm-action-btn"><Icon name="download" size={16} /> Резервная копия</button>
           {/* Wave-0 Э0.4: восстановление из файла — без него «бэкап» был односторонним */}
-          <label data-sm="export-restore" className="dl-btn sm-action-btn sm-restore">
-            ♻️ Восстановить
+          <label data-sm="export-restore" className="sm-btn sm-action-btn sm-restore">
+            <Icon name="refresh" size={16} /> Восстановить
             <input
               type="file"
               accept="application/json,.json"
               aria-label="Восстановить из файла бэкапа"
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleSMRestore(f); e.target.value = ''; }}
-              style={{ display:'none' }}
+              className="sm-restore__input"
             />
           </label>
         </div>

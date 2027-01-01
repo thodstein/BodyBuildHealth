@@ -25,9 +25,11 @@ import {
   platformRefLabel,
 } from '../../../engines/arm/arm-platform.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
+import { Icon } from '../../kit/Icon';
 import { VideoHubLinkCard } from './VideoHubLinkCard';
 import {
   WEAK_GROUPS,
+  armL,
   WP_LABEL_SHORT,
   benchLevelRu,
   HUB_TECHNIQUE_RU,
@@ -46,7 +48,7 @@ import {
   type ArmPoseSummary,
   type PosePoint,
 } from '../../../engines/cv/pose-angles.engine';
-import { armL, useArmLang } from '../../../data/arm-i18n';
+import { useArmLang } from '../../../data/arm-i18n';
 
 export function HubGripTab({ H }: { H: any }) {
   useArmLang();
@@ -72,7 +74,7 @@ export function HubGripTab({ H }: { H: any }) {
   } = H;
   return (
     <div>
-      <AdSec title={armL('✊ Замеры хвата')} collapsible defaultOpen={true} summary="RT · Axle · Pinch · L/R">
+      <AdSec title={armL('Замеры хвата')} collapsible defaultOpen={true} summary="RT · Axle · Pinch · L/R">
         <AdGrid cols="auto-sm">
           <AdField label={armL('RT кг')}>
             <input
@@ -146,9 +148,7 @@ export function HubGripTab({ H }: { H: any }) {
         <AdSec title={`Force Vector · WAF ${weightClassAuto}`}>
           <div className="ad-hero-side" data-arm="force-score">
             <div className="ad-hero-score" aria-hidden>
-              <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {forceVecPro.scoreReliable ? forceVecPro.totalScore : '—'}
-              </b>
+              <b className="ad-num">{forceVecPro.scoreReliable ? forceVecPro.totalScore : '—'}</b>
               <span>{armL('сила')}</span>
             </div>
             {!forceVecPro.scoreReliable && (
@@ -237,7 +237,7 @@ export function HubGripTab({ H }: { H: any }) {
             if (Number.isFinite(pin) && pin > 0)
               rows.push({
                 n: armL(`Pinch vs норма (${pinRow?.source || armL('внутренний ориентир')})`),
-                v: armL(`${pin}с ${pin >= 10 ? armL('✓ ≥10с') : armL('⚠ <10с — чинить')}`),
+                v: armL(`${pin}с ${pin >= 10 ? armL('≥10с') : armL('<10с — чинить')}`),
               });
             const sd = parseFloat(state.sideKg);
             const sideRefV = getSideRef(bwNum, weightClassAuto);
@@ -268,7 +268,7 @@ export function HubGripTab({ H }: { H: any }) {
           {platformP0 && (
             <>
               <div className="ad-muted">
-                {armL('🏟 Помост RT:')} {platformP0.bestKg}
+                {armL('Помост RT:')} {platformP0.bestKg}
                 {armL('кг =')}{' '}
                 <b>{`${platformP0.wrPct}${armL(platformPctUnit(platformP0.implement || 'rolling_thunder'))}`}</b> (
                 {platformP0.worldRecordKg}
@@ -311,7 +311,8 @@ export function HubGripTab({ H }: { H: any }) {
                 setMeasureTick((x: number) => x + 1);
               }}
             >
-              {armL('📸 Снапшот замеров')}
+              <Icon name="camera" size={16} />
+              {armL('Снапшот замеров')}
             </AdBtn>
             {measureHistP0.length > 0 && (
               <span className="ad-muted">
@@ -338,10 +339,12 @@ export function HubGripTab({ H }: { H: any }) {
                     key={i}
                     data-bar="rt"
                     title={armL(`${v}кг`)}
-                    style={{
-                      height: Math.round(6 + ((v - mn) / span) * 22),
-                      background: i === vals.length - 1 ? 'var(--ad-c-blue-strong)' : 'var(--ad-edge2)',
-                    }}
+                    data-last={i === vals.length - 1 ? 'true' : 'false'}
+                    style={
+                      {
+                        ['--ad-h' as string]: `${Math.round(6 + ((v - mn) / span) * 22)}px`,
+                      } as React.CSSProperties
+                    }
                   />
                 ));
               })()}
@@ -358,7 +361,7 @@ export function HubGripTab({ H }: { H: any }) {
               />
             </AdField>
             <AdChip active={attOk} tone={attOk ? 'green' : 'red'} onClick={() => setAttOk((v: boolean) => !v)}>
-              {attOk ? armL('✓ взята') : armL('✗ сорвана')}
+              {attOk ? armL('взята') : armL('сорвана')}
             </AdChip>
             <AdBtn
               variant="dark"
@@ -372,7 +375,7 @@ export function HubGripTab({ H }: { H: any }) {
                 }
               }}
             >
-              {armL('💾 Попытку')}
+              {armL('Попытку')}
             </AdBtn>
             {attHistP0.length > 0 && (
               <span className="ad-muted">
@@ -381,14 +384,14 @@ export function HubGripTab({ H }: { H: any }) {
                   .slice(-5)
                   .map(
                     (h: any) =>
-                      `${h.weightKg}${h.success ? '✓' : '✗'} ${h.wrPct}% ${armL(platformRefLabel(h.implement || 'rolling_thunder'))}`,
+                      `${h.weightKg}${h.success ? '' : '×'} ${h.wrPct}% ${armL(platformRefLabel(h.implement || 'rolling_thunder'))}`,
                   )
                   .join(' · ')}
               </span>
             )}
           </div>
         </AdSec>
-        <AdSec title={armL('📟 Приборы — VBT')} collapsible defaultOpen={false} summary={armL('скорость · пороги')}>
+        <AdSec title={armL('Приборы — VBT')} collapsible defaultOpen={false} summary={armL('скорость · пороги')}>
           <AdSec title="VBT">
             <div className="ad-muted">
               {armL(vbt.advice)} {vbt.e1RM ? armL(`· e1RM ${vbt.e1RM}кг`) : ''} · {armL('зона')}{' '}
@@ -416,9 +419,11 @@ export function HubGripTab({ H }: { H: any }) {
                 </div>
                 <div className="ad-volbar" aria-hidden>
                   <span
-                    style={{
-                      width: `${Math.max(0, Math.min(100, Math.round((vbt.velocityLossPct / Math.max(1, vbtThP0.stopPct)) * 100)))}%`,
-                    }}
+                    style={
+                      {
+                        ['--ad-w' as string]: `${Math.max(0, Math.min(100, Math.round((vbt.velocityLossPct / Math.max(1, vbtThP0.stopPct)) * 100)))}%`,
+                      } as React.CSSProperties
+                    }
                   />
                 </div>
               </div>
@@ -512,7 +517,7 @@ export function HubGripTab({ H }: { H: any }) {
             onClick={() => toggleWeakPoint('contain_fingers')}
           >
             {state.weakPoints.includes('contain_fingers')
-              ? armL(`✓ ${armL(wpLabelShort('contain_fingers'))} выбрана`)
+              ? armL(`${armL(wpLabelShort('contain_fingers'))} выбрана`)
               : armL(`+ Добавить ${armL(wpLabelShort('contain_fingers'))}`)}
           </AdChip>
         </AdBanner>
@@ -528,20 +533,6 @@ export function HubGripTab({ H }: { H: any }) {
 
 /** Сколько кадров сэмплируем из видео: 8–12 хватает на диапазон углов, WebView не греется. */
 const POSE_SAMPLE_FRAMES = 10;
-
-/** Визуально скрытый file-input: открывается кнопкой, остаётся в DOM для тестов/WebView.
- *  Без inline overflow:hidden/nowrap (APK-guard) — обрезаем через clip/clip-path. */
-const VISUALLY_HIDDEN: React.CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  margin: -1,
-  padding: 0,
-  border: 0,
-  opacity: 0,
-  clip: 'rect(0 0 0 0)',
-  clipPath: 'inset(50%)',
-};
 
 /** «min–max°» для одного сустава; нет валидных кадров → «—», без выдуманных градусов. */
 function fmtPoseRange(s: ArmPoseJointStats): string {
@@ -672,7 +663,7 @@ export function ArmPoseVideoCard({
 
   return (
     <AdSec
-      title={armL('🎥 Видео → углы плеча/локтя/кисти')}
+      title={armL('Видео → углы плеча/локтя/кисти')}
       hint={armL(
         `${POSE_SAMPLE_FRAMES} кадров → модель позы → диапазон и медиана; 180° = рука прямая (угол разгибания), не путать с полем «Локоть°» (сгибание 90–120); 2D-проекция — ориентир, а не диагноз`,
       )}
@@ -686,7 +677,7 @@ export function ArmPoseVideoCard({
         data-arm="pose-pick"
         tabIndex={-1}
         aria-hidden="true"
-        style={VISUALLY_HIDDEN}
+        className="arm-sr-file"
         onChange={(e) => {
           pickFile(e.target.files?.[0]);
           e.target.value = '';
@@ -699,38 +690,24 @@ export function ArmPoseVideoCard({
         aria-label={armL('Выбрать видео для разбора углов')}
         onClick={() => fileRef.current?.click()}
       >
-        {armL('🎬 Выбрать видео')}
+        <Icon name="camera" size={16} />
+        {armL('Выбрать видео')}
       </AdBtn>
       {src ? (
-        <video
-          ref={videoRef}
-          src={src}
-          data-arm="pose-el"
-          playsInline
-          muted
-          controls
-          style={{
-            width: '100%',
-            maxHeight: 220,
-            marginTop: 8,
-            borderRadius: 12,
-            background: 'var(--ad-video-bg)',
-            objectFit: 'contain',
-          }}
-        />
+        <video ref={videoRef} src={src} data-arm="pose-el" playsInline muted controls className="ad-pose-video" />
       ) : null}
-      <div style={{ marginTop: 8 }}>
+      <div className="arm-mt-8">
         <AdBtn data-arm="pose-analyze" disabled={busy || !src} onClick={analyze}>
-          {busy ? armL('⏳ Анализ кадров…') : armL('Анализировать углы')}
+          {busy ? armL('Анализ кадров…') : armL('Анализировать углы')}
         </AdBtn>
       </div>
       {msg ? (
-        <div role="status" data-arm="pose-status" className="ad-muted" style={{ marginTop: 8 }}>
+        <div role="status" data-arm="pose-status" className="ad-muted arm-mt-8">
           {armL(msg)}
         </div>
       ) : null}
       {summary && summary.n > 0 ? (
-        <div data-arm="pose-result" className="ad-list" style={{ marginTop: 8 }}>
+        <div data-arm="pose-result" className="ad-list arm-mt-8">
           <div className="ad-kv">
             <span>{armL('Локоть L')}</span>
             <span>{fmtPoseRange(summary.left.elbow)}</span>
@@ -787,7 +764,7 @@ export function HubWristTab({ H }: { H: any }) {
   return (
     <div>
       <div className="ad-sec-t" data-arm="wrist-params-head">
-        {armL('📥 Замеры — углы РУ/РА/кисти')}
+        {armL('Замеры — углы РУ/РА/кисти')}
       </div>
       <AdGrid cols="auto">
         <AdField label={armL('Локоть°')}>
@@ -837,11 +814,9 @@ export function HubWristTab({ H }: { H: any }) {
         <b>
           {armL('РУ:')} {angles.elbowDeg}° · {armL(HUB_DIRECTION_RU[angles.direction] || angles.direction)}{' '}
           {armL('· пронация')} {angles.pronDeg}
-          {armL('° супинация')} {angles.supDeg}° · {anglesVerified ? armL('✓ верифицировано') : armL('○ ручной ввод')}
+          {armL('° супинация')} {angles.supDeg}° · {anglesVerified ? armL('верифицировано') : armL('○ ручной ввод')}
         </b>
-        <div>
-          {angleValid.valid ? armL('✓ В допуске') : angleValid.warnings.map((w: string) => armL(w)).join(' · ')}
-        </div>
+        <div>{angleValid.valid ? armL('В допуске') : angleValid.warnings.map((w: string) => armL(w)).join(' · ')}</div>
         <div>
           {armL('Рекомендация для')} {armL(HUB_TECHNIQUE_RU[state.technique] || state.technique)}: {recAngles.elbowDeg}°{' '}
           {armL(HUB_DIRECTION_RU[recAngles.direction] || recAngles.direction)}
@@ -861,7 +836,7 @@ export function HubWristTab({ H }: { H: any }) {
       )}
       <VideoHubLinkCard
         sport="arm"
-        title={armL('📹 Видео-разбор углов → Видео-хаб PRO')}
+        title={armL('Видео-разбор углов → Видео-хаб PRO')}
         subtitle={armL('Все углы (плечо/локоть/кисть), скорость и траектория — в едином видео-инструменте')}
         returnTab="arm_diagnostics_hub"
         returnLabel={armL('Арм-диагностику')}
@@ -870,7 +845,7 @@ export function HubWristTab({ H }: { H: any }) {
         }}
       />
       <AdSec
-        title={armL('🎯 12 мёртвых точек (1–3)')}
+        title={armL('12 мёртвых точек (1–3)')}
         hint={armL(
           `Группы Кисть/Ротация/Давление · техника ${armL(HUB_TECHNIQUE_RU[state.technique] || state.technique)} · до 3`,
         )}
@@ -880,7 +855,8 @@ export function HubWristTab({ H }: { H: any }) {
           {WEAK_GROUPS.map((g) => (
             <div key={g.title}>
               <div className="ad-muted">
-                {armL(g.title)} {g.title === 'Кисть' ? '🤚' : g.title === 'Ротация' ? '🔄' : '💥'}
+                {armL(g.title)}{' '}
+                <Icon name={g.title === 'Кисть' ? 'move' : g.title === 'Ротация' ? 'refresh' : 'target'} size={14} />
               </div>
               <div className="ad-chips">
                 {g.points.map((wp) => {
@@ -914,7 +890,8 @@ export function HubWristTab({ H }: { H: any }) {
           </span>
           {state.weakPoints.length > 0 && (
             <AdChip active={false} onClick={clearWeakPoints}>
-              {armL('✕ Сбросить')}
+              <Icon name="x" size={14} />
+              {armL('Сбросить')}
             </AdChip>
           )}
           <span className="ad-muted">
@@ -945,7 +922,13 @@ export function HubWristTab({ H }: { H: any }) {
                     </span>
                     <span className="ad-tag ad-angle">
                       {c.angleRangeDeg[0]}-{c.angleRangeDeg[1]}° {armL(c.keyJoint)}{' '}
-                      {valid === null ? armL('• угол н/п — контроль по технике') : valid ? '✅' : armL('⚠ вне')}
+                      {valid === null ? (
+                        armL('• угол н/п — контроль по технике')
+                      ) : valid ? (
+                        <Icon name="checkCircle" size={14} />
+                      ) : (
+                        armL('вне')
+                      )}
                     </span>
                     <span className="ad-muted">
                       {c.technique.map((t: string) => armL(HUB_TECHNIQUE_RU[t] || t)).join('/')} ·{' '}

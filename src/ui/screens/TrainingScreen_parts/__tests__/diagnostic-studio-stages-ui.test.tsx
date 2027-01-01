@@ -236,7 +236,9 @@ describe('Студия диагностики: рельс этапов, пане
     window.addEventListener('training-open-tab', onOpen);
     const { container } = render(<DiagnosticStudioHub initialMode="bb" initialStage="technique" />);
     await waitFor(() => expect(container.querySelector('[data-diag-tech="1"]')).toBeTruthy());
-    expect(container.querySelectorAll('.ds-tech-step')).toHaveLength(4);
+    expect(container.querySelectorAll('.dg-tech-step')).toHaveLength(4);
+    expect(container.querySelector('.dg-stage-panel')).toBeTruthy();
+    expect(container.querySelector('.dg-rail')).toBeTruthy();
     expect(container.querySelector('[data-diag-tech="1"]')?.textContent).toContain('Локти разведены');
     // CV-помощник — существующая видео-лаборатория через deep-link, не диагноз
     fireEvent.click(container.querySelector('[data-diag-tech-action="video"]') as Element);

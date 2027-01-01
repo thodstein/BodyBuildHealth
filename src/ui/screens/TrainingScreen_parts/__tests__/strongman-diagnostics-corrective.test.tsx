@@ -110,10 +110,12 @@ describe('StrongmanDiagnosticsHub corrective + top nav', () => {
     const { container } = render(<StrongmanDiagnosticsHub />);
     fireEvent.click(await screen.findByText(/Жим\/лог: старт/));
     fireEvent.click(container.querySelector('[data-sm="top-tab-correction"]')!);
-    const stars = await screen.findAllByText('☆');
+    const stars = container.querySelectorAll('[data-sm="corr-star"]');
     expect(stars.length).toBeGreaterThan(0);
-    fireEvent.click(stars[0]);
-    await waitFor(() => expect(screen.getAllByText('⭐').length).toBeGreaterThan(0));
+    fireEvent.click(stars[0] as HTMLElement);
+    await waitFor(() =>
+      expect((container.querySelector('[data-sm="corr-star"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true'),
+    );
     expect(localStorage.getItem('he_sm_preferred_corr_v1')).toContain('sm_log');
     const btn = await screen.findByText(/Коррекцию в Стронг/);
     fireEvent.click(btn);
@@ -165,7 +167,7 @@ describe('StrongmanDiagnosticsHub corrective + top nav', () => {
       expect(document.body.querySelector('[data-sm="bridge-preview"]')!.textContent).toMatch(/Фазы: /),
     );
     const t = document.body.querySelector('[data-sm="bridge-preview"]')!.textContent || '';
-    expect(t).toMatch(/Предпочтения \(⭐\): /);
+    expect(t).toMatch(/Предпочтения: /);
     expect(t).toMatch(/Сессия: /);
     expect(t).toMatch(/Блок: \d+ нед/);
   });
@@ -188,7 +190,7 @@ describe('StrongmanDiagnosticsHub corrective + top nav', () => {
     });
     localStorage.setItem('he_workout_log_v2', JSON.stringify([sess(ago(40), 'a', 200), sess(ago(3), 'b', 150)]));
     const { container } = render(<StrongmanDiagnosticsHub />);
-    expect(container.textContent).toContain('📓 Дневник:');
+    expect(container.textContent).toContain('Дневник:');
   });
   it('ROUND-10: превью моста честно помечает фазу без вариантов под фильтр зала', async () => {
     const { container } = render(<StrongmanDiagnosticsHub />);
@@ -236,6 +238,11 @@ describe('хаб стронга: каркас и визуал 1-в-1 с ТА', (
       path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'StrongmanDiagnosticsHub.tsx'),
       'utf-8',
     );
+  const SM_CSS = (): string =>
+    fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'strongman-diag-lab.css'),
+      'utf-8',
+    );
 
   it('каркас 1-в-1 с ТА: герой → ряд табов + «Применить» → контент → настройки недели/года → нижний ряд (без своего фона)', () => {
     const { container } = render(<StrongmanDiagnosticsHub />);
@@ -244,7 +251,8 @@ describe('хаб стронга: каркас и визуал 1-в-1 с ТА', (
     // 2 — ряд табов, «Применить» В ТОМ ЖЕ ряду (marginLeft:auto — как в ТА)
     const nav = container.querySelector('[data-sm="top-nav"]')!;
     expect(nav.querySelector('[data-sm="top-apply"]')).toBeTruthy();
-    expect(HUB_SRC()).toMatch(/data-sm="top-apply"[\s\S]{0,220}marginLeft: 'auto'/);
+    expect(HUB_SRC()).toMatch(/data-sm="top-apply"[\s\S]{0,220}sm-apply/);
+    expect(SM_CSS()).toMatch(/\.sm-apply \{[^}]*margin-left: auto/);
     // 3 — в ТА НЕТ отдельного заголовка «Итог»: настройки недели/года идут своей секцией
     expect(container.querySelector('[data-sm="year-settings"]')).toBeTruthy();
     expect(container.querySelector('[data-sm="result-head"]')).toBeNull();
@@ -262,79 +270,55 @@ describe('хаб стронга: каркас и визуал 1-в-1 с ТА', (
     ]) {
       expect(bar.querySelector(`[data-sm="${hook}"]`), hook).toBeTruthy();
     }
-    // НИЗ = обычный flex-ряд: в ТА у него НЕТ своего фона/кромки (паритет, а не «своя панель»)
-    const barSrc = HUB_SRC().slice(
-      HUB_SRC().indexOf('data-sm="action-bar"'),
-      HUB_SRC().indexOf('data-sm="apply-bottom"'),
-    );
-    expect(barSrc).not.toMatch(/background/);
-    expect(barSrc).not.toMatch(/border:/);
+    // НИЗ = обычный flex-ряд: в v2 у него НЕТ своего фона/кромки (стили в strongman-diag-lab.css)
+    expect(SM_CSS()).toMatch(/\.sm-actionbar \{[^}]*display: flex/);
+    expect(SM_CSS()).not.toMatch(/\.sm-actionbar \{[^}]*background/);
+    expect(SM_CSS()).not.toMatch(/\.sm-actionbar \{[^}]*border/);
     // панель — последняя значимая секция (ниже только счётчик хранилища и закрытие корня)
     expect(bar.nextElementSibling?.getAttribute('data-sm')).toBeNull();
   });
 
-  it('визуал Blackline Lab: .dl-hero/.dl-tabs/.dl-panel, единый lime-акцент, без синего градиента в шапке и вкладках', () => {
+  it('визуал v2: sm-классы хаба, v2-токены, без legacy .dl-*, градиентов и инлайн-стилей', () => {
     const src = HUB_SRC();
     expect(src).toContain("import './strongman-diag-lab.css'");
-    expect(src).toContain('className="dl-hero sm-hero"');
-    expect(src).toContain('className="dl-tabs sm-tabs"');
-    expect(src).toContain("className={`dl-tab${activeTab ? ' is-active' : ''}`}");
-    expect(src).toContain('dl-panel sm-nav-panel');
-    expect(src).toContain('dl-panel sm-tab-panel');
-    expect(src).toContain('className="dl-actionbar sm-actionbar"');
-    expect(src).toContain('dl-section-title sm-section-title');
-    // Верхние «Применить» — лабораторная кнопка, а не старый синий градиент.
-    expect(src).toMatch(/data-sm="top-apply"[\s\S]{0,220}dl-btn dl-btn--primary/);
-    expect(src).toMatch(/data-sm="apply-bottom"[\s\S]{0,160}dl-btn dl-btn--primary/);
-    expect(src).not.toMatch(/data-sm="top-apply"[\s\S]{0,220}linear-gradient\(135deg,#3b82f6,#a855f7\)/);
-    expect(src).not.toMatch(/data-sm="apply-bottom"[\s\S]{0,220}linear-gradient\(135deg,#3b82f6,#a855f7\)/);
-    // Шапка и лента вкладок не содержат старых синих hex.
+    expect(src).toContain('sm-hero');
+    expect(src).toContain('sm-tabs');
+    expect(src).toContain("className={`sm-tab${activeTab ? ' is-active' : ''}`}");
+    expect(src).toContain('sm-nav-panel');
+    expect(src).toContain('sm-tab-panel');
+    expect(src).toContain('sm-actionbar');
+    expect(src).toContain('sm-section-title');
+    expect(src).toContain('sm-btn sm-btn--primary sm-apply');
+    expect(src).not.toMatch(/linear-gradient/);
+    expect(src).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    expect(src).not.toMatch(/var\(--dl-/);
+    expect(src).not.toMatch(/\sstyle=/);
     const chrome = src.slice(src.indexOf('data-sm="hero"'), src.indexOf('data-sm="top-nav"'));
     expect(chrome).not.toMatch(/#3b82f6|#a855f7|#0a1629|#1f3a5f/);
-    const css = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'strongman-diag-lab.css'),
-      'utf-8',
-    );
+    const css = SM_CSS();
     expect(css).toContain('.diag-studio .ds-workspace .train-strongdiag');
     expect(css).not.toMatch(/#00e68a|#c9f73a/i);
   });
 
-  it('полный хром Blackline Lab: legacy-палитра перекрыта scoped CSS, статусная семантика сохранена', () => {
+  it('полный хром v2: без legacy-палитры, !important и raw-hex; статусная семантика на токенах', () => {
     const src = HUB_SRC();
-    const css = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'strongman-diag-lab.css'),
-      'utf-8',
-    );
-    // 1) служебные шиты/тумблеры с прежними inline-цветами перекрываются scoped-слоем.
-    expect(css).toContain("[style*='rgb(10, 22, 41)']");
-    expect(css).toContain("[style*='rgb(31, 58, 95)']");
-    expect(css).toContain("[style*='background: rgba(59, 130, 246']");
-    expect(css).toContain("[style*='color: rgb(59, 130, 246)']");
-    expect(css).toContain('var(--dl-panel-2)');
-    expect(css).toContain('var(--dl-line)');
-    // 2) старые не-TA градиенты кнопок не вернулись.
     for (const g of ['#f59e0b,#ef4444', '#a855f7,#6366f1', '#16a34a,#30d158', '#0a84ff,#30d158']) {
       expect(src, g).not.toContain(g);
     }
-    // 3) статусная семантика inline-цветов перекрыта общим lab-слоем и берёт тематические --ss-* токены.
-    const labCss = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'DiagnosticLab.css'),
-      'utf-8',
-    );
-    expect(css).toMatch(/--dl-accent/);
-    expect(css).toMatch(/--dl-ok|--dl-warn|--dl-danger/);
-    for (const c of ['rgb(34, 197, 94)', 'rgb(245, 158, 11)', 'rgb(239, 68, 68)']) {
-      expect(labCss).toContain(`[style*='color: ${c}']`);
-    }
-    expect(labCss).toContain('--dl-ok: var(--ss-success');
-    expect(labCss).toContain('--dl-warn: var(--ss-warn');
-    expect(labCss).toContain('--dl-info: var(--ss-info');
+    const css = SM_CSS();
+    expect(css).not.toContain('!important');
+    expect(css).not.toMatch(/gradient\(/);
+    expect(css).not.toMatch(/--dl-/);
+    expect(css).not.toMatch(/\[style\*=/);
+    const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(noComments).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).toMatch(/var\(--surface-1\)/);
+    expect(css).toMatch(/var\(--ok\)/);
     expect(css).toContain('@keyframes strongmanDiagFade');
     expect(css).not.toContain('@keyframes hubFade');
-    // 4) новые секции используют единые лабораторные заголовки и панели.
-    const sectionTitles = (src.match(/dl-section-title/g) || []).length;
+    const sectionTitles = (src.match(/sm-section-title/g) || []).length;
     expect(sectionTitles).toBeGreaterThanOrEqual(6);
-    expect(src).toContain('dl-panel sm-summary-panel');
+    expect(src).toContain('sm-summary-panel');
   });
 
   it('видео в стронге: ручные замеры остались, Kinovea-импорт удалён (2026-09-27)', () => {

@@ -19,15 +19,17 @@ import { scoreLabel } from '../../../engines/arm/arm-scoring.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
-import { armL, useArmLang } from '../../../data/arm-i18n';
+import { Icon } from '../../kit/Icon';
+import { useArmLang } from '../../../data/arm-i18n';
 
-/* Blackline Lab: герой хаба — компактная лабораторная шапка (.dl-hero),
- * палитра/радиусы/токены — arm-diag-lab.css (scoped под .diag-studio .ds-workspace).
+/* Training Ledger v2: герой хаба — компактная шапка (.arm-hero),
+ * палитра/радиусы/токены — arm-diag-lab.css (scoped под студию диагностики).
  * Строки, data-arm-хуки и aria — 1-в-1 прежние. */
-const HUB_SECTION_GAP: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 };
 import {
   LEVEL_OPTS,
   TAB_DEFS,
+  ARM_INJECT_OK_RE,
+  armL,
   benchLevelRu,
   wpLabelShort,
   muscleRu,
@@ -55,25 +57,25 @@ export function HubHead({ H }: { H: any }) {
   const teen = state.ageBand === 'teen';
   const pressBeginner = state.level === 'beginner' && state.technique === 'press';
   return (
-    <div className="dl-hero arm-hero" data-tone="amber" data-arm="hub-head">
-      <div className="dl-hero-top">
-        <div className="dl-hero-icon" aria-hidden>
-          🤝
+    <div className="arm-hero" data-tone="amber" data-arm="hub-head">
+      <div className="arm-hero-top">
+        <div className="arm-hero-ic" aria-hidden>
+          <Icon name="kettlebell" size={22} />
         </div>
-        <div className="dl-hero-copy">
-          <div className="dl-eyebrow">{armL('АРМ · ДИАГНОСТИКА')}</div>
-          <h2 className="dl-title">{armL('Арм-диагностика — хаб движения PRO')}</h2>
-          <p className="dl-desc">
+        <div className="arm-hero-copy">
+          <div className="arm-eyebrow">{armL('АРМ · ДИАГНОСТИКА')}</div>
+          <div className="arm-hero-title" role="heading" aria-level={2}>{armL('Арм-диагностика — хаб движения PRO')}</div>
+          <p className="arm-hero-desc">
             {armL(
               '6 вкладок: хват · сила · кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры, VBT, F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR',
             )}
           </p>
         </div>
-        <div className="dl-hero-side arm-hero-side">
+        <div className="arm-hero-side">
           <div className="arm-hero-stat">
             {hasWeak ? (
               <>
-                <span className="dl-score-sub">{armL('БАЛАНС')}</span>
+                <span className="arm-score-sub">{armL('БАЛАНС')}</span>
                 <b className="arm-hero-stat-v">
                   {state.weakPoints.length
                     ? state.weakPoints.map((wp: string) => armL(wpLabelShort(wp))).join(', ')
@@ -103,7 +105,7 @@ export function HubHead({ H }: { H: any }) {
                     : 'var(--ad-red)';
               const circ = 2 * Math.PI * 15;
               return (
-                <div className="dl-score" data-arm="hub-score">
+                <div className="arm-score" data-arm="hub-score">
                   <span className="ad-score-ring" data-level={scoring.level} aria-hidden>
                     <svg
                       width="68"
@@ -129,7 +131,7 @@ export function HubHead({ H }: { H: any }) {
                       </text>
                     </svg>
                   </span>
-                  <span className="dl-score-sub">
+                  <span className="arm-score-sub">
                     {armL(scoreLabel(scoring.score))} · v{Math.round(scoring.verification * 100)}%
                   </span>
                   {scoring.floors.length > 0 && <div className="ad-tip">{armL(scoring.floors[0])}</div>}
@@ -138,7 +140,7 @@ export function HubHead({ H }: { H: any }) {
             })()}
         </div>
       </div>
-      <div className="dl-chips" data-arm="hub-tags">
+      <div className="ad-chips" data-arm="hub-tags">
         <span className="ad-tag">
           {armL('Стол')} {(report.tableRatio * 100).toFixed(0)}
           {armL('% (3/2/1) · Сухожилия')} {report.tendonLoad ?? '—'}/{report.tendonLimit ?? '—'} · WAF {weightClassAuto}
@@ -157,7 +159,7 @@ export function HubHead({ H }: { H: any }) {
       <HubControls H={H} />
       {teen && (
         <AdBanner tone="bad">
-          <b>{armL('⚠ 14–15 лет: зона отрыва медиального надмыщелка')}</b>
+          <b>{armL('14–15 лет: зона отрыва медиального надмыщелка')}</b>
           <div>
             {armL(
               'Резкая тяга сгибателей-пронаторов отрывает апофиз роста — боковое давление, спарринги и максимумы запрещены, только техника/ОФП + врач. Это скрининг, не диагноз.',
@@ -167,7 +169,7 @@ export function HubHead({ H }: { H: any }) {
       )}
       {pressBeginner && (
         <AdBanner tone="warn">
-          <b>{armL('⚠ Новичкам пресс опасен')}</b>
+          <b>{armL('Новичкам пресс опасен')}</b>
           <div>
             {armL('Тендоны локтя рвутся от пресса из невыгодной позиции — только из нейтрали, начни с хука/топролла.')}
           </div>
@@ -178,16 +180,19 @@ export function HubHead({ H }: { H: any }) {
           <span className="arm-usage-chev" aria-hidden>
             ▸
           </span>
-          <span className="arm-usage-title">{armL('ℹ️ Как пользоваться')}</span>
+          <span className="arm-usage-title">
+            <Icon name="info" size={16} />
+            {armL('Как пользоваться')}
+          </span>
           <span className="arm-usage-meta">{armL('4 шага до плана')}</span>
         </summary>
-        <div className="dl-callout arm-usage-body">
+        <div className="arm-callout arm-usage-body">
           <div>
             <b>{armL('1 Тело')}</b> {armL('— вес, хват (RT/Axle/Pinch), VBT ·')} <b>{armL('2 Точки')}</b>{' '}
             {armL('— 1–3 мёртвые точки из 12 (подсветка ● = для твоей техники) ·')} <b>{armL('3 Тесты')}</b>{' '}
             {armL('— 4 теста F/t + левая/правая + стол/шкала ·')} <b>{armL('4 План')}</b>{' '}
             {armL(
-              '— причины → топ-3 → «💉 Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по позе даёт диапазон углов, но не подсказывает точки.',
+              '— причины → топ-3 → «Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по позе даёт диапазон углов, но не подсказывает точки.',
             )}
           </div>
         </div>
@@ -209,8 +214,8 @@ export function HubControls({ H }: { H: any }) {
   const teenSuffix = state.ageBand === 'teen' ? ' · 14–15' : '';
   const summaryText = armL(`${levelLabel} · ${techLabel} · ${state.bwKg || '—'} кг · ${sexLetter}${teenSuffix}`);
   return (
-    <AdSec title={armL('🧭 Параметры атлета')} hook="hub-params" collapsible defaultOpen={false} summary={summaryText}>
-      <div style={HUB_SECTION_GAP}>
+    <AdSec title={armL('Параметры атлета')} hook="hub-params" collapsible defaultOpen={false} summary={summaryText}>
+      <div className="ad-hub-stack">
         <div>
           <div className="ad-fl">{armL('Уровень')}</div>
           <div className="ad-chips">
@@ -387,7 +392,7 @@ export function HubOutput({ H }: { H: any }) {
   const { report, diag, state } = H;
   return (
     <>
-      <AdSec title={armL('🔬 Диагностика — мёртвые точки (12) + сустав/сухожилие')}>
+      <AdSec title={armL('Диагностика — мёртвые точки (12) + сустав/сухожилие')}>
         <div className="ad-muted">
           {report.findings
             .slice(0, 3)
@@ -404,19 +409,7 @@ export function HubOutput({ H }: { H: any }) {
         {report.findings.length > 3 && (
           <div className="ad-sec">
             {report.findings.map((f: any, i: number) => (
-              <div
-                key={i}
-                className="ad-finding"
-                data-level={f.level}
-                style={{
-                  color:
-                    f.level === 'critical'
-                      ? 'var(--ad-red)'
-                      : f.level === 'warn'
-                        ? 'var(--ad-amber)'
-                        : 'var(--ad-green)',
-                }}
-              >
+              <div key={i} className="ad-finding" data-level={f.level}>
                 • {armL(f.text)} {f.level !== 'ok' ? '(' + armL(findingLevelRu(f.level)) + ')' : ''}
               </div>
             ))}
@@ -427,7 +420,7 @@ export function HubOutput({ H }: { H: any }) {
             {armL('Биомех-карточки (')}
             {(diag as any).biomechCards.length}:{' '}
             {(diag as any).biomechCards.map((c: any) => armL(wpLabelShort(c.weakPoint))).join(', ')}
-            {armL(') — полностью во вкладке «🤚 Кисть/Ротация» (углы + коррекции + VBT-пороги), здесь не дублируем.')}
+            {armL(') — полностью во вкладке «Кисть/Ротация» (углы + коррекции + VBT-пороги), здесь не дублируем.')}
           </div>
         ) : diag.priorities.length === 0 ? (
           <div className="ad-muted">
@@ -550,10 +543,10 @@ export function HubP0Panel({ H }: { H: any }) {
   return (
     <>
       <AdSec
-        title={armL('🚨 Red-flags — скрининг перед тестами')}
+        title={armL('Red-flags — скрининг перед тестами')}
         collapsible
         defaultOpen={false}
-        summary={redFlags.length ? `🔴 ${redFlags.length}` : armL('проверь себя')}
+        summary={redFlags.length ? `${redFlags.length}` : armL('проверь себя')}
       >
         <div className="ad-chips" data-arm="red-flags">
           {RED_FLAGS.map((f) => (
@@ -564,14 +557,13 @@ export function HubP0Panel({ H }: { H: any }) {
         </div>
         {redFlagsError && (
           <div className="ad-tip" data-arm="redflags-save-error" role="status">
-            {armL('⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
+            {armL('Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
           </div>
         )}
         {redFlags.length > 0 ? (
           <AdBanner tone="bad">
             <b>
-              {armL('🔴 Стоп:')}{' '}
-              {redFlags.map((id) => armL(RED_FLAGS.find((f) => f.id === id)?.label || '')).join(', ')}
+              {armL('Стоп:')} {redFlags.map((id) => armL(RED_FLAGS.find((f) => f.id === id)?.label || '')).join(', ')}
             </b>
             <div>
               {armL(
@@ -586,15 +578,15 @@ export function HubP0Panel({ H }: { H: any }) {
           <div className="ad-muted">{armL('Ничего из списка? Можно тестироваться. Скрининг, не диагноз.')}</div>
         )}
       </AdSec>
-      <AdSec title={armL('🧬 P0 PRO — план → причины → топ-3 → спец-блок → инъекция')}>
+      <AdSec title={armL('P0 PRO — план → причины → топ-3 → спец-блок → инъекция')}>
         <div className="ad-muted">
           {armAudit
             ? armAuditText(armAudit)
             : armL('Нет плана арм — собери в Арм-конструкторе; причины и топ-3 работают и без плана')}
-          {armWorst ? armL(` · 🎯 худшая из выбранных: ${armL(wpLabelShort(armWorst))}`) : ''}
+          {armWorst ? armL(` · худшая из выбранных: ${armL(wpLabelShort(armWorst))}`) : ''}
         </div>
         {armAudit && (
-          <div data-arm="arm-coverage" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+          <div data-arm="arm-coverage">
             {ARM_WEAK_POINTS.map((wp: ArmWeakPoint) => {
               const sets = armAudit.byPoint[wp]?.sets ?? 0;
               const worst = armWorst === wp;
@@ -613,29 +605,6 @@ export function HubP0Panel({ H }: { H: any }) {
                   onClick={() => toggleWeakPoint(wp)}
                   data-covered={sets > 0 ? 'true' : 'false'}
                   data-worst={worst ? 'true' : 'false'}
-                  style={{
-                    background: worst
-                      ? 'var(--dl-danger-soft, rgba(239,68,68,0.12))'
-                      : sets > 0
-                        ? 'var(--dl-ok-soft, rgba(34,197,94,0.10))'
-                        : isSel
-                          ? 'var(--dl-accent-soft, var(--accent-soft))'
-                          : 'var(--dl-panel-3, rgba(255,255,255,0.04))',
-                    border: `1px solid ${
-                      worst
-                        ? 'var(--dl-danger, rgba(239,68,68,0.35))'
-                        : sets > 0
-                          ? 'var(--dl-ok, rgba(34,197,94,0.25))'
-                          : isSel
-                            ? 'var(--dl-accent-line, var(--accent-line))'
-                            : 'var(--dl-line, var(--ad-edge))'
-                    }`,
-                    color: worst
-                      ? 'var(--dl-danger, var(--ad-red))'
-                      : sets > 0
-                        ? 'var(--dl-ok, var(--ad-green))'
-                        : 'var(--dl-fg, var(--ad-text))',
-                  }}
                 >
                   {label} {sets}
                 </button>
@@ -671,7 +640,11 @@ export function HubP0Panel({ H }: { H: any }) {
                   </div>
                   {cause && (
                     <div className="ad-volbar" aria-hidden>
-                      <span style={{ width: `${Math.round(cause.confidence * 100)}%` }} />
+                      <span
+                        style={
+                          { ['--ad-w' as string]: `${Math.round(cause.confidence * 100)}%` } as React.CSSProperties
+                        }
+                      />
                     </div>
                   )}
                   {cause && (
@@ -694,11 +667,11 @@ export function HubP0Panel({ H }: { H: any }) {
           {armSpecP0 ? armSpecWaveText(armSpecP0) : ''}
           {diaryTrendsP0.length
             ? armL(
-                ` · 📊 дневник: ${diaryTrendsP0
+                ` · дневник: ${diaryTrendsP0
                   .map((t: any) => `${armL(muscleRu(t.muscle))} ${t.deltaPct}% (${armL(diaryStatusRu(t.status))})`)
                   .join(', ')}`,
               )
-            : armL(' · 📊 дневник: нет e1RM-тренда (нужны сессии 28-56д)')}
+            : armL(' · дневник: нет e1RM-тренда (нужны сессии 28-56д)')}
           {diarySuggestP0.length
             ? armL(` → подсказка: ${diarySuggestP0.map((wp: string) => armL(wpLabelShort(wp))).join(', ')}`)
             : ''}
@@ -709,7 +682,7 @@ export function HubP0Panel({ H }: { H: any }) {
           </AdField>
           {armWorst && !state.weakPoints.includes(armWorst as any) && (
             <AdBtn variant="amber" data-arm="arm-worst" onClick={() => toggleWeakPoint(armWorst as any)}>
-              {armL('🎯 Худшая в плане:')} {armL(wpLabelShort(armWorst))} {armL('→ разобрать')}
+              {armL('Худшая в плане:')} {armL(wpLabelShort(armWorst))} {armL('→ разобрать')}
             </AdBtn>
           )}
           {diarySuggestP0.length > 0 && (
@@ -720,7 +693,7 @@ export function HubP0Panel({ H }: { H: any }) {
                   if (!state.weakPoints.includes(p as any)) toggleWeakPoint(p as any);
               }}
             >
-              {armL('📊 Дневник → в слабые (')}
+              {armL('Дневник → в слабые (')}
               {diarySuggestP0
                 .slice(0, 3)
                 .map((wp: string) => armL(wpLabelShort(wp)))
@@ -729,16 +702,14 @@ export function HubP0Panel({ H }: { H: any }) {
             </AdBtn>
           )}
           <AdBtn variant="primary" block hero onClick={handleInjectP0}>
-            {armL('💉 Вставить коррекции в план (')}
+            {armL('Вставить коррекции в план (')}
             {state.weakPoints.length || 0})
           </AdBtn>
           {criticalSideP0 && (
-            <span className="ad-tip">{armL('🔴 критично — боковое давление только ремень/изометрия')}</span>
+            <span className="ad-tip">{armL('критично — боковое давление только ремень/изометрия')}</span>
           )}
         </div>
-        {injectMsg && (
-          <AdBanner tone={injectMsg.startsWith('✓') || injectMsg.startsWith('↩') ? 'ok' : 'warn'}>{injectMsg}</AdBanner>
-        )}
+        {injectMsg && <AdBanner tone={ARM_INJECT_OK_RE.test(injectMsg) ? 'ok' : 'warn'}>{injectMsg}</AdBanner>}
       </AdSec>
     </>
   );
@@ -753,9 +724,10 @@ export function HubTabNext({ H }: { H: any }) {
   );
   const next = TAB_DEFS[(idx + 1) % TAB_DEFS.length];
   return (
-    <div style={{ marginTop: 8 }}>
+    <div className="arm-next-step">
       <AdBtn variant="ghost" block aria-label={armL('Следующий шаг диагностики')} onClick={() => setTab(next.id)}>
-        {armL('Шаг')} {idx + 1} {armL('из')} {TAB_DEFS.length} {armL('· Далее:')} {next.icon} {armL(next.label)} →
+        {armL('Шаг')} {idx + 1} {armL('из')} {TAB_DEFS.length} {armL('· Далее:')} <Icon name={next.icon} size={16} />{' '}
+        {armL(next.label)} →
       </AdBtn>
     </div>
   );
@@ -1008,14 +980,14 @@ export function HubScenarios({ H }: { H: any }) {
   return (
     <>
       <AdSec
-        title={armL(`📸 Сценарии замеров (${scens.length}/6)`)}
+        title={armL(`Сценарии замеров (${scens.length}/6)`)}
         collapsible
         defaultOpen={false}
         summary={scens.length ? armL('было/стало') : armL('сними сейчас')}
       >
         <div className="ad-row">
           <AdBtn variant="dark" onClick={take}>
-            {armL('📸 Снапшот текущего')}
+            {armL('Снапшот текущего')}
           </AdBtn>
           {scens.length === 0 && (
             <span className="ad-muted">{armL('Сними замер — через недели сравнишь прогресс RT/Side/точек.')}</span>
@@ -1023,7 +995,7 @@ export function HubScenarios({ H }: { H: any }) {
         </div>
         {scensError && (
           <div className="ad-tip" data-arm="scenarios-save-error" role="status">
-            {armL('⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
+            {armL('Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
           </div>
         )}
         {scens.length > 0 && (
@@ -1063,10 +1035,10 @@ export function HubScenarios({ H }: { H: any }) {
                 <div className="ad-muted">{deltaLine(s)}</div>
                 <div className="ad-row">
                   <AdBtn variant="dark" onClick={() => load(s)}>
-                    {armL('📥 Загрузить')}
+                    {armL('Загрузить')}
                   </AdBtn>
-                  <AdBtn variant="dark" onClick={() => drop(s.id)}>
-                    ✕
+                  <AdBtn variant="dark" aria-label={armL('Удалить')} onClick={() => drop(s.id)}>
+                    <Icon name="x" size={16} />
                   </AdBtn>
                 </div>
               </div>
@@ -1097,7 +1069,7 @@ export function HubAction({ H }: { H: any }) {
     ptsLabels.join(', ') || musclesLabels.join(', ') || (dynKeys.length ? armL('динамика') : armL('баланс'));
   return (
     <AdSec
-      title={armL('📦 Что уедет в конструктор')}
+      title={armL('Что уедет в конструктор')}
       hook="hub-bridge-preview"
       collapsible
       defaultOpen={false}
@@ -1123,8 +1095,8 @@ export function HubAction({ H }: { H: any }) {
           <div>
             {armL('Гейты:')}{' '}
             {criticalSideP0
-              ? armL('🔴 боковое давление ограничено — только ремень/изометрия')
-              : armL('✓ плечо/бюджет/дубли — штатно')}
+              ? armL('боковое давление ограничено — только ремень/изометрия')
+              : armL('плечо/бюджет/дубли — штатно')}
           </div>
         </div>
       ) : (
@@ -1174,18 +1146,13 @@ export function HubActionBar({ H }: { H: any }) {
     muscles.map((m) => armL(muscleRu(m))).join(', ') ||
     armL('баланс');
   return (
-    <div
-      className="ad-cta dl-actionbar"
-      data-arm="hub-action-bar"
-      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
-    >
+    <div className="ad-cta arm-actionbar" data-arm="hub-action-bar">
       <AdBtn
         variant="amber"
         hero
         data-arm="hub-apply-bottom"
         aria-label={armL('Применить в Арм-конструктор')}
         onClick={applyToConstructor}
-        style={{ flex: '1 1 190px', minWidth: 0 }}
       >
         {armL('→ Применить в Арм-конструктор (')}
         {label})
@@ -1196,16 +1163,20 @@ export function HubActionBar({ H }: { H: any }) {
         </AdBtn>
       )}
       <AdBtn variant="ghost" data-arm="export-html" onClick={handleExportHtmlP0}>
-        🖨 HTML
+        <Icon name="file" size={16} />
+        HTML
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-print" onClick={handlePrintP0}>
-        {armL('🖨 Печать')}
+        <Icon name="file" size={16} />
+        {armL('Печать')}
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-csv" onClick={handleExportCsvP0}>
-        📥 CSV
+        <Icon name="download" size={16} />
+        CSV
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-ics" onClick={handleExportIcsP0}>
-        {armL('📅 Календарь (.ics)')}
+        <Icon name="calendar" size={16} />
+        {armL('Календарь (.ics)')}
       </AdBtn>
     </div>
   );

@@ -177,9 +177,9 @@ describe('W-AL UI: хаб армлифтинга', () => {
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    expect(screen.getByText('🖨 HTML')).toBeTruthy();
-    expect(screen.getByText('📥 CSV')).toBeTruthy();
-    expect(screen.getByText('🖨 Печать')).toBeTruthy();
+    expect(screen.getByText('HTML')).toBeTruthy();
+    expect(screen.getByText('CSV')).toBeTruthy();
+    expect(screen.getByText('Печать')).toBeTruthy();
   });
   it('W6: сид из арм-хаба при первом входе (своего ключа нет)', () => {
     try {
@@ -223,7 +223,7 @@ describe('W-AL UI: хаб армлифтинга', () => {
     }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     fireEvent.click(screen.getByText('Срыв с пола'));
     const prev = document.querySelector('[data-arm="lift-bridge-preview"]');
     expect(prev).toBeTruthy();
@@ -262,7 +262,11 @@ describe('хаб армлифтинга: каркас и визуал 1-в-1 с 
     const tabs = container.querySelector('[data-arm="lift-tabs"]')!;
     expect(tabs).toBeTruthy();
     expect(tabs.querySelector('[data-arm="lift-apply-top"]')).toBeTruthy();
-    expect(HUB_SRC()).toMatch(/\[data-arm="lift-tabs"\] \.ad-btn \{ margin-left: auto; \}/);
+    const alCss = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'armlifting-diag-lab.css'),
+      'utf-8',
+    );
+    expect(alCss).toMatch(/\[data-arm='lift-tabs'\] > \.ad-btn/);
     // 3 — в ТА НЕТ отдельного заголовка «Итог»: мост-превью идёт своей карточкой «📦 Что уедет»
     expect(container.querySelector('[data-arm="lift-result-head"]')).toBeNull();
     expect(container.querySelector('[data-arm="lift-bridge-preview"]')).toBeTruthy();
@@ -277,52 +281,57 @@ describe('хаб армлифтинга: каркас и визуал 1-в-1 с 
     expect(bar.nextElementSibling).toBeNull();
   });
 
-  it('визуал ТА: общий root .train-armdiag + синий вместо янтарного в выборе упражнений', () => {
+  it('визуал v2: общий root .train-armdiag, слой .al-hub, выбор упражнения — акцент темы', () => {
     const src = HUB_SRC();
-    // корень тот же, что у арм-хаба → блок §WL-VISUAL-PARITY из arm-design.css применяется автоматически
+    // корень тот же, что у арм-хаба; стили хаба привязаны к внутреннему слою .al-hub
     expect(src).toContain('rootClass="train-armdiag"');
-    // выбор упражнения/коррекции — индиго ТА, не янтарный
-    expect(src).toContain('linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))');
-    expect(src).toContain('2px solid rgba(59,130,246,0.7)');
-    expect(src).toContain("color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)'");
-    // CTA «Дыра → Коррекция» — градиент ТА через токены
-    expect(src).toContain("background: 'linear-gradient(135deg,var(--ad-c-blue-strong),var(--ad-c-purple))'");
-    // янтарных остатков в выборе/коррекции быть не должно
-    expect(src).not.toMatch(/lift-(corr-row|corr-star|diag-top3|audit-go)[\s\S]{0,600}245,158,11/);
-    // поля/треки/тайлы — токены ТА: кромка --ad-edge, блок --ad-bg, поле rgba(255,255,255,0.05)
-    expect(src).toMatch(/\[data-arm="lift-tiles"\] \.ad-stat \{[^}]*border: 1px solid var\(--ad-edge\)/);
-    expect(src).toMatch(/\[data-arm="lift-tiles"\] \.ad-stat \{[^}]*background: var\(--ad-bg\)/);
-    expect(src).toMatch(/\.lift-bar \{[^}]*background: var\(--ad-edge\)/);
-    expect(src).toMatch(/\.lift-num \{[^}]*background: rgba\(255,255,255,0\.05\)/);
-    // нижняя панель — та же кромка/тень, что у арм-хаба
-    expect(src).toMatch(/\.lift-action-bar \{[^}]*background: none;[^}]*border: 0;[^}]*box-shadow: none/);
-    // карточка упражнения показывает поля движка: источник (+разминка, если есть) — как matchReason·source в ТА
+    expect(src).toContain('className="al-hub"');
+    expect(src).toContain('al-pick-btn');
+    expect(src).toContain('al-corr-row');
     expect(src).toContain('data-arm="lift-corr-source"');
-    expect(src).toContain('Источник: {c.source}');
     expect(src).toContain('data-arm="lift-corr-warmup"');
-    // 380px: кнопки табов/панели не разъезжаются
-    expect(src).toContain('@media (max-width: 380px)');
+    // legacy-градиентов и переменных Blackline в хабе нет
+    expect(src).not.toContain('linear-gradient');
+    expect(src).not.toMatch(/var\(--dl-/);
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'armlifting-diag-lab.css'),
+      'utf-8',
+    );
+    expect(css).toContain('.diag-studio .ds-workspace .train-armdiag .al-hub');
+    expect(css).toMatch(/\[data-arm='lift-tabs'\] > \.ad-btn/);
+    expect(css).toMatch(/\[data-arm='lift-tiles'\]/);
+    expect(css).toMatch(/\.lift-bar\b/);
+    expect(css).toMatch(/\.lift-num\b/);
+    expect(css).toMatch(/\.lift-action-bar\b/);
+    expect(css).not.toMatch(/gradient\(/);
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('!important');
+    expect(css).not.toMatch(/#00e68a|#c9f73a/i);
+    expect(css).not.toMatch(/--dl-/);
+    expect(css).toContain('380px');
   });
 
-  it('полный хром ТА: ни одного не-TA цвета поверхности вне семантики', () => {
+  it('полный хром v2: без legacy-палитры и emoji; семантика — на токенах v2', () => {
     const src = HUB_SRC();
-    // старые navy/stroke-поверхности вымерли (TA-поля остались как rgba(255,255,255,0.05))
+    expect(src).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
     expect(src).not.toMatch(/rgba\(22,30,52/);
     expect(src).not.toMatch(/rgba\(140,190,255/);
-    // не-TA градиенты вымерли
     for (const g of ['#f59e0b,#ef4444', '#a855f7,#6366f1', '#16a34a,#30d158', '#0a84ff,#30d158']) {
       expect(src, g).not.toContain(g);
     }
-    // янтарный фокус/рамка в хром не вернулись
     expect(src).not.toMatch(/border-color:rgba\(245,158,11/);
-    expect(src).not.toMatch(/outline:2px solid rgba\(245,158,11/);
-    // невыбранные чипы покрытия/связности — TA-поверхность + TA-кромка (не стекло 0.04/0.08)
-    expect(src).not.toMatch(/'rgba\(255,255,255,0\.04\)'/);
-    expect(src).toMatch(/background: hit \? 'rgba\(34,197,94,0\.12\)' : 'var\(--ad-bg\)'/);
-    expect(src).toMatch(/border: sel \? '2px solid rgba\(59,130,246,0\.7\)' : '1px solid var\(--ad-edge\)'/);
-    // ВАЖНО: #0f1c33 — не токен ТА (TA-карточка #0a1629, TA-поле rgba(255,255,255,0.05)).
-    // В прошлом раунде я сам назвал его «блоком ТА» и закрепил этим же guard'ом — теперь запрещён.
     expect(src).not.toMatch(/#0f1c33/);
+    const inlineStyles = src.match(/style=\{\{[\s\S]*?\}\}/g) || [];
+    expect(inlineStyles.length).toBeLessThanOrEqual(1);
+    for (const st of inlineStyles) expect(st).toMatch(/--al-/);
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'armlifting-diag-lab.css'),
+      'utf-8',
+    );
+    expect(css).toMatch(/--ad-bg: var\(--surface-1\)/);
+    expect(css).toMatch(/--ad-c-blue: var\(--accent\)/);
+    expect(css).toContain('.diag-studio .ds-workspace');
+    expect(css).not.toMatch(/--dl-/);
+    // arm-design.css не тронут (вне студии — прежняя палитра)
     const taCss = fs.readFileSync(
       path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-design.css'),
       'utf-8',

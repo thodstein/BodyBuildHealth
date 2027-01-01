@@ -1074,6 +1074,11 @@ const DICT: Record<string, string> = {
   'Кривая целая (макс {0}с, 70% {1}с) — держи волну, рви пик':
     'Curva entera (máx {0} s, 70 % {1} s) — mantén la ola, rompe el pico',
   'Особенности раздела': 'Características de la sección',
+  "🧊 Скрыть 3D-мышцы хвата": "🧊 Ocultar músculos de agarre 3D",
+  "🧊 3D-визуализатор мышц хвата": "🧊 Visualizador 3D de músculos de agarre",
+  "🧬 3D-разбор упражнения": "🧬 Análisis 3D del ejercicio",
+  "Загрузка 3D-визуализатора мышц хвата…": "Cargando visualizador 3D de músculos de agarre…",
+  "АРМЛИФТИНГ · 3D-ХВАТ": "ARMLIFTING · AGARRE 3D",
 };
 
 export default DICT;

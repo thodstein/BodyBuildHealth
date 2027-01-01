@@ -70,7 +70,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe(seedState);
     expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
 
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText(/Pinch-hold сек/)).toHaveValue('');
     expect(document.querySelector('[data-arm="lift-history"]')).toBeNull();
     expect(document.body.textContent).not.toContain('Прошлый замер');
@@ -143,7 +143,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) as string).rtKg).toBe('85');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) as string).bwKg).toBe('95');
 
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     fireEvent.click(screen.getByText('Палец (большой)'));
     expect(JSON.parse(localStorage.getItem(DIAG_KEY) as string).painZones).toEqual(['thumb']);
     expect(document.body.textContent).toContain('щипок стоп');
@@ -152,7 +152,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     render(<ArmliftingDiagnosticsHub />);
     expect(rtInput().value).toBe('85');
     expect(bwInput().value).toBe('95');
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.body.textContent).toContain('щипок стоп');
 
     fireEvent.click(document.querySelector('[data-arm="export-html"]')!);
@@ -176,7 +176,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(rtInput().value).toBe('95');
     expect(bwInput().value).toBe('90');
     expect(consentBtn().getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.querySelector('[data-arm="lift-history"]')).not.toBeNull();
     expect(document.body.textContent).toContain('щипок стоп');
 
@@ -192,7 +192,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(document.body.textContent).not.toContain('щипок стоп');
     expect(document.querySelector('[data-arm="lift-consent-offer"]')).toBeNull();
 
-    fireEvent.click(screen.getByText('📏 Замеры'));
+    fireEvent.click(screen.getByText('Замеры'));
     expect(rtInput().value).toBe('');
     expect(bwInput().value).toBe('80');
 
@@ -214,7 +214,7 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     render(<ArmliftingDiagnosticsHub />);
     expect(rtInput().value).toBe('');
     expect(bwInput().value).toBe('80');
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.querySelector('[data-arm="lift-history"]')).toBeNull();
     expect(document.body.textContent).not.toContain('щипок стоп');
     expect(screen.getByLabelText(/Pinch-hold сек/)).toHaveValue('');
@@ -348,7 +348,7 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
     fireEvent.click(chip());
     expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(chip().textContent).toContain('Согласие дано — выключить');
     expect(card()?.getAttribute('data-on')).toBe('true');
     expect(rtInput().value).toBe('');
   });
@@ -403,7 +403,7 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
       fireEvent(window, new Event('storage'));
     });
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(chip().textContent).toContain('Согласие дано — выключить');
     expect(card()?.getAttribute('data-on')).toBe('true');
 
     localStorage.setItem(CONSENT_KEY, '0');
@@ -421,7 +421,7 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
       JSON.stringify([{ date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' }]),
     );
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.querySelector('[data-arm="lift-history"]')).not.toBeNull();
     fireEvent.click(screen.getByText(/Очистить историю/));
     expect(document.querySelector('[data-arm="lift-history"]')).toBeNull();

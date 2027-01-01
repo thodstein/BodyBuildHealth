@@ -3,9 +3,10 @@
  *
  * BbCheckCard / BbNum / BbSheetSelect / bbNum жили внутри BBDiagnosticsHub и
  * требовались вынесенному скрининг-табу. Перенос БЕЗ изменений поведения.
- * Скин «Blackline Lab» — классы `bb-lab-*` из `bb-hub-lab.css` (scoped в студии).
+ * Скин v2 (Lumen Ledger) — классы `bb-lab-*` из `bb-hub-lab.css` (scoped в студии).
  */
 import React, { useState, useEffect } from "react";
+import { Icon } from "../../kit/Icon";
 
 /** Компактная кнопка-карточка вместо галочки (44px, АПК-тап). */
 export const BbCheckCard: React.FC<{
@@ -14,7 +15,7 @@ export const BbCheckCard: React.FC<{
   desc?: string;
   onToggle: () => void;
   accent?: string;
-}> = ({ active, title, desc, onToggle, accent = "var(--dl-accent)" }) => (
+}> = ({ active, title, desc, onToggle, accent }) => (
   <button
     type="button"
     role="switch"
@@ -25,14 +26,10 @@ export const BbCheckCard: React.FC<{
     data-on={active ? "1" : "0"}
     onClick={onToggle}
     className={`bb-lab-check${active ? " is-on" : ""}`}
-    style={
-      accent === "var(--dl-accent)"
-        ? undefined
-        : ({ ["--bb-acc"]: accent } as React.CSSProperties)
-    }
+    style={accent ? ({ ["--bb-acc"]: accent } as React.CSSProperties) : undefined}
   >
     <span aria-hidden="true" className="bb-lab-check__box">
-      {active ? "✓" : ""}
+      <Icon name="check" size={14} />
     </span>
     <span className="bb-lab-check__text">
       {title}
@@ -69,7 +66,6 @@ export const BbNum: React.FC<{
   value,
   onChange,
   placeholder,
-  width = "100%",
   step,
   testId,
 }) => (
@@ -106,7 +102,6 @@ export const BbNum: React.FC<{
         data-testid={testId}
         aria-label={label}
         className="bb-lab-num__input"
-        style={width === "100%" ? undefined : { width }}
       />
       {step ? (
         <button
@@ -212,7 +207,7 @@ export const BbSheetSelect: React.FC<{
               type="button"
               data-bb="sheet-done"
               onClick={() => setOpen(false)}
-              className="dl-btn dl-btn--primary bb-lab-select__done"
+              className="bb-lab-btn bb-lab-btn--primary bb-lab-select__done"
             >
               Готово
             </button>

@@ -42,14 +42,16 @@ describe('Arm hub: humerus checklist (P2-10)', () => {
     const axis = () => chipByLabel(/Ось цела/);
     fireEvent.click(axis());
     expect(axis().getAttribute('data-check-state')).toBe('pass');
-    expect(axis().textContent).toContain('✓ Ось цела');
+    expect(axis().textContent).toContain('Ось цела');
+    expect(axis().querySelector('[data-lx-icon="check"]')).toBeTruthy();
     expect(localStorage.getItem(CHECKS_KEY)).toBeNull();
     expect(summary()).toContain('Проверено 1 из 5');
     expect(document.body.textContent).not.toContain('broken arm position');
 
     fireEvent.click(axis());
     expect(axis().getAttribute('data-check-state')).toBe('fail');
-    expect(axis().textContent).toContain('✗ Ось цела');
+    expect(axis().textContent).toContain('Ось цела');
+    expect(axis().querySelector('[data-lx-icon="x"]')).toBeTruthy();
     expect(document.body.textContent).toContain('broken arm position');
     expect(localStorage.getItem(CHECKS_KEY)).toBeNull();
 

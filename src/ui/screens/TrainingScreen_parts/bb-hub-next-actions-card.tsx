@@ -27,16 +27,16 @@ export const BbNextActionsCard: React.FC<BbNextActionsCardProps> = ({
 
   return (
     <section
-      className="dl-panel bb-lab-next"
+      className="bb-lab-panel bb-lab-next"
       data-bb="next-actions"
       aria-labelledby="bb-lab-next-title"
     >
-      <div className="dl-panel__head bb-lab-next__head">
+      <div className="bb-lab-panel__head bb-lab-next__head">
         <div className="bb-lab-next__title-wrap">
-          <div className="dl-kicker">Следующий шаг</div>
-          <h3 className="dl-panel-title" id="bb-lab-next-title">
+          <div className="bb-lab-kicker">Следующий шаг</div>
+          <div className="bb-lab-panel-title" id="bb-lab-next-title" role="heading" aria-level={3}>
             Что делать дальше
-          </h3>
+          </div>
         </div>
         <span className="bb-lab-next__hint">из данных, не из шаблона</span>
       </div>

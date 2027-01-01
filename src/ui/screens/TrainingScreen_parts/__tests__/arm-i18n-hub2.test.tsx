@@ -443,7 +443,7 @@ describe('ARM i18n: HubCorrectionTab (Коррекция)', () => {
     expect(en).toContain('Correction session (1)');
     expect(en).toContain('3 sets');
     expect(en).toContain('coverage 0/12 → 1/12');
-    expect(en).toContain('✓ Selected');
+    expect(en).toContain('Selected');
 
     act(() => setArmLang('es'));
     const es = visibleText(container);

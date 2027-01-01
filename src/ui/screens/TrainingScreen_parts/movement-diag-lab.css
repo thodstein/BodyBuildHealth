@@ -1,72 +1,526 @@
-/* movement-diag-lab.css — Blackline Lab для направления «ПЛ · Движение»
+/* movement-diag-lab.css — Training Ledger v2 для направления «ПЛ · Движение»
    (DiagnosticsHub + LiftMasterCard) внутри «Студии диагностики».
-   Подключается после DiagnosticLab.css; все селекторы scoped под .diag-studio .ds-workspace.
-   Направление: графитовые приборные панели, тонкие линейки, один lime-акцент темы (--dl-accent),
-   tabular-nums, ясная иерархия: шапка → выбор движения → быстрый старт → секции-аккордеоны. */
+   Все селекторы scoped под .diag-studio .ds-workspace; только токены v2 (styles.css §127):
+   --surface-1/2/3, --surface-canvas, --ink/--ink-dim/--ink-faint, --rule/--rule-strong,
+   --accent/--accent-contrast/--accent-soft/--accent-line, --ok/--warn/--danger/--info (+-soft),
+   --radius-s/m/l, --font-display/--font-ui, --motion-*, --ease-out, --focus-ring.
+   Без форсированных приоритетов, без градиентных заливок, без стеклянных размытий и сырых hex.
+   Иерархия: обложка (сериф) → выбор движения → быстрый старт → поиск → секции-аккордеоны → выдача. */
 
-/* ── Корень и ритм ─────────────────────────────────────────────────── */
+/* ── 1. Корень и ритм ──────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-hub,
+.diag-studio .ds-workspace .train-lift.lm-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
 
 .diag-studio .ds-workspace .train-lift.lm-lab {
   gap: 10px;
 }
 
 .diag-studio .ds-workspace .train-lift.lm-lab > * {
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
+  margin-top: 0;
+  margin-bottom: 0;
   min-width: 0;
 }
 
 /* 44px для всех кнопок хаба (включая мелкие чипы внутри секций). */
+.diag-studio .ds-workspace .lm-hub button,
 .diag-studio .ds-workspace .train-lift.lm-lab button {
   min-height: 44px;
   min-width: 44px;
 }
 
+.diag-studio .ds-workspace .lm-hub button:disabled,
 .diag-studio .ds-workspace .train-lift.lm-lab button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-/* Плотные чипы серии повторов остаются компактными. */
-.diag-studio .ds-workspace .train-lift.lm-lab [data-lift='rep-series-item'] button {
-  min-height: 28px !important;
-  min-width: 28px !important;
-  padding: 0 4px !important;
+.diag-studio .ds-workspace .lm-hub :focus-visible,
+.diag-studio .ds-workspace .train-lift.lm-lab :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
 }
 
-/* ── Лабораторная шапка выбранного движения ────────────────────────── */
+.diag-studio .ds-workspace .lm-hub input:focus-visible,
+.diag-studio .ds-workspace .lm-hub textarea:focus-visible,
+.diag-studio .ds-workspace .train-lift.lm-lab input:focus-visible,
+.diag-studio .ds-workspace .train-lift.lm-lab textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: var(--focus-ring);
+}
 
-.diag-studio .ds-workspace .lm-head {
+.diag-studio .ds-workspace .lm-hidden {
+  display: none;
+}
+
+/* Строки-пояснения и антропометрия (верх хаба) */
+
+.diag-studio .ds-workspace .lm-pairs {
+  align-items: center;
+}
+
+.diag-studio .ds-workspace .lm-pairs b {
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-anthro {
+  align-items: flex-start;
+}
+
+.diag-studio .ds-workspace .lm-anthro__note {
+  color: var(--ink-dim);
+}
+
+/* ── 2. Обложка направления (DiagnosticsHub) ───────────────────────── */
+
+.diag-studio .ds-workspace .lm-mast {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 13px;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 16px 18px 20px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--surface-1);
 }
 
-.diag-studio .ds-workspace .lm-head__top {
+.diag-studio .ds-workspace .lm-mast::before {
+  content: '';
+  position: absolute;
+  inset: 16px auto 16px 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.diag-studio .ds-workspace .lm-mast__top {
+  display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px 12px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-mast__icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-mast__copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-eyebrow {
+  margin: 0 0 3px;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .lm-mast__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-mast__desc {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 10px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-studio .ds-workspace .lm-chip--accent {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ── 3. Пояснения и предупреждения ─────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-callout > .lx-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-callout > span {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-callout b,
+.diag-studio .ds-workspace .lm-callout strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .lm-callout--accent {
+  border-left-color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-callout--warn {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.diag-studio .ds-workspace .lm-callout--warn > .lx-icon {
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-callout--danger {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-callout--danger > .lx-icon {
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-callout--danger b {
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-redblock {
+  display: block;
+}
+
+.diag-studio .ds-workspace .lm-redblock b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+}
+
+.diag-studio .ds-workspace .lm-triage__out {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .lm-onboard,
+.diag-studio .ds-workspace .lm-offline,
+.diag-studio .ds-workspace .lm-rule-note {
+  align-items: flex-start;
+}
+
+/* ── 4. Кнопки ─────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-btn:hover {
+  border-color: var(--rule-strong);
+}
+
+.diag-studio .ds-workspace .lm-btn--block {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.diag-studio .ds-workspace .lm-btn--sm {
+  padding: 8px 12px;
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .lm-btn--xs {
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .lm-btn--lg {
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .lm-btn--icon {
+  min-width: 44px;
+  padding: 9px 11px;
+}
+
+.diag-studio .ds-workspace .lm-btn--soft {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-btn--soft:hover {
+  border-color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-btn--ghost {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .lm-btn--ghost:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.diag-studio .ds-workspace .lm-btn--outline {
+  border-color: var(--accent-line);
+  background: transparent;
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-btn--outline:hover {
+  border-color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-btn--warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-btn--ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.diag-studio .ds-workspace .lm-btn--danger {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-btn--danger:hover {
+  border-color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-btn.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-btn.is-disabled,
+.diag-studio .ds-workspace .lm-btn[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.diag-studio .ds-workspace .lm-btn--primary {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  border-color: transparent;
+  border-radius: var(--radius-m);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+}
+
+.diag-studio .ds-workspace .lm-btn--primary:hover:not(:disabled) {
+  border-color: transparent;
+  box-shadow: var(--focus-ring);
+}
+
+/* ── 5. Панели и карточки ──────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-panel,
+.diag-studio .ds-workspace .lm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
+}
+
+.diag-studio .ds-workspace .lm-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-kicker {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .lm-panel__title {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(15px, 1.9vw, 19px);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+/* Шапка выбранного движения (LiftMasterCard) */
+
+.diag-studio .ds-workspace .lm-head {
+  gap: 10px;
+  padding: 14px 14px 13px;
+}
+
+.diag-studio .ds-workspace .lm-head__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  min-width: 0;
 }
 
 .diag-studio .ds-workspace .lm-head__icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  font-size: 18px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-head__copy {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .diag-studio .ds-workspace .lm-head__title {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.2;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.2vw, 23px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
 }
 
-.diag-studio .ds-workspace .lm-head .dl-panel-hint {
-  margin: 4px 0 0;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+.diag-studio .ds-workspace .lm-head__lead {
+  margin: 5px 0 0;
+  color: var(--ink-dim);
+  font-size: 11px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .lm-head__count {
@@ -76,86 +530,18 @@
 
 .diag-studio .ds-workspace .lm-head__hint {
   margin: 0;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--ink-dim);
+  font-size: 11px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .lm-head__hint b {
-  color: var(--dl-accent);
+  color: var(--accent);
   font-weight: 800;
 }
 
-/* ── Строки-пояснения ──────────────────────────────────────────────── */
-
-.diag-studio .ds-workspace .lm-pairs {
-  align-items: center;
-}
-
-.diag-studio .ds-workspace .lm-pairs b {
-  color: var(--dl-accent);
-}
-
-.diag-studio .ds-workspace .lm-anthro {
-  align-items: flex-start;
-}
-
-.diag-studio .ds-workspace .lm-anthro__note {
-  color: var(--dl-muted);
-}
-
-/* ── Выбор движения: сетка pill-кнопок в стиле .dl-tab ─────────────── */
-
-.diag-studio .ds-workspace .lm-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 13px 13px;
-}
-
-.diag-studio .ds-workspace .lm-picker__head {
-  align-items: flex-end;
-  margin-bottom: 0;
-}
-
-.diag-studio .ds-workspace .lm-picker__head .dl-panel-title {
-  margin-top: 2px;
-  font-size: 13.5px;
-}
-
-.diag-studio .ds-workspace .lm-picker__head .dl-chip {
-  flex: 0 0 auto;
-}
-
-.diag-studio .ds-workspace .lm-lift-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  min-width: 0;
-}
-
-.diag-studio .ds-workspace .lm-lift-tab {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 8px 10px !important;
-  font-size: 11px !important;
-  line-height: 1.18 !important;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.diag-studio .ds-workspace .lm-lift-tab:hover {
-  border-color: var(--dl-accent-line) !important;
-  color: var(--dl-fg) !important;
-}
-
-.diag-studio .ds-workspace .lm-lift-tab.is-active:hover {
-  color: var(--dl-accent) !important;
-}
-
-/* ── Заголовки карточек-блоков ─────────────────────────────────────── */
+/* Заголовок карточки с акцентной линейкой */
 
 .diag-studio .ds-workspace .lm-card-head {
   display: flex;
@@ -171,9 +557,9 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  color: var(--dl-fg);
+  color: var(--ink);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.005em;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -185,7 +571,7 @@
   width: 3px;
   height: 13px;
   border-radius: 2px;
-  background: var(--dl-accent);
+  background: var(--accent);
 }
 
 .diag-studio .ds-workspace .lm-chip-row {
@@ -197,25 +583,96 @@
 }
 
 .diag-studio .ds-workspace .lm-muted {
-  color: var(--dl-muted);
+  color: var(--ink-dim);
   font-size: 10.5px;
   line-height: 1.4;
 }
 
-/* ── Экспресс-триаж ────────────────────────────────────────────────── */
+/* ── 6. Выбор движения ─────────────────────────────────────────────── */
 
-.diag-studio .ds-workspace .lm-triage {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+.diag-studio .ds-workspace .lm-picker {
+  gap: 10px;
+  padding: 12px 13px 13px;
 }
 
-.diag-studio .ds-workspace .lm-triage .lm-card-head {
+.diag-studio .ds-workspace .lm-picker__head {
+  align-items: flex-end;
   margin-bottom: 0;
 }
 
+.diag-studio .ds-workspace .lm-picker__head .lm-panel__title {
+  font-size: 15px;
+}
+
+.diag-studio .ds-workspace .lm-picker__head .lm-chip {
+  flex: 0 0 auto;
+}
+
+.diag-studio .ds-workspace .lm-lift-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-tab:hover {
+  border-color: var(--accent-line);
+  color: var(--ink);
+}
+
+.diag-studio .ds-workspace .lm-tab.is-active {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.diag-studio .ds-workspace .lm-lift-tab {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-lift-tab.is-active {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+/* ── 7. Экспресс-триаж и снимки техники ────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-triage {
+  gap: 9px;
+}
+
 .diag-studio .ds-workspace .lm-triage .lm-card-title::before {
-  background: var(--dl-danger);
+  background: var(--danger);
 }
 
 .diag-studio .ds-workspace .lm-chip-btn {
@@ -225,77 +682,64 @@
   gap: 6px;
   min-height: 44px;
   padding: 8px 13px;
-  border: 1px solid var(--dl-line);
+  border: 1px solid var(--rule);
   border-radius: 999px;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .lm-chip-btn:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--accent-line);
 }
 
 .diag-studio .ds-workspace .lm-chip-btn.is-on {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
-}
-
-.diag-studio .ds-workspace .lm-chip-btn.is-on:hover {
-  border-color: var(--dl-accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .diag-studio .ds-workspace .lm-chip-btn.is-on.is-danger {
-  border-color: var(--dl-danger);
-  background: var(--dl-danger-soft);
-  color: var(--dl-danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .diag-studio .ds-workspace .lm-chip-btn.is-on.is-warn {
-  border-color: var(--dl-warn);
-  background: var(--dl-warn-soft);
-  color: var(--dl-warn);
-}
-
-.diag-studio .ds-workspace .lm-triage__out {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 .diag-studio .ds-workspace .lm-triage__links {
   margin-top: 4px;
 }
 
-/* ── Снимки техники ────────────────────────────────────────────────── */
-
 .diag-studio .ds-workspace .lm-snaps {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
-.diag-studio .ds-workspace .lm-snaps .lm-card-head {
+.diag-studio .ds-workspace .lm-snaps__head {
   margin-bottom: 0;
 }
 
 .diag-studio .ds-workspace .lm-snaps__meta {
-  color: var(--dl-muted);
+  color: var(--ink-dim);
   font-size: 10.5px;
   line-height: 1.35;
 }
 
 .diag-studio .ds-workspace .lm-snaps__meta b {
-  color: var(--dl-fg);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -312,11 +756,11 @@
 }
 
 .diag-studio .ds-workspace .lm-snaps__delta.is-ok {
-  border-left: 3px solid var(--dl-ok);
+  border-left-color: var(--ok);
 }
 
 .diag-studio .ds-workspace .lm-snaps__delta.is-warn {
-  border-left: 3px solid var(--dl-warn);
+  border-left-color: var(--warn);
 }
 
 .diag-studio .ds-workspace .lm-snaps__verdict {
@@ -325,24 +769,22 @@
 }
 
 .diag-studio .ds-workspace .lm-snaps__verdict.is-ok {
-  color: var(--dl-ok);
+  color: var(--ok);
 }
 
 .diag-studio .ds-workspace .lm-snaps__verdict.is-warn {
-  color: var(--dl-warn);
+  color: var(--warn);
 }
 
 .diag-studio .ds-workspace .lm-snaps__note {
   display: block;
   margin-top: 2px;
-  color: var(--dl-muted);
+  color: var(--ink-dim);
 }
 
-/* ── Поиск по блокам ───────────────────────────────────────────────── */
+/* ── 8. Поиск по блокам ────────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .lm-search {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
@@ -368,28 +810,32 @@
   margin-top: 2px;
 }
 
-.diag-studio .ds-workspace .lm-search-hit:hover {
-  border-color: var(--dl-accent-line) !important;
-  color: var(--dl-accent) !important;
+.diag-studio .ds-workspace .lm-search-hit {
+  padding: 8px 12px;
+  white-space: normal;
 }
 
-/* ── Быстрый старт: спокойная приборная панель ─────────────────────── */
+.diag-studio .ds-workspace .lm-search-hit:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+/* ── 9. Быстрый старт ──────────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .lm-quick {
   position: relative;
-  display: flex;
-  flex-direction: column;
   gap: 10px;
-  padding-left: 15px;
+  padding-left: 17px;
   overflow: hidden;
 }
 
 .diag-studio .ds-workspace .lm-quick::before {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 12px auto 12px 0;
   width: 3px;
-  background: linear-gradient(180deg, var(--dl-accent), transparent);
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
   pointer-events: none;
 }
 
@@ -398,9 +844,8 @@
   margin-bottom: 0;
 }
 
-.diag-studio .ds-workspace .lm-quick__head .dl-panel-title {
-  margin-top: 2px;
-  font-size: 14px;
+.diag-studio .ds-workspace .lm-quick__head .lm-panel__title {
+  font-size: 15px;
 }
 
 .diag-studio .ds-workspace .lm-quick__hide {
@@ -423,21 +868,21 @@
   min-width: 0;
   min-height: 56px;
   padding: 9px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: 12px;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    transform 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .lm-quick-step:hover {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-panel);
+  border-color: var(--accent-line);
+  background: var(--surface-3);
 }
 
 .diag-studio .ds-workspace .lm-quick-step:active {
@@ -451,12 +896,12 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--dl-accent-line);
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
@@ -476,31 +921,31 @@
 }
 
 .diag-studio .ds-workspace .lm-quick-hint {
-  color: var(--dl-muted);
-  font-size: 10px;
+  color: var(--ink-dim);
+  font-size: 10.5px;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .lm-quick-arrow {
   flex: 0 0 auto;
-  color: var(--dl-muted);
+  color: var(--ink-dim);
   font-size: 13px;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .lm-quick-step:hover .lm-quick-arrow {
-  color: var(--dl-accent);
+  color: var(--accent);
 }
 
 .diag-studio .ds-workspace .lm-quick__note {
   margin: 0;
-  color: var(--dl-muted);
-  font-size: 10px;
+  color: var(--ink-dim);
+  font-size: 10.5px;
   line-height: 1.4;
 }
 
-/* ── Навигация по 13 блокам ────────────────────────────────────────── */
+/* ── 10. Навигация по блокам ───────────────────────────────────────── */
 
 .diag-studio .ds-workspace .lm-nav {
   display: flex;
@@ -511,166 +956,991 @@
 }
 
 .diag-studio .ds-workspace .lm-navjump {
-  padding: 8px 11px !important;
-  font-size: 11px !important;
-  line-height: 1.15 !important;
+  padding: 8px 11px;
+  font-size: 11px;
+  line-height: 1.15;
 }
 
 .diag-studio .ds-workspace .lm-navjump:hover {
-  border-color: var(--dl-accent-line) !important;
-  color: var(--dl-fg) !important;
+  border-color: var(--accent-line);
+  color: var(--ink);
 }
 
-.diag-studio .ds-workspace .lm-onboard,
-.diag-studio .ds-workspace .lm-offline {
-  align-items: flex-start;
+/* ── 11. Секции-аккордеоны ─────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-sec {
+  position: relative;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--surface-1);
+  scroll-margin-top: 64px;
 }
 
-/* ── Секции-аккордеоны: единые приборные панели ────────────────────── */
-
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button {
+.diag-studio .ds-workspace .lm-sec__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 13px;
+  border: 0;
   border-radius: 0;
-  transition: background-color 0.15s ease;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button:hover {
-  background: var(--dl-panel-2) !important;
+.diag-studio .ds-workspace .lm-sec__head:hover {
+  background: var(--surface-2);
 }
 
-/* Иконка секции: нейтральная плитка с accent-обводкой вместо кислотного градиента */
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button > span:first-child > span:first-child {
-  width: 30px !important;
-  height: 30px !important;
-  border: 1px solid var(--dl-accent-line);
-  border-radius: 9px !important;
-  background: var(--dl-accent-soft) !important;
-  box-shadow: none !important;
-  font-size: 14px !important;
+.diag-studio .ds-workspace .lm-sec__head[aria-expanded='true'] {
+  border-bottom: 1px solid var(--rule);
 }
 
-/* Заголовок секции */
-.diag-studio
-  .ds-workspace
-  .train-lift.lm-lab
-  [id^='sec-']
-  > button
-  > span:first-child
-  > span:last-child
-  > span:first-child {
-  color: var(--dl-fg) !important;
-  font-size: 12.5px !important;
-  font-weight: 900 !important;
-  letter-spacing: -0.005em;
-  line-height: 1.3 !important;
+.diag-studio .ds-workspace .lm-sec__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
-/* Подзаголовок секции */
-.diag-studio
-  .ds-workspace
-  .train-lift.lm-lab
-  [id^='sec-']
-  > button
-  > span:first-child
-  > span:last-child
-  > span:nth-child(2) {
-  margin-top: 2px !important;
-  color: var(--dl-muted) !important;
-  font-size: 10.5px !important;
-  line-height: 1.38 !important;
-  opacity: 1 !important;
-}
-
-/* Шеврон раскрытия */
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button > span:last-child,
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button > span:last-child > span:last-child {
+.diag-studio .ds-workspace .lm-sec__icon {
+  display: flex;
   flex: 0 0 auto;
-  width: 28px !important;
-  height: 28px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: 8px !important;
-  background: transparent !important;
-  color: var(--dl-muted) !important;
-  font-size: 10px !important;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--accent-line);
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button > span:last-child:hover,
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > button > span:last-child > span:last-child:hover {
-  border-color: var(--dl-accent-line) !important;
-  color: var(--dl-accent) !important;
+.diag-studio .ds-workspace .lm-sec--accent .lm-sec__icon {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-/* У секции «Слабые мышцы» шеврон обёрнут во flex-контейнер — снимаем рамку с обёртки */
-.diag-studio .ds-workspace .train-lift.lm-lab #sec-2 > button > span:last-child {
-  width: auto !important;
-  height: auto !important;
-  border: none !important;
-  background: transparent !important;
+.diag-studio .ds-workspace .lm-sec--warn .lm-sec__icon {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab [id^='sec-'] > div {
-  border-top: 1px solid transparent;
+.diag-studio .ds-workspace .lm-sec--ok .lm-sec__icon {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
-/* BB-грануляр: 20 точечных упражнений — полноценные 44px lab-чипы.
-   !important обязателен: мобильный блок styles.css (.training-screen button[style*='padding: 4'])
-   опускает такие кнопки до 36px; чип-сетка должна оставаться ≥44px на 390px. */
-.diag-studio .ds-workspace .train-lift.lm-lab .lm-opt-grid {
+.diag-studio .ds-workspace .lm-sec--danger .lm-sec__icon {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-sec__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-sec__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-sec__title--row {
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .lm-sec__sub {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-sec__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.diag-studio .ds-workspace .lm-sec__chev {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .lm-sec__chev .lx-icon {
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-sec__head[aria-expanded='true'] .lm-sec__chev .lx-icon {
+  transform: rotate(0deg);
+}
+
+.diag-studio .ds-workspace .lm-sec__head:hover .lm-sec__chev {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-sec__body {
+  display: block;
+  min-width: 0;
+  padding: 12px 13px 14px;
+}
+
+/* ── 12. Опции, чипы-переключатели и дни ───────────────────────────── */
+
+.diag-studio .ds-workspace .lm-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-opt:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.diag-studio .ds-workspace .lm-opt--sm {
+  padding: 8px 10px;
+  font-size: 10.5px;
+}
+
+.diag-studio .ds-workspace .lm-opt--md {
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .lm-opt--lg {
+  padding: 10px 14px;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .lm-opt--xs {
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .lm-opt--wide {
+  padding: 10px 12px;
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .lm-opt--day {
+  min-width: 44px;
+  padding: 8px 10px;
+  font-size: 10.5px;
+}
+
+.diag-studio .ds-workspace .lm-opt--sq {
+  min-width: 52px;
+}
+
+.diag-studio .ds-workspace .lm-opt.is-on,
+.diag-studio .ds-workspace .lm-opt--accent.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-opt--ok.is-on {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.diag-studio .ds-workspace .lm-opt--warn.is-on {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-opt--danger.is-on {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-opt--neutral.is-on {
+  border-color: var(--rule-strong);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.diag-studio .ds-workspace .lm-opt-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-opt-chip:hover {
+  border-color: var(--accent-line);
+}
+
+.diag-studio .ds-workspace .lm-opt-chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-opt-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab .lm-opt-chip {
+/* ── 13. Поля ввода ────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.diag-studio .ds-workspace .lm-input--flex {
+  flex: 1 1 160px;
+}
+
+.diag-studio .ds-workspace .lm-input--textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.diag-studio .ds-workspace .lm-num {
+  min-width: 0;
+  min-height: 36px;
+  margin-left: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.diag-studio .ds-workspace .lm-num--md {
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .lm-num--lg {
+  min-height: 44px;
+  padding: 10px 8px;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .lm-num--ref {
+  min-height: 40px;
+  padding: 6px 8px;
+  background: var(--surface-canvas);
+}
+
+.diag-studio .ds-workspace .lm-num--w60 {
+  width: 60px;
+}
+
+.diag-studio .ds-workspace .lm-num--w64 {
+  width: 64px;
+}
+
+.diag-studio .ds-workspace .lm-num--w70 {
+  width: 70px;
+}
+
+.diag-studio .ds-workspace .lm-num--w72 {
+  width: 72px;
+}
+
+.diag-studio .ds-workspace .lm-num--w76 {
+  width: 76px;
+}
+
+.diag-studio .ds-workspace .lm-num--w78 {
+  width: 78px;
+}
+
+.diag-studio .ds-workspace .lm-num--w80 {
+  width: 80px;
+}
+
+.diag-studio .ds-workspace .lm-num--w82 {
+  width: 82px;
+}
+
+.diag-studio .ds-workspace .lm-num--w84 {
+  width: 84px;
+}
+
+.diag-studio .ds-workspace .lm-num--w140 {
+  width: 140px;
+}
+
+.diag-studio .ds-workspace .lm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .lm-label--col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.diag-studio .ds-workspace .lm-file {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px !important;
-  min-width: 44px !important;
-  padding: 9px 12px !important;
-  border-radius: 999px !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
-  line-height: 1.2 !important;
-  text-align: center;
-  white-space: normal;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-file:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.diag-studio .ds-workspace .lm-file input[type='file'] {
+  display: none;
+}
+
+/* ── 14. Блоки-карточки внутри секций ──────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-box {
+  min-width: 0;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.diag-studio .ds-workspace .lm-box--tight {
+  margin-top: 6px;
+  padding: 7px 8px;
+}
+
+.diag-studio .ds-workspace .lm-box--flush {
+  margin-top: 6px;
+  padding: 6px;
+}
+
+.diag-studio .ds-workspace .lm-box--nested {
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--surface-1);
+}
+
+.diag-studio .ds-workspace .lm-box .lm-box {
+  background: var(--surface-1);
+}
+
+.diag-studio .ds-workspace .lm-box--warn {
+  border-color: var(--warn-soft);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+}
+
+.diag-studio .ds-workspace .lm-box--danger {
+  border-color: var(--danger-soft);
+  border-left: 3px solid var(--danger);
+  background: var(--danger-soft);
+}
+
+.diag-studio .ds-workspace .lm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diag-studio .ds-workspace .lm-badge--ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.diag-studio .ds-workspace .lm-badge--warn {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-divider {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+
+.diag-studio .ds-workspace .lm-divider--dashed {
+  border-top: 1px dashed var(--rule-strong);
+}
+
+/* ── 15. Типографика внутри блоков ─────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-note {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab .lm-opt-chip:hover {
-  border-color: var(--dl-accent-line) !important;
+.diag-studio .ds-workspace .lm-note--xs {
+  font-size: 10px;
+  line-height: 1.4;
 }
 
-/* ── Поля и подписи внутри хаба ────────────────────────────────────── */
-
-.diag-studio .ds-workspace .train-lift.lm-lab input[type='number'] {
-  min-width: 78px !important;
+.diag-studio .ds-workspace .lm-note--sm {
+  font-size: 11px;
+  line-height: 1.4;
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab input[type='date'] {
-  min-width: 148px !important;
+.diag-studio .ds-workspace .lm-h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab label {
-  line-height: 1.4 !important;
+.diag-studio .ds-workspace .lm-h4--lg {
+  font-size: 12.5px;
 }
 
-/* ── Графики траектории: тема-зависимый фон и оси ──────────────────── */
-
-.diag-studio .ds-workspace .train-lift.lm-lab svg[viewBox='0 0 220 90'] {
-  border: 1px solid var(--dl-line);
-  background: var(--dl-panel-2) !important;
+.diag-studio .ds-workspace .lm-tone--accent {
+  color: var(--accent);
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab svg[viewBox='0 0 220 90'] text[fill='#ffffff'] {
-  fill: var(--dl-fg);
+.diag-studio .ds-workspace .lm-tone--ok {
+  color: var(--ok);
 }
 
-/* ── Выдача диагностики ────────────────────────────────────────────── */
+.diag-studio .ds-workspace .lm-tone--warn {
+  color: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-tone--danger {
+  color: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-tone--muted {
+  color: var(--ink-dim);
+}
+
+.diag-studio .ds-workspace .lm-tone--faint {
+  color: var(--ink-faint);
+}
+
+.diag-studio .ds-workspace .lm-tone--ink {
+  color: var(--ink);
+}
+
+.diag-studio .ds-workspace .lm-strong {
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .lm-stronger {
+  font-weight: 800;
+}
+
+.diag-studio .ds-workspace .lm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .lm-block {
+  display: block;
+  width: 100%;
+}
+
+.diag-studio .ds-workspace .lm-self-center {
+  align-self: center;
+}
+
+.diag-studio .ds-workspace .lm-grow {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-grow--180 {
+  flex: 1 1 180px;
+}
+
+.diag-studio .ds-workspace .lm-grow--200 {
+  flex: 1 1 200px;
+}
+
+.diag-studio .ds-workspace .lm-minw--70 {
+  min-width: 70px;
+}
+
+.diag-studio .ds-workspace .lm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-row--tr {
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .lm-row--gap8 {
+  gap: 8px;
+}
+
+.diag-studio .ds-workspace .lm-row--end {
+  align-items: flex-end;
+}
+
+.diag-studio .ds-workspace .lm-row--between {
+  justify-content: space-between;
+}
+
+.diag-studio .ds-workspace .lm-mt2 {
+  margin-top: 2px;
+}
+
+.diag-studio .ds-workspace .lm-mt3 {
+  margin-top: 3px;
+}
+
+.diag-studio .ds-workspace .lm-mt4 {
+  margin-top: 4px;
+}
+
+.diag-studio .ds-workspace .lm-mt5 {
+  margin-top: 5px;
+}
+
+.diag-studio .ds-workspace .lm-mt6 {
+  margin-top: 6px;
+}
+
+.diag-studio .ds-workspace .lm-mt8 {
+  margin-top: 8px;
+}
+
+.diag-studio .ds-workspace .lm-mt10 {
+  margin-top: 10px;
+}
+
+.diag-studio .ds-workspace .lm-mb4 {
+  margin-bottom: 4px;
+}
+
+.diag-studio .ds-workspace .lm-mb6 {
+  margin-bottom: 6px;
+}
+
+.diag-studio .ds-workspace .lm-ml4 {
+  margin-left: 4px;
+}
+
+/* ── 16. Строки упражнений ─────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-exrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 3px;
+  padding: 5px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.diag-studio .ds-workspace .lm-exrow.is-on {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.diag-studio .ds-workspace .lm-exrow__tog,
+.diag-studio .ds-workspace .lm-exrow__add {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-1);
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .lm-exrow__tog:hover,
+.diag-studio .ds-workspace .lm-exrow__add:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-exrow.is-on .lm-exrow__tog {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.diag-studio .ds-workspace .lm-exrow__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .lm-exrow__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .lm-exrow__proto {
+  color: var(--accent);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .lm-exrow__tag {
+  margin-left: 2px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .lm-exrow__why {
+  margin-top: 1px;
+  color: var(--ink-dim);
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* ── 17. Графики траектории, heatmap, метки кадров ─────────────────── */
+
+.diag-studio .ds-workspace .lm-svg-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-s);
+  background: var(--surface-canvas);
+}
+
+.diag-studio .ds-workspace .lm-target-zone {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+
+.diag-studio .ds-workspace .lm-svg-label {
+  font-size: 8px;
+}
+
+.diag-studio .ds-workspace .lm-svg-label--accent {
+  fill: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-svg-empty {
+  fill: var(--ink);
+  font-size: 9px;
+}
+
+.diag-studio .ds-workspace .lm-svg-axis {
+  stroke: var(--rule-strong);
+}
+
+.diag-studio .ds-workspace .lm-svg-line {
+  fill: none;
+}
+
+.diag-studio .ds-workspace .lm-svg-line--info {
+  stroke: var(--info);
+}
+
+.diag-studio .ds-workspace .lm-svg-line--warn {
+  stroke: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-svg-line--muted {
+  stroke: var(--ink-faint);
+}
+
+.diag-studio .ds-workspace .lm-svg-dot {
+  fill: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-svg-ellipse {
+  fill: none;
+  stroke: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-heat-line {
+  fill: none;
+}
+
+.diag-studio .ds-workspace .lm-heat-line--fast {
+  stroke: var(--ok);
+}
+
+.diag-studio .ds-workspace .lm-heat-line--mid {
+  stroke: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-heat-line--slow {
+  stroke: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ink-dim);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .lm-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.diag-studio .ds-workspace .lm-swatch--fast {
+  background: var(--ok);
+}
+
+.diag-studio .ds-workspace .lm-swatch--mid {
+  background: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-swatch--slow {
+  background: var(--danger);
+}
+
+.diag-studio .ds-workspace .lm-frame {
+  position: relative;
+  margin-top: 6px;
+  overflow: hidden;
+  border: 1px solid var(--accent-soft);
+  border-radius: var(--radius-s);
+  line-height: 0;
+  cursor: crosshair;
+}
+
+.diag-studio .ds-workspace .lm-frame--accent {
+  border-color: var(--accent-line);
+}
+
+.diag-studio .ds-workspace .lm-pin {
+  position: absolute;
+  left: var(--lm-x, 0%);
+  top: var(--lm-y, 0%);
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--surface-canvas);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--rule-strong);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.diag-studio .ds-workspace .lm-pin--accent {
+  background: var(--accent);
+}
+
+.diag-studio .ds-workspace .lm-pin--warn {
+  background: var(--warn);
+}
+
+.diag-studio .ds-workspace .lm-pin--alt {
+  width: 12px;
+  height: 12px;
+  background: var(--warn);
+  border-color: var(--surface-canvas);
+}
+
+.diag-studio .ds-workspace .lm-video {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  border-radius: var(--radius-s);
+  background: var(--surface-canvas);
+}
+
+/* ── 18. Чипы серии повторов ───────────────────────────────────────── */
+
+.diag-studio .ds-workspace .lm-rep-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 7px;
+  border: 1px solid var(--warn-soft);
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.diag-studio .ds-workspace .lm-rep-chip__x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--warn-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .train-lift.lm-lab .lm-rep-chip .lm-rep-chip__x {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+}
+
+/* ── 19. Выдача диагностики и футер ────────────────────────────────── */
 
 .diag-studio .ds-workspace .lm-export {
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
@@ -678,44 +1948,20 @@
   margin-bottom: 0;
 }
 
-.diag-studio .ds-workspace .lm-export > div:last-child {
+.diag-studio .ds-workspace .lm-export > .lm-row:last-child {
   gap: 6px;
 }
 
-.diag-studio .ds-workspace .lm-export button:hover:not(:disabled),
 .diag-studio .ds-workspace .lm-export label[data-lift='video-overlay-file']:hover {
-  border-color: var(--dl-accent-line) !important;
-}
-
-.diag-studio .ds-workspace .lm-export label[data-lift='video-overlay-file'] {
-  cursor: pointer;
-}
-
-/* ── Футер: применение и правила ───────────────────────────────────── */
-
-.diag-studio .ds-workspace .lm-redblock {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-}
-
-.diag-studio .ds-workspace .lm-rule-note {
-  align-items: flex-start;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .diag-studio .ds-workspace .train-lift.lm-lab .lm-apply {
-  width: 100%;
-  min-height: 48px !important;
-  font-size: 13px !important;
-  letter-spacing: -0.005em;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  margin-top: 2px;
 }
 
-.diag-studio .ds-workspace .train-lift.lm-lab .lm-apply:hover:not(:disabled) {
-  box-shadow: 0 0 0 2px var(--dl-accent-soft);
-}
-
-/* ── Адаптив: 390px без overflow ───────────────────────────────────── */
+/* ── 20. Адаптив: 390px без overflow ───────────────────────────────── */
 
 @media (max-width: 720px) {
   .diag-studio .ds-workspace .lm-lift-grid {
@@ -736,46 +1982,52 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .diag-studio .ds-workspace .lm-head {
+  .diag-studio .ds-workspace .lm-mast {
+    padding: 14px 13px 16px 17px;
+  }
+
+  .diag-studio .ds-workspace .lm-head,
+  .diag-studio .ds-workspace .lm-picker {
     padding: 12px;
   }
 
-  .diag-studio .ds-workspace .lm-picker {
-    padding: 11px 12px 12px;
-  }
-
   .diag-studio .ds-workspace .lm-lift-tab {
-    padding: 8px 8px !important;
-    font-size: 10.5px !important;
+    padding: 8px 8px;
+    font-size: 10.5px;
   }
 
   .diag-studio .ds-workspace .lm-navjump {
-    padding: 8px 10px !important;
-    font-size: 10.5px !important;
+    padding: 8px 10px;
+    font-size: 10.5px;
   }
 
-  .diag-studio .ds-workspace .train-lift.lm-lab .lm-apply {
-    min-height: 52px !important;
-    font-size: 12px !important;
+  .diag-studio .ds-workspace .lm-btn--primary {
+    min-height: 52px;
+    font-size: 12px;
   }
 
   /* BB-грануляр на телефоне: ровная сетка 2 колонки, чипы ≥44px без overflow */
-  .diag-studio .ds-workspace .train-lift.lm-lab .lm-opt-grid {
+  .diag-studio .ds-workspace .lm-opt-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 
-  .diag-studio .ds-workspace .train-lift.lm-lab .lm-opt-chip {
+  .diag-studio .ds-workspace .lm-opt-chip {
     width: 100%;
-    min-width: 0 !important;
-    min-height: 46px !important;
-    padding: 9px 10px !important;
-    font-size: 11px !important;
+    min-width: 0;
+    min-height: 46px;
+    padding: 9px 10px;
+    font-size: 11px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .diag-studio .ds-workspace .lm-quick-step,
+  .diag-studio .ds-workspace .lm-sec__chev .lx-icon {
+    transition: none;
+  }
+
   .diag-studio .ds-workspace .lm-quick-step:active {
     transform: none;
   }

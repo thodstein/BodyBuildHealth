@@ -46,6 +46,8 @@ const EXPLICIT_FILES = [
   'TrainingStudio.css',
   'TrainingIntelligenceDashboard.tsx',
   'StudioKit.tsx',
+  'DiagnosticStudio.css',
+  'DiagnosticStudioStages.css',
 ];
 
 const studioFiles = readdirSync(DIR).filter((f) => /^Studio.*\.(css|tsx)$/.test(f));

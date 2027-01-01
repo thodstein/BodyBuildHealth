@@ -73,7 +73,7 @@ describe('PRO-4 UI: хаб армлифтинга', () => {
     clear();
     render(<ArmliftingDiagnosticsHub />);
     expect(screen.queryByLabelText(/Правило 1/)).toBeNull();
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText('Диагностика: правила замера')).toBeTruthy();
     expect(screen.getByLabelText('Диагностика: фолы')).toBeTruthy();
     fireEvent.click(screen.getByText('DOH, без лямок'));
@@ -86,13 +86,13 @@ describe('PRO-4 UI: хаб армлифтинга', () => {
     expect(screen.getByLabelText(/CoC уровень/)).toBeTruthy();
     expect(screen.getByLabelText(/Excalibur кг/)).toBeTruthy();
     expect(document.body.textContent).toContain('Введи замеры');
-    expect(screen.getByText('🖨 HTML')).toBeTruthy();
-    expect(screen.getByText('📥 CSV')).toBeTruthy();
+    expect(screen.getByText('HTML')).toBeTruthy();
+    expect(screen.getByText('CSV')).toBeTruthy();
   });
   it('волна 21: селектор диагностики содержит отдельный IronMind Block (IM Block)', () => {
     clear();
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     const chip = screen.getByText('IM Block');
     expect(chip).toBeTruthy();
     fireEvent.click(chip);

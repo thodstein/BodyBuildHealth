@@ -12,7 +12,9 @@ import { HUMERUS_CHECKS, checkHumerusChecklist } from '../../../engines/arm/arm-
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdSwitch, AdSheetSelect, AdBtn, AdBanner } from './arm-design-system';
+import { Icon } from '../../kit/Icon';
 import {
+  armL,
   WP_LABEL_SHORT,
   benchLevelRu,
   HUB_TECHNIQUE_RU,
@@ -31,11 +33,14 @@ import {
 import { ArmPickBlock } from './arm-hub-pick';
 import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
-import { armL, armLDeep, useArmLang } from '../../../data/arm-i18n';
+import { armLDeep, useArmLang } from '../../../data/arm-i18n';
+
+/** Маркер степени асимметрии (не эмодзи): держит шаблонный ключ словаря «По хвату {0}% {1}». */
+const SEVERITY_DOT = '●';
 
 /** PRO-3 P8: позиционный чек-лист — локальный стейт ритуала (персистится в he_arm_humerus_checks).
  * PRO-5 №5: явные проходы/провалы уезжают в he_arm_humerus_checks — мост в конструктор (ось/warmup).
- * Три состояния чека: unknown (?) → pass (✓) → fail (✗) → unknown; пустой чек-лист не «зелёный». */
+ * Три состояния чека: unknown (?) → pass → fail → unknown; пустой чек-лист не «зелёный». */
 /** «N сет(а/ов)» с локализованным словом (RU — прежний ruCount байт-в-байт). */
 function armSetsCount(n: number): string {
   return ruCount(n, RU_SETS).replace(/(сетов|сета|сет)/, (w) => armL(w));
@@ -77,7 +82,7 @@ function HumerusChecklist({
   onChanged?: (checks?: HumerusCheckState) => void;
 }) {
   useArmLang();
-  // Аудит 2026-11: провалы писались в localStorage, но при ремаунте таба снова были «✓» —
+  // Аудит 2026-11: провалы писались в localStorage, но при ремаунте таба снова были «pass» —
   // инициализируем из сохранённого; пишем только на действие (mount не должен врать мосту).
   // Consent 2026-12: без согласия чек-лист живёт только в памяти и не читает старые данные.
   const [checks, setChecks] = React.useState<HumerusCheckState>(() => loadHumerusChecks(consent));
@@ -146,7 +151,19 @@ function HumerusChecklist({
               onClick={() => toggle(c.id)}
               title={armL(c.hint)}
             >
-              {state === 'fail' ? `✗ ${label}` : state === 'pass' ? `✓ ${label}` : `? ${label}`}
+              {state === 'fail' ? (
+                <>
+                  <Icon name="x" size={14} />
+                  {label}
+                </>
+              ) : state === 'pass' ? (
+                <>
+                  <Icon name="check" size={14} />
+                  {label}
+                </>
+              ) : (
+                `? ${label}`
+              )}
             </AdChip>
           );
         })}
@@ -154,7 +171,7 @@ function HumerusChecklist({
       {res.stopLine && (
         <div className="ad-tip" data-arm="humerus-stop">
           {armL(
-            `⛔ broken arm position — стоп: тяжёлый стол сегодня запрещён (сбоит: ${res.failedIds
+            `broken arm position — стоп: тяжёлый стол сегодня запрещён (сбоит: ${res.failedIds
               .map((id) => armL(HUMERUS_CHECKS.find((c) => c.id === id)?.label || id))
               .join(', ')})`,
           )}
@@ -162,12 +179,12 @@ function HumerusChecklist({
       )}
       {res.ok ? (
         <div className="ad-muted" data-arm="humerus-summary">
-          {armL('✓ Все 5 пройдены — можно к тяжёлому столу (позиция + разминка)')}
+          {armL('Все 5 пройдены — можно к тяжёлому столу (позиция + разминка)')}
         </div>
       ) : (
         <div className="ad-muted" data-arm="humerus-summary">
           {res.assessed === 0
-            ? armL(`Проверено 0 из ${res.total} — не оценено: отметь каждый чек (✓ пройден / ✗ сбой)`)
+            ? armL(`Проверено 0 из ${res.total} — не оценено: отметь каждый чек (пройден / сбой)`)
             : armL(
                 `Проверено ${res.assessed} из ${res.total}${
                   res.failedIds.length
@@ -348,7 +365,7 @@ export function HubPressureTab({ H }: { H: any }) {
               .filter((wp: string) => ['side_mid', 'side_pin', 'back_start', 'back_drag'].includes(wp))
               .map((wp: string) => armL(wpLabelShort(wp)))
               .join(', ')}
-            <span>{armL(' ⚠ Боковое — прогрессия ≤10%/нед, RIR≥2, ≤3 сета/упр первые 4 нед')}</span>
+            <span>{armL('Боковое — прогрессия ≤10%/нед, RIR≥2, ≤3 сета/упр первые 4 нед')}</span>
             {state.weakPoints
               .filter((wp: string) => ['side_mid', 'side_pin', 'back_start', 'back_drag'].includes(wp))
               .map((wp: string) => {
@@ -378,7 +395,7 @@ export function HubPressureTab({ H }: { H: any }) {
             {mockGuard.mock ? armL('макет (реального плана нет): ') : ''}
             {mockGuard.humerus.length
               ? armLDeep(mockGuard.humerus).join(' · ')
-              : armL('✓ Нет риска: side ≤3 сета/упр, RIR≥2, прогрессия ≤10%/нед')}
+              : armL('Нет риска: side ≤3 сета/упр, RIR≥2, прогрессия ≤10%/нед')}
           </div>
           <div className="ad-muted" data-arm="wrist-balance">
             {armL('Баланс кисти: ')}
@@ -391,7 +408,7 @@ export function HubPressureTab({ H }: { H: any }) {
         {/* 26.10.2026: весь видео-разбор за столом вынесен в единый хаб «Видео-лаборатория PRO» */}
         <VideoHubLinkCard
           sport="arm"
-          title={armL('📹 Видео за столом → Видео-хаб PRO')}
+          title={armL('Видео за столом → Видео-хаб PRO')}
           returnTab="arm_diagnostics_hub"
           returnLabel={armL('Арм-диагностику')}
           onSyncResult={(r) => {
@@ -399,7 +416,7 @@ export function HubPressureTab({ H }: { H: any }) {
           }}
         />
         <AdSec
-          title={armL('🦴 Чек-лист плеча перед тяжёлым столом')}
+          title={armL('Чек-лист плеча перед тяжёлым столом')}
           collapsible
           defaultOpen={false}
           summary={armL('5 чеков')}
@@ -417,26 +434,22 @@ export function HubPressureTab({ H }: { H: any }) {
             {armL('кг · Back ')}
             {getBackRef(bwNum).toFixed(0)}
             {armL('кг · WAF')} {weightClassAuto}
-            {armL(' (вектор и асимметрия — во вкладке «✊ Хват»)')}
+            {armL(' (вектор и асимметрия — во вкладке «Хват»)')}
           </div>
         </AdSec>
       </AdGrid>
-      <AdSec title={armL('🗓 Стол — периодизация 3/2/1 (Кузнецов VIII) — ≥50% стол')}>
+      <AdSec title={armL('Стол — периодизация 3/2/1 (Кузнецов VIII) — ≥50% стол')}>
         <div className="ad-strip" data-arm="hub-strip">
-          {tablePreview.map(({ wk, kind }: any) => {
-            const col =
-              kind === 'moderate' ? 'var(--ad-green)' : kind === 'heavy' ? 'var(--ad-amber)' : 'var(--ad-red)';
-            return (
-              <div key={wk} className="ad-stat" style={{ borderTopColor: col }}>
-                <div className="ad-stat-v">{wk}</div>
-                <div className="ad-stat-l">{armL(specKindRu(kind))}</div>
-              </div>
-            );
-          })}
+          {tablePreview.map(({ wk, kind }: any) => (
+            <div key={wk} className="ad-stat" data-kind={kind}>
+              <div className="ad-stat-v">{wk}</div>
+              <div className="ad-stat-l">{armL(specKindRu(kind))}</div>
+            </div>
+          ))}
         </div>
       </AdSec>
       <AdSec
-        title={armL('🥇 TOP: матчап + Table-IQ журнал')}
+        title={armL('TOP: матчап + Table-IQ журнал')}
         collapsible
         defaultOpen={false}
         summary={armL(`Схваток: ${tiq.length}`)}
@@ -596,7 +609,8 @@ export function HubPressureTab({ H }: { H: any }) {
           )}
           {tiq.length > 0 && (
             <AdBtn variant="dark" onClick={clearTiqBouts}>
-              {armL('🗑 Очистить')}
+              <Icon name="trash" size={16} />
+              {armL('Очистить')}
             </AdBtn>
           )}
         </div>
@@ -660,7 +674,7 @@ export function HubPressureTab({ H }: { H: any }) {
         )}
       </AdSec>
       <AdSec
-        title={armL('🥋 Движение схватки P1–P6')}
+        title={armL('Движение схватки P1–P6')}
         collapsible
         defaultOpen={false}
         summary={armL('старт · векторы · сила стола · danger · фолы')}
@@ -990,12 +1004,7 @@ export function HubPressureTab({ H }: { H: any }) {
           </div>
         )}
       </AdSec>
-      <AdSec
-        title={armL('📖 Фолы WAF → что чинить')}
-        collapsible
-        defaultOpen={false}
-        summary={armL('5 фолов + 2 дрилла')}
-      >
+      <AdSec title={armL('Фолы WAF → что чинить')} collapsible defaultOpen={false} summary={armL('5 фолов + 2 дрилла')}>
         <div className="ad-kv">
           <span>{armL('Отрыв локтя')}</span>
           <span>
@@ -1027,11 +1036,11 @@ export function HubPressureTab({ H }: { H: any }) {
         </div>
         <div className="ad-sec-t">{armL('Дриллы старта/лямок (WAF §5.3/§7.1/§8.5)')}</div>
         <div className="ad-kv">
-          <span>{armL('🎯 Старт без фальстарта')}</span>
+          <span>{armL('Старт без фальстарта')}</span>
           <span>{armL('судейский хват: плечо/кисть/пальцы неподвижны до команды · 30 с на Grip Up')}</span>
         </div>
         <div className="ad-kv">
-          <span>{armL('🎗 Лямки')}</span>
+          <span>{armL('Лямки')}</span>
           <span>
             {armL('нейтральный слип → лямка ≥2,5 см от запястья · не срываться в проигрыше (>2/3 = фол+поражение)')}
           </span>
@@ -1155,11 +1164,11 @@ export function HubStrengthTab({ H }: { H: any }) {
                 v ? (
                   <div key={k}>
                     {armL(fTestRu(k))}: F{v.fMax} F/t{v.ftIndex}{' '}
-                    {v.ftIndex < 30 ? armL('⚠ низкая — чинить') : armL('✓ в допуске')} · F100
-                    {v.f100}({v.explosivePct}%){v.f100Estimated ? armL('~оц') : '✓'} F500{v.f500}({v.fastPct}%)
-                    {v.f500Estimated ? armL('~оц') : '✓'} t0.5F {v.t05F}
+                    {v.ftIndex < 30 ? armL('низкая — чинить') : armL('в допуске')} · F100
+                    {v.f100}({v.explosivePct}%){v.f100Estimated ? armL('~оц') : ''} F500{v.f500}({v.fastPct}%)
+                    {v.f500Estimated ? armL('~оц') : ''} t0.5F {v.t05F}
                     {armL('мс')}
-                    {v.t05FEstimated ? armL('~оц') : '✓'}
+                    {v.t05FEstimated ? armL('~оц') : ''}
                     {armL(' · градиент')} {v.gradient}
                     {armL('мс/кг')}
                   </div>
@@ -1216,10 +1225,10 @@ export function HubStrengthTab({ H }: { H: any }) {
             const weak = bilatP0?.weakArm || (dyn ? (dyn.leftMax < dyn.rightMax ? 'left' : 'right') : null);
             const verdict =
               mx >= 12
-                ? armL('🔴 своди: слабой +объём, сильной поддержание')
+                ? armL('своди: слабой +объём, сильной поддержание')
                 : mx >= 7
-                  ? armL('🟠 своди: слабой +15%')
-                  : armL('🟢 в допуске');
+                  ? armL('своди: слабой +15%')
+                  : armL('в допуске');
             return (
               <div data-arm="asym-verdict">
                 <div className="ad-muted">
@@ -1250,9 +1259,7 @@ export function HubStrengthTab({ H }: { H: any }) {
             {(dynamicReport as any)?.asymmetry
               ? `${(dynamicReport as any).asymmetry.leftMax} / ${(dynamicReport as any).asymmetry.rightMax} ${armL('кг')} → ${(dynamicReport as any).asymmetry.asymmetryPct}% — ${armL((dynamicReport as any).asymmetry.advice)}`
               : forceVecPro.asymmetryPct != null
-                ? armL(
-                    `По хвату ${forceVecPro.asymmetryPct}% ${forceVecPro.asymmetryPct >= 12 ? '🔴' : forceVecPro.asymmetryPct >= 7 ? '🟠' : '🟢'}`,
-                  )
+                ? armL(`По хвату ${forceVecPro.asymmetryPct}% ${SEVERITY_DOT}`)
                 : armL('Введи хват левой/правой или тесты пальцев/крюка обеими руками')}
           </div>
           {bilatP0 && (
@@ -1261,7 +1268,7 @@ export function HubStrengthTab({ H }: { H: any }) {
               {armL(' · слабая ')}
               {armL(sideRu(bilatP0.weakArm))} {bilatP0.weakSets}
               {armL(' / сильная')} {armL(sideRu(bilatP0.strongArm))} {bilatP0.strongSets}{' '}
-              {bilatP0.withinMrv ? armL('· в MRV ✓') : armL('· вне MRV ⚠')}
+              {bilatP0.withinMrv ? armL('· в MRV') : armL('· вне MRV')}
               {bilatTrendP0 && <div>{armL(bilatTrendP0.text)}</div>}
               {bilatHistP0.length > 0 && (
                 <div>
@@ -1273,7 +1280,7 @@ export function HubStrengthTab({ H }: { H: any }) {
                 </div>
               )}
               <AdBtn variant="dark" onClick={onSaveBilat}>
-                {armL('💾 Сохранить L/R замер')}
+                {armL('Сохранить L/R замер')}
               </AdBtn>
             </div>
           )}
@@ -1327,10 +1334,11 @@ export function HubStrengthTab({ H }: { H: any }) {
       </AdSec>
       <div className="ad-row">
         <AdBtn variant="primary" onClick={handleAddTrialsToHistory}>
-          {armL('💾 Сохранить 4 теста в историю (12-нед avg/max/min)')}
+          {armL('Сохранить 4 теста в историю (12-нед avg/max/min)')}
         </AdBtn>
         <AdBtn variant="dark" onClick={onResetDynamic}>
-          {armL('🗑 Сброс динамик')}
+          <Icon name="trash" size={16} />
+          {armL('Сброс динамик')}
         </AdBtn>
       </div>
       {dynamicReport && (dynamicReport as any).metrics && (
@@ -1383,7 +1391,7 @@ export function HubStrengthTab({ H }: { H: any }) {
               .filter((x) => x.need)
               .map((x) => (
                 <AdChip key={x.id} active={state.weakPoints.includes(x.id)} onClick={() => toggleWeakPoint(x.id)}>
-                  {armL(wpLabelShort(x.id))} {state.weakPoints.includes(x.id) ? '✓' : '+'}
+                  {armL(wpLabelShort(x.id))} {state.weakPoints.includes(x.id) ? <Icon name="check" size={12} /> : '+'}
                 </AdChip>
               ))}
           </div>
@@ -1451,7 +1459,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
   return (
     <div>
       <AdSec
-        title={armL('📊 Нагрузка — ACWR и тендоны')}
+        title={armL('Нагрузка — ACWR и тендоны')}
         collapsible
         defaultOpen={true}
         summary={acwr ? `ACWR ${acwr.ratio}` : armL('нужен дневник')}
@@ -1507,27 +1515,33 @@ export function HubRecoveryTab({ H }: { H: any }) {
               {' '}
               {armL('· По мышцам:')}{' '}
               {perMuscleAcwrSumP0.danger.length > 0 && (
-                <b>🔴 {perMuscleAcwrSumP0.danger.map((m: string) => armL(muscleRu(m))).join(', ')}</b>
+                <b>
+                  <Icon name="alertTriangle" size={14} />
+                  {perMuscleAcwrSumP0.danger.map((m: string) => armL(muscleRu(m))).join(', ')}
+                </b>
               )}{' '}
               {perMuscleAcwrSumP0.caution.length > 0 && (
-                <span>🟠 {perMuscleAcwrSumP0.caution.map((m: string) => armL(muscleRu(m))).join(', ')}</span>
+                <span>
+                  <Icon name="alertCircle" size={14} />
+                  {perMuscleAcwrSumP0.caution.map((m: string) => armL(muscleRu(m))).join(', ')}
+                </span>
               )}
             </span>
           )}
         </AdBanner>
       </AdSec>
       <AdSec
-        title={armL('🦿 Тело — мобильность, авторег, возврат')}
+        title={armL('Тело — мобильность, авторег, возврат')}
         collapsible
         defaultOpen={true}
         summary={armL('3 блока')}
       >
         <AdSec
           title={armL(
-            `🦿 Мобильность · балл ${armMobility.score} ${
+            `Мобильность · балл ${armMobility.score} ${
               armMobility.failedCount
                 ? `${armL('· провалы:')} ${armMobility.fails.map((f: string) => armL(mobilityFailRu(f))).join(', ')}`
-                : armL('· ✓ норма')
+                : armL('· норма')
             }`,
           )}
           collapsible
@@ -1581,7 +1595,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
             {mobMsg && <span className="ad-tip">{armL(mobMsg)}</span>}
           </div>
         </AdSec>
-        <AdSec title={armL('🔄 Авторегуляция (sRPE 7д + VBT + боли)')} collapsible>
+        <AdSec title={armL('Авторегуляция (sRPE 7д + VBT + боли)')} collapsible>
           <div className="ad-row">
             <AdField label={armL('Локоть 0-10')}>
               <input
@@ -1635,7 +1649,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
             <b>{armL('Гварды плана:')}</b>{' '}
             {guardsP0.ucl.length + guardsP0.shoulder.length + guardsP0.tendon.length + guardsP0.humerus.length === 0
               ? armPlan
-                ? armL('✓ связки/плечо/сухожилия/плечевая — чисто')
+                ? armL('связки/плечо/сухожилия/плечевая — чисто')
                 : armL('нет плана — нечего проверять')
               : armLDeep([...guardsP0.ucl, ...guardsP0.shoulder, ...guardsP0.tendon, ...guardsP0.humerus])
                   .slice(0, 5)
@@ -1643,7 +1657,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
           </div>
         </AdSec>
         <AdSec
-          title={armL('🩹 Return-to-pull (после травмы)')}
+          title={armL('Return-to-pull (после травмы)')}
           collapsible
           defaultOpen={false}
           summary={armL(rehabInjuryRu(rh.injury))}
@@ -1705,8 +1719,14 @@ export function HubRecoveryTab({ H }: { H: any }) {
                     </b>{' '}
                     ({armL(rhm.current.weeks)})
                   </div>
-                  <div className="ad-muted">✅ {armLDeep(rhm.current.allowed).slice(0, 3).join(' · ')}</div>
-                  <div>⛔ {armLDeep(rhm.current.forbidden).slice(0, 3).join(' · ')}</div>
+                  <div className="ad-muted">
+                    <Icon name="checkCircle" size={14} />
+                    {armLDeep(rhm.current.allowed).slice(0, 3).join(' · ')}
+                  </div>
+                  <div>
+                    <Icon name="x" size={14} />
+                    {armLDeep(rhm.current.forbidden).slice(0, 3).join(' · ')}
+                  </div>
                   <div className="ad-muted">
                     {armL('Дальше: ')}
                     {armL(rhm.current.criteriaToNext)}
@@ -1721,7 +1741,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
         </AdSec>
       </AdSec>
       {forceHistory.stats.length > 0 && (
-        <AdSec title={armL('📈 Итог — усталость')} collapsible defaultOpen={false} summary={armL('усталость 12 нед')}>
+        <AdSec title={armL('Итог — усталость')} collapsible defaultOpen={false} summary={armL('усталость 12 нед')}>
           <AdSec title={armL('Усталость 12 нед (патент WO2026106582A1)')}>
             <div className="ad-muted">
               {armL('Средняя ')}

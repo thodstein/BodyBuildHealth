@@ -9,7 +9,7 @@
  * сохранены 1:1 — их держат jsdom-локи хаба и source-guard'ы аудита.
  */
 import React from 'react';
-import { vrZoneBg, vrZoneColor } from './bb-hub-zones';
+import { Icon } from '../../kit/Icon';
 import type { VolumeRecoveryPanel } from '../../../engines/bb/bb-volume-recovery.engine';
 import type { CorrectionEffectView } from '../../../engines/bb/bb-diag-effect.engine';
 import { dispatchTrainingOpenTab } from './training-open-tab';
@@ -31,83 +31,44 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
   zoneLabel: weakRu,
   onGoScreen,
 }) => (
-  <div data-bb="vr-panel" className="dl-tabbody bb-lab-tab-volume">
+  <div data-bb="vr-panel" className="bb-lab-tabbody bb-lab-tab-volume">
     {/* BB-G-01: единый ответ «что ограничивает рост» — объём, острая нагрузка, восстановление. */}
-    <h3 className="dl-section-title">
+    <div className="bb-lab-section-title" role="heading" aria-level={3}>
       Объём · Recovery · Mobility — что ограничивает рост сейчас
-    </h3>
-    <div className="dl-callout">
+    </div>
+    <div className="bb-lab-callout">
       Факт — <b>прямые</b> сеты за 7 дней из дневника (косвенная нагрузка не завышает картину). Ориентиры MEV/MAV/MRV —
       по уровню <b>{level}</b>.
     </div>
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }} data-bb="vr-chips">
+    <div className="bb-lab-chips bb-lab-mb6" data-bb="vr-chips">
       {vrPanel.chips.map((c) => (
-        <span
-          key={c.id}
-          data-bb={`vr-chip-${c.id}`}
-          data-zone={c.zone}
-          style={{
-            padding: '6px 10px',
-            borderRadius: 10,
-            background: vrZoneBg(c.zone),
-            border: `1px solid ${vrZoneColor(c.zone)}44`,
-            color: vrZoneColor(c.zone),
-            fontSize: 11,
-            lineHeight: 1.35,
-            maxWidth: '100%',
-          }}
-        >
-          <b>
-            {c.label}: {c.value}
-          </b>
-          <span style={{ display: 'block', color: 'var(--text, #fff)', fontSize: 10, opacity: 0.85 }}>{c.detail}</span>
+        <span key={c.id} data-bb={`vr-chip-${c.id}`} data-zone={c.zone} className="bb-lab-vr-chip">
+          <b>{c.label}: {c.value}</b>
+          <span className="bb-lab-vr-chip__detail">{c.detail}</span>
         </span>
       ))}
     </div>
-    <div
-      data-bb="vr-limiter"
-      data-zone={vrPanel.limiter?.zone ?? 'green'}
-      style={{
-        padding: '8px 10px',
-        borderRadius: 10,
-        background: vrZoneBg(vrPanel.limiter?.zone ?? 'green'),
-        border: `1px solid ${vrZoneColor(vrPanel.limiter?.zone ?? 'green')}33`,
-        marginBottom: 8,
-        fontSize: 11,
-        lineHeight: 1.5,
-      }}
-    >
-      <b style={{ color: vrZoneColor(vrPanel.limiter?.zone ?? 'green') }}>
+    <div data-bb="vr-limiter" data-zone={vrPanel.limiter?.zone ?? 'green'} className="bb-lab-vr-block bb-lab-mb6">
+      <b className="bb-lab-vr-block__title">
         Ограничитель: {vrPanel.limiter ? vrPanel.limiter.label : 'нет'}
       </b>
-      <div style={{ color: 'var(--text, #fff)' }}>
+      <div className="bb-lab-line">
         {vrPanel.limiter
           ? vrPanel.limiter.detail
           : 'Ни один канал не ограничивает объём — можно держать MAV по приоритетам.'}
       </div>
     </div>
     {vrPanel.advice.length > 0 && (
-      <div
-        data-bb="vr-advice"
-        style={{
-          padding: '8px 10px',
-          borderRadius: 10,
-          background: 'var(--accent-soft, rgba(0,230,138,0.14))',
-          border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))',
-          marginBottom: 8,
-          fontSize: 11,
-          lineHeight: 1.55,
-        }}
-      >
+      <div data-bb="vr-advice" className="bb-lab-block bb-lab-block--accent bb-lab-mb6">
         {vrPanel.advice.map((a, i) => (
-          <div key={i} style={{ color: 'var(--text, #fff)' }}>
+          <div key={i} className="bb-lab-line">
             • {a}
           </div>
         ))}
       </div>
     )}
     {vrPanel.hasVolume ? (
-      <div data-bb="vr-rows" style={{ display: 'grid', gap: 4, marginBottom: 8 }}>
+      <div data-bb="vr-rows" className="bb-lab-grid bb-lab-grid--1 bb-lab-mb6">
         {vrPanel.rows.map((r) => {
           const statusRu =
             r.status === 'exceeding_mrv'
@@ -117,34 +78,27 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
                 : r.status === 'below_mev'
                   ? 'ниже MEV'
                   : 'оптимум';
-          const col =
+          const statusTone =
             r.status === 'exceeding_mrv'
-              ? 'var(--danger, #ef4444)'
+              ? 'danger'
               : r.status === 'approaching_mrv'
-                ? 'var(--warning, #f59e0b)'
+                ? 'warn'
                 : r.status === 'below_mev'
-                  ? 'var(--text-dim, rgba(248,250,252,0.72))'
-                  : 'var(--success, #22c55e)';
+                  ? 'dim'
+                  : 'ok';
           return (
             <div
               key={r.group}
               data-bb="vr-row"
               data-muscle={r.group}
               data-status={r.status}
-              style={{
-                padding: '7px 9px',
-                borderRadius: 8,
-                background: 'var(--surface-2, #181d26)',
-                border: `1px solid ${col}33`,
-                fontSize: 10,
-                lineHeight: 1.5,
-              }}
+              className="bb-lab-vr-row"
             >
-              <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>{r.label}</b>
-              <span style={{ color: col, marginLeft: 6 }}>
+              <b className="bb-lab-vr-row__name">{r.label}</b>
+              <span className="bb-lab-vr-row__stats" data-tone={statusTone}>
                 {r.sets} сет/нед · MEV {r.mev} · MAV {r.mav} · MRV {r.mrv} · {statusRu}
               </span>
-              <div style={{ color: 'var(--text, #fff)' }}>
+              <div className="bb-lab-micro">
                 {r.headroom >= 0 ? `запас до MRV: ${r.headroom}` : `сверх MRV: ${-r.headroom}`}
                 {r.acwrRatio != null
                   ? ` · ACWR ×${r.acwrRatio} (${r.acwrZone === 'dangerous' ? 'опасно' : r.acwrZone === 'caution' ? 'осторожно' : r.acwrZone === 'undertrained' ? 'мало' : 'норма'})`
@@ -155,7 +109,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
         })}
       </div>
     ) : (
-      <div data-bb="vr-nodata" className="dl-callout">
+      <div data-bb="vr-nodata" className="bb-lab-callout">
         Нет тренировок за 7 дней — сравнивать факт с MEV/MAV/MRV нечем (это «нет данных», а не нули).
       </div>
     )}
@@ -163,35 +117,16 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
     <div
       data-bb="diag-effect"
       data-status={corrEffect.status}
-      style={{
-        padding: '8px 10px',
-        borderRadius: 10,
-        background: 'var(--surface-2, #181d26)',
-        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-        marginBottom: 8,
-        fontSize: 10,
-        lineHeight: 1.5,
-      }}
+      className="bb-lab-block bb-lab-mb6"
     >
-      <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>⏱ Эффект коррекции (окно 4–6 нед)</b>
+      <b className="bb-lab-block-title"><Icon name="timer" size={16} /> Эффект коррекции (окно 4–6 нед)</b>
       <div
-        style={{
-          color:
-            corrEffect.status === 'no_injection' ? 'var(--bb-tint-9ca3af, #9ca3af)' : corrEffect.status === 'too_early' ? 'var(--warning, #f59e0b)' : 'var(--text, #fff)',
-          marginTop: 2,
-        }}
+        className="bb-lab-line bb-lab-mt2"
+        data-tone={corrEffect.status === 'no_injection' ? 'faint' : corrEffect.status === 'too_early' ? 'warn' : undefined}
       >
         {corrEffect.text}
       </div>
       {corrEffect.rows.map((r) => {
-        const vCol =
-          r.verdict === 'improved'
-            ? 'var(--success, #22c55e)'
-            : r.verdict === 'worse'
-              ? 'var(--danger, #ef4444)'
-              : r.verdict === 'flat'
-                ? 'var(--bb-tint-9ca3af, #9ca3af)'
-                : 'var(--warning, #f59e0b)';
         const vRu =
           r.verdict === 'improved'
             ? 'рост объёма'
@@ -200,23 +135,31 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
               : r.verdict === 'flat'
                 ? 'без изменений'
                 : 'ждём окно оценки';
+        const vTone =
+          r.verdict === 'improved'
+            ? 'ok'
+            : r.verdict === 'worse'
+              ? 'danger'
+              : r.verdict === 'flat'
+                ? 'faint'
+                : 'warn';
         return (
-          <div key={r.zone} data-bb="diag-effect-row" data-verdict={r.verdict} style={{ color: 'var(--text, #fff)', marginTop: 2 }}>
+          <div key={r.zone} data-bb="diag-effect-row" data-verdict={r.verdict} className="bb-lab-line bb-lab-mt2">
             <b>{weakRu(r.zone)}</b>: {r.setsBeforeWeekly ?? '—'} → {r.setsAfterWeekly ?? '—'} сет/нед
             {r.deltaPct != null ? ` (${r.deltaPct > 0 ? '+' : ''}${r.deltaPct}%)` : ''} ·{' '}
-            <span style={{ color: vCol }}>{vRu}</span>
+            <span data-tone={vTone}>{vRu}</span>
           </div>
         );
       })}
     </div>
     {/* BB-G-02: deep-links — из вердикта можно дойти до замера/профильного экрана. */}
-    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-bb="vr-links">
+    <div className="bb-lab-row" data-bb="vr-links">
       {(
         [
-          ['volume_hub', '📐 Объём-хаб'],
-          ['joints_ortho', '🦴 Ортопедия'],
-          ['calc_vbt', '🎯 VBT · Анализ силы'],
-          ['diary', '📝 Дневник'],
+          ['volume_hub', 'Объём-хаб'],
+          ['joints_ortho', 'Ортопедия'],
+          ['calc_vbt', 'VBT · Анализ силы'],
+          ['diary', 'Дневник'],
         ] as const
       ).map(([target, label]) => (
         <button
@@ -228,8 +171,9 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
             if (target === 'volume_hub') dispatchTrainingOpenTab({ tab: 'volume_hub', division: 'bb' });
             else onGoScreen(target);
           }}
-          className="dl-btn dl-btn--soft bb-lab-vr-link"
+          className="bb-lab-btn bb-lab-btn--soft bb-lab-vr-link"
         >
+          <Icon name={target === 'volume_hub' ? 'layers' : target === 'joints_ortho' ? 'shield' : target === 'calc_vbt' ? 'zap' : 'notebook'} size={16} />
           {label}
         </button>
       ))}

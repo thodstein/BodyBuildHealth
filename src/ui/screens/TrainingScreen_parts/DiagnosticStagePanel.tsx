@@ -13,6 +13,7 @@
  * Панель не считает пороги сама: всё приходит из движков через адаптеры.
  */
 import React from 'react';
+import { Icon } from '../../kit/Icon';
 import type { DiagDirectionId, DiagStageId } from './diagnostic-studio-model';
 import { DIAG_DIRECTIONS_BY_ID, DIAG_STAGES } from './diagnostic-studio-model';
 import type { DiagConfidence } from './diagnostic-studio-case';
@@ -80,7 +81,7 @@ function factValueLabel(v: string, locale: DiagLocale): string {
 const isTrueText = (v: string): boolean => String(v ?? '').trim() === 'true';
 
 const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="ds-stage-empty" data-diag-stage-empty="1">
+  <div className="dg-stage-empty" data-diag-stage-empty="1">
     {children}
   </div>
 );
@@ -122,15 +123,15 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
   const body = () => {
     if (loading) {
       return (
-        <div className="ds-stage-loading" role="status" data-diag-stage-loading="1">
-          <span className="ds-spinner" aria-hidden="true" />
+        <div className="dg-stage-loading" role="status" data-diag-stage-loading="1">
+          <span className="dg-spinner" aria-hidden="true" />
           {t('Считаем этап по данным хаба и движков…', 'Computing stage from hub data and engines…')}
         </div>
       );
     }
     if (error) {
       return (
-        <div className="dl-callout dl-callout--warn" role="alert" data-diag-stage-error="1">
+        <div className="dg-callout" data-tone="warn" role="alert" data-diag-stage-error="1">
           {error}
         </div>
       );
@@ -143,23 +144,23 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
     if (stage === 'diagnose') {
       return (
-        <div className="ds-stage-body" data-diag-stage-body="diagnose">
+        <div className="dg-stage-body" data-diag-stage-body="diagnose">
           {s.redFlags.length ? (
-            <div className="dl-callout dl-callout--danger" role="alert" data-diag-redflags="1">
+            <div className="dg-callout" data-tone="danger" role="alert" data-diag-redflags="1">
               <b>{t('Красные флаги:', 'Red flags:')}</b> {s.redFlags.join(' · ')}
             </div>
           ) : null}
           {s.facts.length ? (
-            <ul className="ds-fact-list">
+            <ul className="dg-fact-list">
               {s.facts.map((f) => (
-                <li key={f.id} className="ds-fact" data-diag-fact={f.id}>
-                  <span className="ds-fact-kind">{kindLabel(locale, f.kind)}</span>
-                  <span className="ds-fact-label">{f.label}</span>
-                  <span className={`ds-fact-value ${isTrueText(f.value) ? 'ds-fact-value--yes' : ''}`}>
+                <li key={f.id} className="dg-fact" data-diag-fact={f.id}>
+                  <span className="dg-fact-kind">{kindLabel(locale, f.kind)}</span>
+                  <span className="dg-fact-label">{f.label}</span>
+                  <span className={`dg-fact-value ${isTrueText(f.value) ? 'dg-fact-value--yes' : ''}`}>
                     {factValueLabel(f.value, locale)}
                   </span>
-                  {f.at ? <span className="ds-fact-meta">{diagDate(f.at)}</span> : null}
-                  {f.sourceRef ? <span className="ds-fact-src">{f.sourceRef}</span> : null}
+                  {f.at ? <span className="dg-fact-meta">{diagDate(f.at)}</span> : null}
+                  {f.sourceRef ? <span className="dg-fact-src">{f.sourceRef}</span> : null}
                 </li>
               ))}
             </ul>
@@ -172,16 +173,16 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             </Empty>
           )}
           {s.gaps.length ? (
-            <div className="ds-gaps">
-              <div className="ds-subhead">{t('Чего не хватает', 'What is missing')}</div>
-              <ul className="ds-gap-list">
+            <div className="dg-gaps">
+              <div className="dg-subhead">{t('Чего не хватает', 'What is missing')}</div>
+              <ul className="dg-gap-list">
                 {s.gaps.map((g) => (
-                  <li key={g.id} className="ds-gap" data-diag-gap={g.id}>
+                  <li key={g.id} className="dg-gap" data-diag-gap={g.id}>
                     <span>{g.label}</span>
                     {g.tab ? (
                       <button
                         type="button"
-                        className="ds-linkbtn"
+                        className="dg-linkbtn"
                         data-diag-gap-action={g.id}
                         onClick={() => onOpenTab(g.tab as string)}
                       >
@@ -199,34 +200,34 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
     if (stage === 'cause') {
       return (
-        <div className="ds-stage-body" data-diag-stage-body="cause">
-          <div className="dl-callout" role="note" data-diag-cause-note="1">
+        <div className="dg-stage-body" data-diag-stage-body="cause">
+          <div className="dg-callout" data-tone="info" role="note" data-diag-cause-note="1">
             {t(
               'Гипотеза — не диагноз. Уверенность показывает, насколько сильны сигналы движка, а не подтверждённый диагноз.',
               'A hypothesis is not a diagnosis. Confidence reflects how strong the engine signals are, not a confirmed diagnosis.',
             )}
           </div>
           {s.hypotheses.length ? (
-            <ul className="ds-hyp-list">
+            <ul className="dg-hyp-list">
               {s.hypotheses.map((h) => (
-                <li key={h.id} className="ds-hyp" data-diag-hyp={h.id}>
-                  <div className="ds-hyp-top">
-                    <span className="ds-hyp-label">{h.label}</span>
-                    <span className={`dl-chip dl-chip--${confTone(h.confidence)}`}>
+                <li key={h.id} className="dg-hyp" data-diag-hyp={h.id}>
+                  <div className="dg-hyp-top">
+                    <span className="dg-hyp-label">{h.label}</span>
+                    <span className={`dg-chip dg-chip--${confTone(h.confidence)}`}>
                       {t('уверенность', 'confidence')}: {confT(h.confidence)}
                     </span>
                   </div>
                   {h.supporting.length ? (
-                    <div className="ds-hyp-line">
+                    <div className="dg-hyp-line">
                       <b>{t('За:', 'For:')}</b> {h.supporting.join(' · ')}
                     </div>
                   ) : null}
                   {h.contradicting?.length ? (
-                    <div className="ds-hyp-line ds-hyp-line--against">
+                    <div className="dg-hyp-line dg-hyp-line--against">
                       <b>{t('Против:', 'Against:')}</b> {h.contradicting.join(' · ')}
                     </div>
                   ) : null}
-                  {h.causeRef ? <div className="ds-hyp-ref">{h.causeRef}</div> : null}
+                  {h.causeRef ? <div className="dg-hyp-ref">{h.causeRef}</div> : null}
                 </li>
               ))}
             </ul>
@@ -244,42 +245,44 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
     if (stage === 'correct') {
       return (
-        <div className="ds-stage-body" data-diag-stage-body="correct">
+        <div className="dg-stage-body" data-diag-stage-body="correct">
           {s.corrections.length ? (
-            <div className="ds-corr-list">
+            <div className="dg-corr-list">
               {s.corrections.map((c) => (
-                <article key={c.id} className="ds-corr" data-diag-corr={c.id}>
-                  <header className="ds-corr-head">
-                    <span className={`ds-prio ds-prio--${c.priority}`}>P{c.priority}</span>
-                    <h4 className="ds-corr-title">{c.title}</h4>
+                <article key={c.id} className="dg-corr" data-diag-corr={c.id}>
+                  <header className="dg-corr-head">
+                    <span className={`dg-prio dg-prio--${c.priority}`}>P{c.priority}</span>
+                    <div className="dg-corr-title" role="heading" aria-level={4}>
+                      {c.title}
+                    </div>
                   </header>
                   {c.goal ? (
-                    <p className="ds-corr-line">
+                    <p className="dg-corr-line">
                       <b>{t('Цель', 'Goal')}:</b> {c.goal}
                     </p>
                   ) : null}
                   {c.dose ? (
-                    <p className="ds-corr-dose" data-diag-corr-dose="1">
+                    <p className="dg-corr-dose" data-diag-corr-dose="1">
                       {c.dose}
                     </p>
                   ) : null}
                   {c.cue ? (
-                    <p className="ds-corr-line">
+                    <p className="dg-corr-line">
                       <b>{t('Кью', 'Cue')}:</b> {c.cue}
                     </p>
                   ) : null}
                   {c.regression || c.progression ? (
-                    <p className="ds-corr-line">
+                    <p className="dg-corr-line">
                       <b>{t('Регрессия', 'Regression')}:</b> {c.regression ?? '—'} ·{' '}
                       <b>{t('Прогрессия', 'Progression')}:</b> {c.progression ?? '—'}
                     </p>
                   ) : null}
-                  {c.why && c.why !== c.cue ? <p className="ds-corr-why">{c.why}</p> : null}
-                  <div className="ds-corr-actions">
+                  {c.why && c.why !== c.cue ? <p className="dg-corr-why">{c.why}</p> : null}
+                  <div className="dg-corr-actions">
                     {c.targetTab ? (
                       <button
                         type="button"
-                        className="dl-btn dl-btn--primary"
+                        className="dg-btn dg-btn--primary"
                         data-diag-corr-action="tab"
                         onClick={() => onOpenTab(c.targetTab as string)}
                       >
@@ -289,7 +292,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
                     {c.exerciseId ? (
                       <button
                         type="button"
-                        className="dl-btn dl-btn--soft"
+                        className="dg-btn dg-btn--soft"
                         data-diag-corr-action="lab"
                         onClick={() => onOpenExercise(c.exerciseId as string)}
                       >
@@ -297,7 +300,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
                       </button>
                     ) : null}
                   </div>
-                  {c.sourceRef ? <div className="ds-corr-src">{c.sourceRef}</div> : null}
+                  {c.sourceRef ? <div className="dg-corr-src">{c.sourceRef}</div> : null}
                 </article>
               ))}
             </div>
@@ -309,7 +312,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
               )}
             </Empty>
           )}
-          <p className="ds-stage-footnote">
+          <p className="dg-stage-footnote">
             {t(
               'Доза — из движка хаба. Перенос в план выполняется на вкладке хаба (кнопка на карточке).',
               'Dose comes from the hub engine. Transfer to plan happens on the hub tab (card button).',
@@ -321,35 +324,37 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
     if (stage === 'exercise') {
       return (
-        <div className="ds-stage-body" data-diag-stage-body="exercise">
+        <div className="dg-stage-body" data-diag-stage-body="exercise">
           {s.exercises.length ? (
-            <div className="ds-ex-list">
+            <div className="dg-ex-list">
               {s.exercises.map((e) => (
-                <article key={e.id} className="ds-ex" data-diag-ex={e.id}>
-                  <h4 className="ds-ex-title">{e.title}</h4>
-                  {e.target ? <div className="ds-ex-target">{e.target}</div> : null}
-                  {e.dosage ? <div className="ds-ex-dose">{e.dosage}</div> : null}
+                <article key={e.id} className="dg-ex" data-diag-ex={e.id}>
+                  <div className="dg-ex-title" role="heading" aria-level={4}>
+                    {e.title}
+                  </div>
+                  {e.target ? <div className="dg-ex-target">{e.target}</div> : null}
+                  {e.dosage ? <div className="dg-ex-dose">{e.dosage}</div> : null}
                   {e.cue ? (
-                    <div className="ds-ex-line">
+                    <div className="dg-ex-line">
                       <b>{t('Кью', 'Cue')}:</b> {e.cue}
                     </div>
                   ) : null}
                   {e.regression || e.progression ? (
-                    <div className="ds-ex-line">
+                    <div className="dg-ex-line">
                       <b>{t('Регрессия', 'Regression')}:</b> {e.regression ?? '—'} ·{' '}
                       <b>{t('Прогрессия', 'Progression')}:</b> {e.progression ?? '—'}
                     </div>
                   ) : null}
                   {e.equipment ? (
-                    <div className="ds-ex-line">
+                    <div className="dg-ex-line">
                       <b>{t('Оборудование', 'Equipment')}:</b> {e.equipment}
                     </div>
                   ) : null}
-                  <div className="ds-corr-actions">
+                  <div className="dg-corr-actions">
                     {e.exerciseId ? (
                       <button
                         type="button"
-                        className="dl-btn dl-btn--soft"
+                        className="dg-btn dg-btn--soft"
                         data-diag-ex-action="lab"
                         onClick={() => onOpenExercise(e.exerciseId as string)}
                       >
@@ -358,14 +363,14 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
                     ) : null}
                     <button
                       type="button"
-                      className="dl-btn dl-btn--ghost"
+                      className="dg-btn dg-btn--ghost"
                       data-diag-ex-action="biomech"
                       onClick={onOpenBiomechanics}
                     >
                       {t('Биомеханика · 3D', 'Biomechanics · 3D')} →
                     </button>
                   </div>
-                  {e.sourceRef ? <div className="ds-corr-src">{e.sourceRef}</div> : null}
+                  {e.sourceRef ? <div className="dg-corr-src">{e.sourceRef}</div> : null}
                 </article>
               ))}
             </div>
@@ -384,26 +389,26 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
     if (stage === 'technique') {
       const tech = s.technique;
       return (
-        <div className="ds-stage-body" data-diag-stage-body="technique">
+        <div className="dg-stage-body" data-diag-stage-body="technique">
           {tech ? (
-            <ol className="ds-tech" data-diag-tech="1">
-              <li className="ds-tech-step">
-                <span className="ds-tech-num">1</span>
+            <ol className="dg-tech" data-diag-tech="1">
+              <li className="dg-tech-step">
+                <span className="dg-tech-num">1</span>
                 <div>
                   <b>{t('Ошибка', 'Error')}</b>
                   <p>{tech.error}</p>
                 </div>
               </li>
-              <li className="ds-tech-step">
-                <span className="ds-tech-num">2</span>
+              <li className="dg-tech-step">
+                <span className="dg-tech-num">2</span>
                 <div>
                   <b>{t('Подсказка', 'Cue')}</b>
                   <p>{tech.cue}</p>
                 </div>
               </li>
               {tech.drill ? (
-                <li className="ds-tech-step">
-                  <span className="ds-tech-num">3</span>
+                <li className="dg-tech-step">
+                  <span className="dg-tech-num">3</span>
                   <div>
                     <b>{t('Дрилл / ограничение', 'Drill / restriction')}</b>
                     <p>{tech.drill}</p>
@@ -411,8 +416,8 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
                 </li>
               ) : null}
               {tech.recheck ? (
-                <li className="ds-tech-step">
-                  <span className="ds-tech-num">{tech.drill ? '4' : '3'}</span>
+                <li className="dg-tech-step">
+                  <span className="dg-tech-num">{tech.drill ? '4' : '3'}</span>
                   <div>
                     <b>{t('Повторная проверка', 'Recheck')}</b>
                     <p>{tech.recheck}</p>
@@ -428,12 +433,12 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
               )}
             </Empty>
           )}
-          {tech?.sourceRef ? <div className="ds-corr-src">{tech.sourceRef}</div> : null}
-          <div className="ds-corr-actions">
+          {tech?.sourceRef ? <div className="dg-corr-src">{tech.sourceRef}</div> : null}
+          <div className="dg-corr-actions">
             {stageTab ? (
               <button
                 type="button"
-                className="dl-btn dl-btn--soft"
+                className="dg-btn dg-btn--soft"
                 data-diag-tech-action="tab"
                 onClick={() => onOpenTab(stageTab)}
               >
@@ -442,7 +447,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             ) : null}
             <button
               type="button"
-              className="dl-btn dl-btn--ghost"
+              className="dg-btn dg-btn--ghost"
               data-diag-tech-action="biomech"
               onClick={onOpenBiomechanics}
             >
@@ -451,7 +456,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             {onOpenVideo ? (
               <button
                 type="button"
-                className="dl-btn dl-btn--ghost"
+                className="dg-btn dg-btn--ghost"
                 data-diag-tech-action="video"
                 onClick={onOpenVideo}
               >
@@ -465,43 +470,43 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
     // stage === 'retest'
     return (
-      <div className="ds-stage-body" data-diag-stage-body="retest">
+      <div className="dg-stage-body" data-diag-stage-body="retest">
         {s.dynamics.deltas.length ? (
-          <ul className="ds-dyn-deltas">
+          <ul className="dg-dyn-deltas">
             {s.dynamics.deltas.map((d) => (
-              <li key={d.id} className={`ds-dyn-delta ds-dyn-delta--${d.tone}`} data-diag-delta={d.id}>
-                <span className="ds-dyn-mark" aria-hidden="true">
+              <li key={d.id} className={`dg-dyn-delta dg-dyn-delta--${d.tone}`} data-diag-delta={d.id}>
+                <span className="dg-dyn-mark" aria-hidden="true">
                   {toneDot(d.tone)}
                 </span>
-                <span className="ds-dyn-delta-label">{d.label}</span>
-                <span className="ds-dyn-delta-text">{d.text}</span>
+                <span className="dg-dyn-delta-label">{d.label}</span>
+                <span className="dg-dyn-delta-text">{d.text}</span>
               </li>
             ))}
           </ul>
         ) : null}
         {s.dynamics.series.length ? (
-          <div className="ds-dyn-series-list">
+          <div className="dg-dyn-series-list">
             {s.dynamics.series.map((ser) => {
               const pts = ser.points.slice(-6);
               const last = ser.points[ser.points.length - 1];
               const first = ser.points[0];
               return (
-                <div key={ser.id} className="ds-dyn-series" data-diag-series={ser.id}>
-                  <div className="ds-dyn-series-head">
+                <div key={ser.id} className="dg-dyn-series" data-diag-series={ser.id}>
+                  <div className="dg-dyn-series-head">
                     <b>{ser.label}</b>
-                    <span className="ds-dyn-series-meta">
+                    <span className="dg-dyn-series-meta">
                       {ser.points.length} {t('точек', 'points')}
                       {ser.unit ? ` · ${ser.unit}` : ''}
                     </span>
                   </div>
-                  <div className="ds-dyn-points" aria-hidden="true">
+                  <div className="dg-dyn-points" aria-hidden="true">
                     {pts.map((p, idx) => (
-                      <span key={`${p.at}-${idx}`} className="ds-dyn-point">
+                      <span key={`${p.at}-${idx}`} className="dg-dyn-point">
                         {p.value}
                       </span>
                     ))}
                   </div>
-                  <div className="ds-dyn-range">
+                  <div className="dg-dyn-range">
                     {diagDate(first?.at)} → {diagDate(last?.at)}
                   </div>
                 </div>
@@ -510,14 +515,14 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
           </div>
         ) : null}
         {s.dynamics.retests.length ? (
-          <div className="ds-retests">
-            <div className="ds-subhead">{t('Повторный тест', 'Retest')}</div>
-            <div className="ds-retest-btns">
+          <div className="dg-retests">
+            <div className="dg-subhead">{t('Повторный тест', 'Retest')}</div>
+            <div className="dg-retest-btns">
               {s.dynamics.retests.map((r) => (
                 <button
                   key={r.id}
                   type="button"
-                  className="dl-btn dl-btn--soft"
+                  className="dg-btn dg-btn--soft"
                   data-diag-retest={r.id}
                   onClick={() => (r.tab ? onOpenTab(r.tab) : undefined)}
                   disabled={!r.tab}
@@ -531,7 +536,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             {s.dynamics.retests
               .filter((r) => r.hint)
               .map((r) => (
-                <div key={`${r.id}-hint`} className="ds-retest-hint">
+                <div key={`${r.id}-hint`} className="dg-retest-hint">
                   <b>{r.label}:</b> {r.hint}
                 </div>
               ))}
@@ -546,9 +551,9 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
               )}
           </Empty>
         ) : s.dynamics.note ? (
-          <p className="ds-stage-footnote">{s.dynamics.note}</p>
+          <p className="dg-stage-footnote">{s.dynamics.note}</p>
         ) : null}
-        <p className="ds-stage-footnote">
+        <p className="dg-stage-footnote">
           {t(
             'Дельта показывается только при сопоставимых метрике, единицах и условиях; иначе — честное «сравнение недоступно».',
             'A delta is shown only for comparable metric, units and conditions; otherwise an honest “comparison unavailable”.',
@@ -560,82 +565,85 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
 
   return (
     <section
-      className="ds-stage-panel"
+      className="dg-stage-panel"
       aria-label={`${t('Этап', 'Stage')}: ${stageTitle}`}
       data-diag-stage-panel={stage}
       data-diag-stage-panel-direction={direction}
     >
-      <div className="ds-stage-panel-head">
-        <div className="ds-stage-panel-title-wrap">
-          <div className="ds-stage-panel-kicker">
+      <div className="dg-stage-panel-head">
+        <div className="dg-stage-panel-title-wrap">
+          <div className="dg-stage-panel-kicker">
             {t('ЭТАП', 'STAGE')} {stageDef.num} · {stageTitle.toUpperCase()}
           </div>
-          <h3 className="ds-stage-panel-title">
-            {stageDef.icon} {stageTitle}
-          </h3>
-          <p className="ds-stage-panel-hint">{locale === 'en' ? DIAG_STAGE_SHORT_EN[stage] : stageDef.short}</p>
+          <div className="dg-stage-panel-title" role="heading" aria-level={3}>
+            <Icon name={stageDef.iconName} size={20} className="dg-stage-panel-title-icon" />
+            <span>{stageTitle}</span>
+          </div>
+          <p className="dg-stage-panel-hint">{locale === 'en' ? DIAG_STAGE_SHORT_EN[stage] : stageDef.short}</p>
         </div>
-        <div className="ds-stage-panel-actions">
-          <button type="button" className="ds-btn ds-btn--ghost" data-diag-stage-action="refresh" onClick={onRefresh}>
-            ↻ {t('Обновить', 'Refresh')}
+        <div className="dg-stage-panel-actions">
+          <button type="button" className="dg-btn dg-btn--ghost" data-diag-stage-action="refresh" onClick={onRefresh}>
+            <Icon name="refresh" size={16} />
+            {t('Обновить', 'Refresh')}
           </button>
           <button
             type="button"
-            className="ds-btn ds-btn--ghost"
+            className="dg-btn dg-btn--ghost"
             data-diag-stage-action="close"
             onClick={onClose}
             aria-label={t('Скрыть панель этапа', 'Hide stage panel')}
           >
-            ✕ {t('Скрыть', 'Hide')}
+            <Icon name="x" size={16} />
+            {t('Скрыть', 'Hide')}
           </button>
         </div>
       </div>
 
       {snapshot?.note && !loading ? (
-        <p className="ds-stage-note" data-diag-stage-note="1">
+        <p className="dg-stage-note" data-diag-stage-note="1">
           {snapshot.note}
         </p>
       ) : null}
 
       {body()}
 
-      <details className="ds-evidence" data-diag-evidence="1">
+      <details className="dg-evidence" data-diag-evidence="1">
         <summary>
           {t('Реестр доказательности', 'Evidence registry')} · {evidenceEntries.length || '—'}
         </summary>
         {evidenceEntries.length ? (
-          <ul className="ds-evidence-list">
+          <ul className="dg-evidence-list">
             {evidenceEntries.map((e) => (
               <li key={e.id}>
                 <b>{e.title}</b> — {e.level}; {evidenceIdLine(e)}
-                {e.caveat ? <span className="ds-evidence-caveat"> · {e.caveat}</span> : null}
+                {e.caveat ? <span className="dg-evidence-caveat"> · {e.caveat}</span> : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="ds-evidence-empty">{t('нет данных', 'no data')}</p>
+          <p className="dg-evidence-empty">{t('нет данных', 'no data')}</p>
         )}
       </details>
 
       {explain ? (
-        <details className="ds-explain" data-diag-explain="1">
+        <details className="dg-explain" data-diag-explain="1">
           <summary>
             {t('Объяснение словами (пересказ фактов · без сети)', 'Plain-language explanation (facts only · offline)')}
           </summary>
-          <ul className="ds-explain-list">
+          <ul className="dg-explain-list">
             {explain.lines.map((l, idx) => (
-              <li key={idx} className={`ds-explain-line ds-explain-line--${l.kind}`} data-diag-explain-kind={l.kind}>
+              <li key={idx} className={`dg-explain-line dg-explain-line--${l.kind}`} data-diag-explain-kind={l.kind}>
                 {l.text}
               </li>
             ))}
           </ul>
-          <p className="ds-explain-note">{explain.disclaimer}</p>
+          <p className="dg-explain-note">{explain.disclaimer}</p>
         </details>
       ) : null}
 
       {onSaveToCase ? (
-        <div className="ds-stage-case" data-diag-stage-case="1">
-          <div className="ds-stage-case-info">
+        <div className="dg-stage-case" data-diag-stage-case="1">
+          <div className="dg-stage-case-info">
             {caseId ? (
               <>
                 {t('Кейс', 'Case')}: <code>{caseId.slice(-10)}</code>
@@ -644,10 +652,10 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
               t('Активного кейса по направлению нет', 'No active case for this direction')
             )}
           </div>
-          <div className="ds-stage-case-actions">
+          <div className="dg-stage-case-actions">
             <button
               type="button"
-              className="dl-btn dl-btn--soft"
+              className="dg-btn dg-btn--soft"
               data-diag-stage-action="to-case"
               onClick={onSaveToCase}
               disabled={!!caseBusy || loading || !snapshot}
@@ -661,7 +669,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             {onOpenCases ? (
               <button
                 type="button"
-                className="dl-btn dl-btn--ghost"
+                className="dg-btn dg-btn--ghost"
                 data-diag-stage-action="cases"
                 onClick={onOpenCases}
               >
@@ -670,7 +678,7 @@ export const DiagnosticStagePanel: React.FC<DiagnosticStagePanelProps> = ({
             ) : null}
           </div>
           {caseNote ? (
-            <div className="ds-stage-case-note" role="status">
+            <div className="dg-stage-case-note" role="status">
               {caseNote}
             </div>
           ) : null}

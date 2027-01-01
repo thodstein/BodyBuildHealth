@@ -106,7 +106,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     }
   });
 
-  it('выбор упражнений и коррекция — синий язык ТА, не янтарный', () => {
+  it('выбор упражнений и коррекция — v2-акцент темы (без синего/янтарного литерала)', () => {
     const pick = fs.readFileSync(
       path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-hub-pick.tsx'),
       'utf-8',
@@ -116,10 +116,20 @@ describe('ArmDiagnosticsHub PRO', () => {
       'utf-8',
     );
     for (const src of [pick, corr]) {
-      // Синий язык ТА: либо исторический литерал, либо токен --ad-c-blue-strong-rgb (arm-hub-pick).
-      expect(src).toMatch(/rgba\(59,130,246,0\.16\)|--ad-c-blue-strong-rgb/);
       expect(src).not.toContain('245,158,11');
+      expect(src).not.toMatch(/rgba\(59,\s*130,\s*246/);
+      expect(src).not.toMatch(/linear-gradient/);
     }
+    expect(pick).toContain('ad-pick');
+    expect(pick).toContain('<Icon name="star"');
+    expect(corr).toContain('ad-pick');
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-diag-lab.css'),
+      'utf-8',
+    );
+    expect(css).toContain('.diag-studio .ds-workspace .train-armdiag.ad-wrap');
+    expect(css).not.toMatch(/--dl-/);
+    expect(css).not.toContain('!important');
   });
 
   it('P1: таб Коррекция — пустое состояние + цепочка', () => {
@@ -326,18 +336,18 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('P2 E14: кнопки экспорта рендерятся', () => {
     render(<ArmDiagnosticsHub />);
-    expect(screen.getByText('🖨 HTML')).toBeTruthy();
-    expect(screen.getByText('📥 CSV')).toBeTruthy();
-    expect(screen.getByText('🖨 Печать')).toBeTruthy();
+    expect(screen.getByText('HTML')).toBeTruthy();
+    expect(screen.getByText('CSV')).toBeTruthy();
+    expect(screen.getByText('Печать')).toBeTruthy();
   });
 
   it('P2 E15: снапшот замеров копит историю', () => {
     localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '68' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '70' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     expect(document.body.textContent).toContain('68 → 70');
   });
 
@@ -347,7 +357,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.change(screen.getByPlaceholderText('50'), { target: { value: '40' } });
     fireEvent.change(screen.getByPlaceholderText('55'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: /Сила/ }));
-    fireEvent.click(screen.getByText('💾 Сохранить L/R замер'));
+    fireEvent.click(screen.getByText('Сохранить L/R замер'));
     expect(document.body.textContent).toContain('История:');
   });
 
@@ -377,21 +387,21 @@ describe('ArmDiagnosticsHub PRO', () => {
     localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText('Попытка помост кг'), { target: { value: '68' } });
-    fireEvent.click(screen.getByText('💾 Попытку'));
-    expect(document.body.textContent).toContain('68✓ 52.1%');
+    fireEvent.click(screen.getByText('Попытку'));
+    expect(document.body.textContent).toContain('68 52.1%');
   });
 
   it('R1: график RT рисуется после двух снапшотов', () => {
     localStorage.setItem('he_arm_consent_v1', '1');
     const { container } = render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText('Попытка помост кг'), { target: { value: '60' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     fireEvent.change(screen.getByLabelText('Попытка помост кг'), { target: { value: '60' } });
     expect(container.querySelectorAll('[data-bar="rt"]').length).toBe(0);
     fireEvent.change(screen.getAllByPlaceholderText('60')[0], { target: { value: '68' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     fireEvent.change(screen.getAllByPlaceholderText('60')[0], { target: { value: '70' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     expect(container.querySelectorAll('[data-bar="rt"]').length).toBe(2);
   });
 
@@ -432,7 +442,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByText('Острая боль'));
-    expect(document.body.textContent).toContain('🔴 Стоп');
+    expect(document.body.textContent).toContain('Стоп');
     expect(document.body.textContent).toContain('не диагноз');
     fireEvent.click(screen.getAllByText('Новичок').find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getAllByText('Пресс').find((el) => el.tagName === 'BUTTON')!);
@@ -442,7 +452,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('P6: сценарий замеров снимается и сравнивает', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '68' } });
-    fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+    fireEvent.click(screen.getByText('Снапшот текущего'));
     expect(document.body.textContent).toContain('Δ vs сейчас: без изменений');
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '70' } });
     expect(document.body.textContent).toContain('RT +2');
@@ -583,16 +593,16 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('R2: Recovery распилен на Нагрузка/Тело/Итог', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
-    expect(document.body.textContent).toContain('📊 Нагрузка');
-    expect(document.body.textContent).toContain('🦿 Тело');
+    expect(document.body.textContent).toContain('Нагрузка');
+    expect(document.body.textContent).toContain('Тело');
     expect(document.body.textContent).toContain('Мобильность');
     expect(document.body.textContent).toContain('Авторегуляция');
   });
 
   it('R3: Grip распилен на Замеры/Приборы', () => {
     render(<ArmDiagnosticsHub />);
-    expect(document.body.textContent).toContain('✊ Замеры хвата');
-    expect(document.body.textContent).toContain('📟 Приборы');
+    expect(document.body.textContent).toContain('Замеры хвата');
+    expect(document.body.textContent).toContain('Приборы');
     expect(document.body.textContent).toContain('Force Vector');
   });
 
@@ -600,8 +610,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     render(<ArmDiagnosticsHub />);
     const inject = screen.getByText(/Вставить коррекции в план/);
     expect(inject.classList.contains('ad-btn-hero')).toBe(true);
-    expect(screen.getByText('🖨 HTML').getAttribute('data-variant')).toBe('ghost');
-    expect(screen.getByText('📥 CSV').getAttribute('data-variant')).toBe('ghost');
+    expect(screen.getByText('HTML').getAttribute('data-variant')).toBe('ghost');
+    expect(screen.getByText('CSV').getAttribute('data-variant')).toBe('ghost');
   });
 
   it('R5: связка точек с матчапом', () => {

@@ -6,23 +6,23 @@ import { buildStrengthSportPlan } from '../../../../engines/strength-sport/stren
 describe('ta corrective tab UI', () => {
   it('таб Коррекция есть и просит выбрать фазы', () => {
     render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     expect(screen.getByText(/Коррекция движений — структурировано/)).toBeTruthy();
   });
   it('выбор фазы + таб Коррекция показывает упражнения с дозами и ⭐', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByText('Рывок: уход под штангу'));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     const picks = container.querySelectorAll('[data-wl="corrective-pick"]');
     expect(picks.length).toBeGreaterThanOrEqual(3);
     expect(container.querySelector('[data-wl="corrective"]')?.textContent).toMatch(/@/);
   });
   it('замер петли в Видео даёт хинт с упражнениями и переходом', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.change(screen.getByPlaceholderText('xLoop см'), { target: { value: '8' } });
-    fireEvent.click(screen.getByRole('button', { name: '📹 Видео' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
     const hint = container.querySelector('[data-wl="corrective-video"]');
     expect(hint).toBeTruthy();
     expect(hint?.textContent).toMatch(/Рывковая тяга|рывок с дефицита/i);
@@ -31,7 +31,7 @@ describe('ta corrective tab UI', () => {
   });
   it('C9: петля в табе Рывок даёт хинт на месте (без похода в Видео)', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.change(screen.getByPlaceholderText('xLoop см'), { target: { value: '8' } });
     const hint = container.querySelector('[data-wl="corrective-snatch"]');
     expect(hint).toBeTruthy();
@@ -41,19 +41,19 @@ describe('ta corrective tab UI', () => {
   });
   it('петля ≤4 — хинта нет (молчим на шум)', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.change(screen.getByPlaceholderText('xLoop см'), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: '📹 Видео' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
     expect(container.querySelector('[data-wl="corrective-video"]')).toBeNull();
   });
   it('мобильность-причина даёт хинт в Мобильности с переходом', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
     fireEvent.click(screen.getByRole('button', { name: 'OHS: Пятки плоско' }));
     fireEvent.click(screen.getByRole('button', { name: 'OHS: Колени без вальгуса' }));
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByText('Рывок: фиксация в седе'));
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
     const hint = container.querySelector('[data-wl="corrective-mobility"]');
     expect(hint).toBeTruthy();
     expect(hint?.textContent).toMatch(/щадящие дозы/);
@@ -62,7 +62,7 @@ describe('ta corrective tab UI', () => {
   });
   it('асимметрия ножниц ≥7% даёт split-хинт с переходом', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
     fireEvent.change(screen.getByPlaceholderText('95 нож'), { target: { value: '90' } });
     fireEvent.change(screen.getByPlaceholderText('100 нож'), { target: { value: '100' } });
     const hint = container.querySelector('[data-wl="corrective-split"]');
@@ -73,7 +73,7 @@ describe('ta corrective tab UI', () => {
   });
   it('ножницы в норме — split-хинта нет', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
     fireEvent.change(screen.getByPlaceholderText('95 нож'), { target: { value: '99' } });
     fireEvent.change(screen.getByPlaceholderText('100 нож'), { target: { value: '100' } });
     expect(container.querySelector('[data-wl="corrective-split"]')).toBeNull();
@@ -84,9 +84,9 @@ describe('ta corrective tab UI', () => {
     localStorage.removeItem('he_strength_sport_plan_prev_v1');
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByRole('button', { name: 'Рывок: уход под штангу' }));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     fireEvent.click(screen.getByRole('button', { name: /Выбрать Высокий рывок/ }));
     const injectBtn = container.querySelector('[data-wl="corrective"] [data-wl="inject"]') as HTMLElement;
     expect(injectBtn).toBeTruthy();
@@ -103,12 +103,12 @@ describe('ta corrective tab UI', () => {
     try {
       const { container } = render(<WLDiagnosticsHub />);
       // mobility-причина: 2 OHS-провала + сед (чувствителен к мобильности)
-      fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
       fireEvent.click(screen.getByRole('button', { name: 'OHS: Пятки плоско' }));
       fireEvent.click(screen.getByRole('button', { name: 'OHS: Колени без вальгуса' }));
-      fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
       fireEvent.click(screen.getByRole('button', { name: 'Рывок: фиксация в седе' }));
-      fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
       const first = container.querySelector('[data-wl="corrective-pick"]');
       expect(first).toBeTruthy();
       // без ограничения первым был бы Рывковый баланс (оверхед+присед — спрос на голеностоп)
@@ -121,9 +121,9 @@ describe('ta corrective tab UI', () => {
   });
   it('клик ⭐ ставит preferred и показывает сессию + вставку', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🦾 Толчок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Толчок' }));
     fireEvent.click(screen.getByText('Толчок: подсед'));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     const star = container.querySelector('[data-wl="corrective-pick"] button') as HTMLElement;
     expect(star).toBeTruthy();
     fireEvent.click(star);
@@ -133,9 +133,9 @@ describe('ta corrective tab UI', () => {
   it('E6: порядок коррекции + комплекс + праймер на фазе ухода', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByText('Рывок: уход под штангу'));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     const order = container.querySelector('[data-wl="corrective-order"]');
     expect(order).toBeTruthy();
     expect(order?.textContent).toMatch(/1\. Рывок: уход под штангу/);
@@ -144,15 +144,15 @@ describe('ta corrective tab UI', () => {
     expect(container.querySelector('[data-wl="corrective-complex"]')?.textContent).toMatch(/≈\d+ кг/);
     expect(container.querySelector('[data-wl="corrective-primer"]')?.textContent).toMatch(/праймер/i);
     // howNot у tall_snatch (⛔) — в топ-5 ухода
-    expect(container.querySelector('[data-wl="corrective"]')?.textContent).toMatch(/⛔/);
+    expect(container.querySelector('[data-wl="corrective"]')?.textContent).toContain('Не сгибать колени на старте');
   });
   it('E6: две фазы — отрыв раньше ухода в очереди', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByText('Рывок: уход под штангу'));
     fireEvent.click(screen.getByText('Рывок: отрыв (0-20°)'));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     const order = container.querySelector('[data-wl="corrective-order"]');
     expect(order?.textContent).toMatch(/1\. Рывок: отрыв/);
   });
@@ -161,9 +161,9 @@ describe('ta corrective tab UI', () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ training: { equipment: ['bodyweight'] } }));
     try {
       const { container } = render(<WLDiagnosticsHub />);
-      fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
       fireEvent.click(screen.getByText('Рывок: оверхед стабильность'));
-      fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
       const picks = container.querySelectorAll('[data-wl="corrective-pick"]');
       expect(picks.length).toBeGreaterThan(0);
       expect(container.querySelector('[data-wl="corrective"]')?.textContent).toMatch(/валике|Dead bug/);
@@ -177,9 +177,9 @@ describe('ta corrective tab UI', () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ training: { equipment: ['bodyweight'] } }));
     try {
       const { container } = render(<WLDiagnosticsHub />);
-      fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
       fireEvent.click(screen.getByText('Рывок: отрыв (0-20°)'));
-      fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
       const note = container.querySelector('[data-wl="corrections-empty"]');
       expect(note).toBeTruthy();
       expect(note?.textContent).toMatch(/Нет вариантов/);
@@ -192,18 +192,18 @@ describe('ta corrective tab UI', () => {
   it('ROUND-10: со штангой честной плашки пустых фаз нет', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByText('Рывок: отрыв (0-20°)'));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     expect(container.querySelector('[data-wl="corrections-empty"]')).toBeNull();
   });
   it('П1: VBT-просадка даёт хинт в Видео без петли', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '⚡ VBT/FvR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'VBT/FvR' }));
     fireEvent.change(screen.getAllByPlaceholderText('1.90')[0], { target: { value: '1.90' } });
     fireEvent.change(screen.getAllByPlaceholderText('1.55')[0], { target: { value: '1.55' } });
-    fireEvent.click(screen.getByRole('button', { name: '📹 Видео' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
     const hint = container.querySelector('[data-wl="corrective-video"]');
     expect(hint).toBeTruthy();
     expect(hint?.textContent).toMatch(/VBT/);
@@ -212,10 +212,10 @@ describe('ta corrective tab UI', () => {
   it('П1: OHS-провалы дают мобильность-теги в Видео без петли', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Мобильность' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Мобильность' }));
     fireEvent.click(screen.getByRole('button', { name: 'OHS: Пятки плоско' }));
     fireEvent.click(screen.getByRole('button', { name: 'OHS: Колени без вальгуса' }));
-    fireEvent.click(screen.getByRole('button', { name: '📹 Видео' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
     const hint = container.querySelector('[data-wl="corrective-video"]');
     expect(hint).toBeTruthy();
     expect(hint?.textContent).toMatch(/мобильность/i);
@@ -226,9 +226,9 @@ describe('ta corrective tab UI', () => {
     localStorage.removeItem('he_strength_sport_plan_prev_v1');
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getByRole('button', { name: 'Рывок: уход под штангу' }));
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     fireEvent.click(screen.getByRole('button', { name: /Вставить комплекс High-pull/ }));
     const injectBtn = container.querySelector('[data-wl="corrective"] [data-wl="inject"]') as HTMLElement;
     expect(injectBtn).toBeTruthy();
@@ -248,11 +248,11 @@ describe('ta corrective tab UI', () => {
     localStorage.removeItem('he_wl_diagnostics_hub_v1');
     try {
       const { container } = render(<WLDiagnosticsHub />);
-      fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
       fireEvent.click(screen.getByText('Рывок: уход под штангу'));
-      fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
       const order = container.querySelector('[data-wl="corrective-order"]');
-      expect(order?.textContent).toMatch(/🏁 Старт/);
+      expect(order?.textContent).toMatch(/Старт ≤21 дня/);
     } finally {
       localStorage.removeItem('he_wl_diagnostics_hub_v1');
     }

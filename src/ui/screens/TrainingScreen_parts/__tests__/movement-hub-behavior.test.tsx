@@ -3,6 +3,30 @@ import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { LiftMasterCard, exerciseMatchesLift, weeklyHeatTrend, heatTrendVerdict } from '../LiftMasterCard';
 import { getPlannerApply, subscribePlannerApply, clearPlannerApply, type PlannerApply } from '../planner-bridge';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MOVE_CSS = fs.readFileSync(
+  path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'movement-diag-lab.css'),
+  'utf-8',
+);
+function minHeightFromCss(el: Element): number {
+  const esc = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let min = 0;
+  for (const c of Array.from(el.classList)) {
+    const re = new RegExp('\\.' + esc(c) + '(?![\\w-])[^{]*\\{([^}]*)\\}', 'g');
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(MOVE_CSS))) {
+      const mm = /min-height:\s*([0-9.]+)px/.exec(m[1]);
+      if (mm) min = Math.max(min, Number(mm[1]));
+    }
+  }
+  return min;
+}
+const expect44 = (el: Element | null, label = '') => {
+  expect(el, label).toBeTruthy();
+  expect(minHeightFromCss(el as Element), `${label}: min-height по CSS-классу`).toBeGreaterThanOrEqual(44);
+};
 
 const openAll = () => localStorage.setItem('he_lift_master_collapsed_v1', '{}');
 const MASTER_KEY = 'he_lift_master_v1';
@@ -19,7 +43,9 @@ afterEach(() => {
 
 const click = (el: Element | null) => {
   expect(el, 'элемент для клика').toBeTruthy();
-  act(() => { fireEvent.click(el as Element); });
+  act(() => {
+    fireEvent.click(el as Element);
+  });
 };
 
 /**
@@ -48,25 +74,30 @@ function buildRepCsv(upDur: number[], opts?: { amp?: number; downDur?: number; f
 
 describe('LiftMasterCard — поведение (не только смоук)', () => {
   it('applyAll отправляет в план только упражнения ТЕКУЩЕГО движения', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      phase: '',
-      issues: [],
-      selectedGeom: {
-        'bench|technique_geometry|grip': ['Узкий хват'],
-        'squat|technique_geometry|stance': ['Низкая стойка', 'Широкая стойка'],
-      },
-      daysGeom: { 'bench|technique_geometry|grip': [1], 'squat|technique_geometry|stance': [2] },
-      selectedDiag: {
-        'bench|phase|off_chest': ['Жим с паузой'],
-        'squat|phase|bottom': ['Присед с паузой'],
-        'chest|upper': ['Жим гантелей на наклонной'],
-      },
-      daysDiag: { 'squat|phase|bottom': [3] },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        phase: '',
+        issues: [],
+        selectedGeom: {
+          'bench|technique_geometry|grip': ['Узкий хват'],
+          'squat|technique_geometry|stance': ['Низкая стойка', 'Широкая стойка'],
+        },
+        daysGeom: { 'bench|technique_geometry|grip': [1], 'squat|technique_geometry|stance': [2] },
+        selectedDiag: {
+          'bench|phase|off_chest': ['Жим с паузой'],
+          'squat|phase|bottom': ['Присед с паузой'],
+          'chest|upper': ['Жим гантелей на наклонной'],
+        },
+        daysDiag: { 'squat|phase|bottom': [3] },
+      }),
+    );
 
     const seen: PlannerApply[] = [];
-    const unsub = subscribePlannerApply((p) => { if (p) seen.push(p); });
+    const unsub = subscribePlannerApply((p) => {
+      if (p) seen.push(p);
+    });
     const { container } = render(<LiftMasterCard sessions={[]} />);
     click(container.querySelector('[data-lift="apply-all"]'));
     unsub();
@@ -74,9 +105,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // applyAll кладёт оба пакета в he_planner_apply_queue: первый (weakpoints)
     // доставляется сразу в planner-bridge, limiter SRCBBScreen подтянет из очереди.
     const queue = JSON.parse(localStorage.getItem('he_planner_apply_queue') || '[]') as PlannerApply[];
-    expect(queue.map(p => p.kind)).toEqual(expect.arrayContaining(['weakpoints', 'limiter']));
-    const limiter = queue.find(p => p.kind === 'limiter') ?? seen.filter(p => p.kind === 'limiter').pop();
-    const weak = seen.filter(p => p.kind === 'weakpoints').pop() ?? queue.find(p => p.kind === 'weakpoints');
+    expect(queue.map((p) => p.kind)).toEqual(expect.arrayContaining(['weakpoints', 'limiter']));
+    const limiter = queue.find((p) => p.kind === 'limiter') ?? seen.filter((p) => p.kind === 'limiter').pop();
+    const weak = seen.filter((p) => p.kind === 'weakpoints').pop() ?? queue.find((p) => p.kind === 'weakpoints');
     expect(limiter, 'limiter-payload').toBeTruthy();
     expect(weak, 'weakpoints-payload').toBeTruthy();
 
@@ -123,7 +154,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
     expect(area).toBeTruthy();
     act(() => {
-      fireEvent.change(area, { target: { value: 'time,x,y\n0,100,50\n0.05,102,70\n0.1,101,95\n0.15,98,120\n0.2,97,140' } });
+      fireEvent.change(area, {
+        target: { value: 'time,x,y\n0,100,50\n0.05,102,70\n0.1,101,95\n0.15,98,120\n0.2,97,140' },
+      });
     });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
@@ -136,7 +169,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('Kinovea: overlay повторов = первый vs последний, честная потеря скорости', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9, 1.0]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9, 1.0]) } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const overlay = container.querySelector('[data-lift="rep-overlay"]');
@@ -154,7 +189,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('Kinovea: один повтор — overlay не выдумывается, а честно поясняется', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     expect(container.querySelector('[data-lift="rep-overlay"]')).toBeNull();
@@ -167,25 +204,32 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const benchPhase = container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]');
     click(benchPhase);
-    expect(container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
 
     // Переключились на присед — фаза жима не должна «протечь».
     click(container.querySelector('[data-lift-nav="squat"]'));
     expect(container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]')).toBeNull();
     click(container.querySelector('[data-lift="phase-option"][data-phase="bottom"]'));
-    expect(container.querySelector('[data-lift="phase-option"][data-phase="bottom"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-lift="phase-option"][data-phase="bottom"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
 
     // Вернулись в жим — выбор восстановлен.
     click(container.querySelector('[data-lift-nav="bench"]'));
-    expect(container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      container.querySelector('[data-lift="phase-option"][data-phase="off_chest"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('навигация не только скроллит, но и раскрывает свёрнутый блок', () => {
     localStorage.setItem('he_lift_master_collapsed_v1', JSON.stringify({ secAnthro: true, sec6: true }));
     const { container } = render(<LiftMasterCard sessions={[]} />);
     expect(container.querySelector('[data-lift="vbt-metric"]')).toBeNull();
-    const navVbt = Array.from(container.querySelectorAll('[data-lift="nav-jump"]'))
-      .find(b => (b.textContent || '').startsWith('7 '));
+    const navVbt = Array.from(container.querySelectorAll('[data-lift="nav-jump"]')).find((b) =>
+      (b.textContent || '').startsWith('7 '),
+    );
     click(navVbt ?? null);
     expect(container.querySelector('[data-lift="vbt-metric"]'), 'тело VBT раскрыто').toBeTruthy();
   });
@@ -193,11 +237,14 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('пересчёт пиковой в среднюю не делается молча: есть подпись, чем пересчитано', () => {
     localStorage.setItem('he_lift_master_collapsed_v1', JSON.stringify({ secAnthro: true, sec6: true }));
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    const navVbt = Array.from(container.querySelectorAll('[data-lift="nav-jump"]'))
-      .find(b => (b.textContent || '').startsWith('7 '));
+    const navVbt = Array.from(container.querySelectorAll('[data-lift="nav-jump"]')).find((b) =>
+      (b.textContent || '').startsWith('7 '),
+    );
     click(navVbt ?? null);
-    const metricBtn = (label: string) => Array.from(container.querySelectorAll('[data-lift="vbt-metric"]'))
-      .find(b => (b.textContent || '').startsWith(label)) ?? null;
+    const metricBtn = (label: string) =>
+      Array.from(container.querySelectorAll('[data-lift="vbt-metric"]')).find((b) =>
+        (b.textContent || '').startsWith(label),
+      ) ?? null;
     // Средняя введена напрямую — пересчёта нет, подписи тоже.
     expect(container.querySelector('[data-lift="vbt-metric-note"]')).toBeNull();
     click(metricBtn('Пиковая'));
@@ -213,11 +260,14 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('метрика скорости и VL-порог — настройки, а не ввод сессии: переживают перезагрузку', () => {
     localStorage.setItem('he_lift_master_collapsed_v1', '{}');
-    const metricBtn = (c: HTMLElement, label: string) => Array.from(c.querySelectorAll('[data-lift="vbt-metric"]'))
-      .find(b => (b.textContent || '').startsWith(label)) ?? null;
+    const metricBtn = (c: HTMLElement, label: string) =>
+      Array.from(c.querySelectorAll('[data-lift="vbt-metric"]')).find((b) => (b.textContent || '').startsWith(label)) ??
+      null;
     const first = render(<LiftMasterCard sessions={[]} />);
     click(metricBtn(first.container, 'Пиковая'));
-    act(() => { fireEvent.change(first.container.querySelector('[data-lift="vbt-threshold"]')!, { target: { value: '25' } }); });
+    act(() => {
+      fireEvent.change(first.container.querySelector('[data-lift="vbt-threshold"]')!, { target: { value: '25' } });
+    });
     first.unmount();
     const second = render(<LiftMasterCard sessions={[]} />);
     // Метрика — та же: сброс «Пиковая → Средняя» молча менял бы шкалу зоны MVT и e1RM.
@@ -227,14 +277,22 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('подсказка из дневника работает для НЕ-жимовых движений (регрессия B3)', () => {
-    const sessions = [{
-      sessionId: 's1', date: '2026-08-10', exercises: [{
-        exerciseId: 'squat_1', exerciseName: 'Приседания со штангой', sets: [
-          { weightKg: 140, reps: 2, rpe: 9, rir: 1 },
-          { weightKg: 140, reps: 2, rpe: 9.5, rir: 0.5 },
+    const sessions = [
+      {
+        sessionId: 's1',
+        date: '2026-08-10',
+        exercises: [
+          {
+            exerciseId: 'squat_1',
+            exerciseName: 'Приседания со штангой',
+            sets: [
+              { weightKg: 140, reps: 2, rpe: 9, rir: 1 },
+              { weightKg: 140, reps: 2, rpe: 9.5, rir: 0.5 },
+            ],
+          },
         ],
-      }],
-    }] as any;
+      },
+    ] as any;
     const { container } = render(<LiftMasterCard sessions={sessions} />);
     click(container.querySelector('[data-lift-nav="squat"]'));
     const text = container.textContent || '';
@@ -251,9 +309,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
     // Демо/неизмеренный результат из шины: пояснение появляется, VBT пуст.
     act(() => {
-      window.dispatchEvent(new CustomEvent('he-video-hub-result', {
-        detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: false, barVelocity: 0.48 },
-      }));
+      window.dispatchEvent(
+        new CustomEvent('he-video-hub-result', {
+          detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: false, barVelocity: 0.48 },
+        }),
+      );
     });
     expect(container.querySelector('[data-lift="video-not-measured"]'), 'пояснение про оценку').toBeTruthy();
     let saved = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}');
@@ -262,9 +322,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
     // Измеренный результат из Видео-хаба PRO — пишется в VBT, пояснение убирается.
     act(() => {
-      window.dispatchEvent(new CustomEvent('he-video-hub-result', {
-        detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: true, barVelocity: 0.72 },
-      }));
+      window.dispatchEvent(
+        new CustomEvent('he-video-hub-result', {
+          detail: { ts: Date.now(), sport: 'pl', lift: 'bench', measured: true, barVelocity: 0.72 },
+        }),
+      );
     });
     saved = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}');
     expect(saved.vbtLast).toBe('0.72');
@@ -277,13 +339,17 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const pct = container.querySelectorAll('input[type="number"]');
     // вводим точку LVP через кнопку «+ точка» после заполнения полей
     const labels = Array.from(container.querySelectorAll('label')) as HTMLLabelElement[];
-    const pctLabel = labels.find(l => l.textContent?.includes('%1RM'));
-    const velLabel = labels.find(l => l.textContent?.includes('Скорость:'));
+    const pctLabel = labels.find((l) => l.textContent?.includes('%1RM'));
+    const velLabel = labels.find((l) => l.textContent?.includes('Скорость:'));
     expect(pctLabel && velLabel).toBeTruthy();
     const pctInput = pctLabel!.querySelector('input')!;
     const velInput = velLabel!.querySelector('input')!;
-    act(() => { fireEvent.change(pctInput, { target: { value: '80' } }); });
-    act(() => { fireEvent.change(velInput, { target: { value: '0.6' } }); });
+    act(() => {
+      fireEvent.change(pctInput, { target: { value: '80' } });
+    });
+    act(() => {
+      fireEvent.change(velInput, { target: { value: '0.6' } });
+    });
     click(container.querySelector('[data-lift="lvp-add"]'));
     expect(container.textContent).toContain('Точки: 1');
 
@@ -298,7 +364,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const addToSeries = () => click(container.querySelector('[data-lift="rep-series-add"]'));
 
     // Файл №1 — один повтор: серия из 1, overlay ещё не строится.
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     addToSeries();
     expect(container.querySelector('[data-lift="rep-series"]'), 'блок серии').toBeTruthy();
     expect(container.querySelectorAll('[data-lift="rep-series-item"]').length).toBe(1);
@@ -306,14 +374,18 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(container.textContent).toContain('Серия повторов: 1');
 
     // Файл №2 — ещё один повтор: серия из 2 → overlay появляется.
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([1.0]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([1.0]) } });
+    });
     addToSeries();
     expect(container.querySelectorAll('[data-lift="rep-series-item"]').length).toBe(2);
     const overlay = container.querySelector('[data-lift="rep-overlay"]');
     expect(overlay, 'overlay из склеенной серии').toBeTruthy();
     expect(overlay!.textContent).toContain('Повторы: 2');
     // Перенумерация: чипы идут П1, П2.
-    const chips = Array.from(container.querySelectorAll('[data-lift="rep-series-item"]')).map(c => c.textContent || '');
+    const chips = Array.from(container.querySelectorAll('[data-lift="rep-series-item"]')).map(
+      (c) => c.textContent || '',
+    );
     expect(chips[0].startsWith('П1')).toBe(true);
     expect(chips[1].startsWith('П2')).toBe(true);
   });
@@ -321,9 +393,13 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('склейка повторов: удаление одного и очистка серии убирают overlay', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([1.0]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([1.0]) } });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
     expect(container.querySelector('[data-lift="rep-overlay"]')).toBeTruthy();
 
@@ -340,7 +416,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
     // Монотонный подъём без спуска — повтора нет.
-    act(() => { fireEvent.change(area, { target: { value: 'time,x,y\n0,0,0\n0.1,1,10\n0.2,2,20\n0.3,3,30' } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: 'time,x,y\n0,0,0\n0.1,1,10\n0.2,2,20\n0.3,3,30' } });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
     expect(container.querySelector('[data-lift="rep-series"]')).toBeNull();
     expect(container.textContent).toContain('не нашёл полный повтор');
@@ -358,13 +436,19 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // Сбоку + высота 3 м → камера высоко.
     click(container.querySelector('[data-lift="capture-side-left"]'));
     const height = container.querySelector('[data-lift="capture-height"]') as HTMLInputElement;
-    act(() => { fireEvent.change(height, { target: { value: '3' } }); });
+    act(() => {
+      fireEvent.change(height, { target: { value: '3' } });
+    });
     expect(badge()).toContain('Камера высоко');
 
     // Допустимая геометрия → ok.
-    act(() => { fireEvent.change(height, { target: { value: '1.2' } }); });
+    act(() => {
+      fireEvent.change(height, { target: { value: '1.2' } });
+    });
     const dist = container.querySelector('[data-lift="capture-dist"]') as HTMLInputElement;
-    act(() => { fireEvent.change(dist, { target: { value: '3' } }); });
+    act(() => {
+      fireEvent.change(dist, { target: { value: '3' } });
+    });
     expect(badge()).toContain('в допуске');
 
     const saved = JSON.parse(localStorage.getItem(MASTER_KEY) || '{}');
@@ -413,7 +497,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('серия повторов запоминается и даёт сравнение с прошлой сессией', () => {
     const { container, unmount } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     expect(container.querySelector('[data-lift="session-compare"]'), 'до сохранения сравнения нет').toBeNull();
@@ -445,10 +531,21 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('сравнение сессий переживает перезаход (серия в MasterState)', () => {
     const snapshot = {
       savedAt: Date.now() - 86_400_000,
-      reps: [{
-        index: 1, vmax: 0.6, xLoop: 2, amplitude: 40,
-        points: [[0, 0], [0, 20], [0.5, 40], [6, 20], [0, 0]],
-      }],
+      reps: [
+        {
+          index: 1,
+          vmax: 0.6,
+          xLoop: 2,
+          amplitude: 40,
+          points: [
+            [0, 0],
+            [0, 20],
+            [0.5, 40],
+            [6, 20],
+            [0, 0],
+          ],
+        },
+      ],
     };
     localStorage.setItem(MASTER_KEY, JSON.stringify({ lift: 'bench', series: { bench: snapshot } }));
     const { container } = render(<LiftMasterCard sessions={[]} />);
@@ -462,20 +559,47 @@ describe('LiftMasterCard — поведение (не только смоук)',
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
     const snapshot = {
       savedAt: Date.now() - 86_400_000,
-      reps: [{
-        index: 1, vmax: 0.6, xLoop: 2, amplitude: 40,
-        points: [[0, 0], [0, 20], [0.5, 40], [6, 20], [0, 0]],
-        // Прошлая сессия снята почти в плоскости движения, текущая — под 25°.
-        cosPhi: 0.99, angleDeg: 8,
-      }],
+      reps: [
+        {
+          index: 1,
+          vmax: 0.6,
+          xLoop: 2,
+          amplitude: 40,
+          points: [
+            [0, 0],
+            [0, 20],
+            [0.5, 40],
+            [6, 20],
+            [0, 0],
+          ],
+          // Прошлая сессия снята почти в плоскости движения, текущая — под 25°.
+          cosPhi: 0.99,
+          angleDeg: 8,
+        },
+      ],
     };
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      series: { bench: snapshot },
-      refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, cosPhi: 0.906, axis: 'across', lengthCm: 120, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        series: { bench: snapshot },
+        refAngle: {
+          bench: {
+            azimuthDeg: 25,
+            ratio: 0.906,
+            cosPhi: 0.906,
+            axis: 'across',
+            lengthCm: 120,
+            atSec: null,
+            spanPx: 300,
+          },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const warn = container.querySelector('[data-lift="angle-mismatch"]')!;
@@ -493,19 +617,46 @@ describe('LiftMasterCard — поведение (не только смоук)',
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
     const snapshot = {
       savedAt: Date.now() - 86_400_000,
-      reps: [{
-        index: 1, vmax: 0.6, xLoop: 2, amplitude: 40,
-        points: [[0, 0], [0, 20], [0.5, 40], [6, 20], [0, 0]],
-        cosPhi: 0.906, angleDeg: 25,
-      }],
+      reps: [
+        {
+          index: 1,
+          vmax: 0.6,
+          xLoop: 2,
+          amplitude: 40,
+          points: [
+            [0, 0],
+            [0, 20],
+            [0.5, 40],
+            [6, 20],
+            [0, 0],
+          ],
+          cosPhi: 0.906,
+          angleDeg: 25,
+        },
+      ],
     };
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      series: { bench: snapshot },
-      refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, cosPhi: 0.906, axis: 'across', lengthCm: 120, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        series: { bench: snapshot },
+        refAngle: {
+          bench: {
+            azimuthDeg: 25,
+            ratio: 0.906,
+            cosPhi: 0.906,
+            axis: 'across',
+            lengthCm: 120,
+            atSec: null,
+            spanPx: 300,
+          },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     expect(container.querySelector('[data-lift="session-compare"]')).toBeTruthy();
@@ -513,10 +664,13 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('битый персист серии не ломает хаб (мусор отбрасывается)', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      series: { bench: { savedAt: 'oops', reps: [{ vmax: 'x' }, null] }, squat: { savedAt: 1, reps: [] } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        series: { bench: { savedAt: 'oops', reps: [{ vmax: 'x' }, null] }, squat: { savedAt: 1, reps: [] } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     expect(container.querySelector('[data-lift="session-compare"]')).toBeNull();
     expect(container.querySelector('[data-lift="quick-start"]') || container.textContent).toBeTruthy();
@@ -532,7 +686,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('heat-сводка под графиком: цифры, а не только цвет', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const summary = container.querySelector('[data-lift="heat-summary"]');
@@ -551,11 +707,13 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
     const input = container.querySelector('[data-lift="hub-search"]') as HTMLInputElement;
     expect(input).toBeTruthy();
-    act(() => { fireEvent.change(input, { target: { value: 'видео' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'видео' } });
+    });
 
     const hits = Array.from(container.querySelectorAll('[data-lift="hub-search-hit"]'));
     expect(hits.length, 'результаты поиска').toBeGreaterThan(0);
-    const videoHit = hits.find(h => (h.textContent || '').includes('8 Видео'));
+    const videoHit = hits.find((h) => (h.textContent || '').includes('8 Видео'));
     expect(videoHit, 'блок «Видео» в результатах').toBeTruthy();
     click(videoHit!);
     expect(container.querySelector('[data-lift="kinovea-text"]'), 'секция раскрыта поиском').toBeTruthy();
@@ -565,11 +723,15 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('поиск не выдумывает результаты и понимает синонимы', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const input = container.querySelector('[data-lift="hub-search"]') as HTMLInputElement;
-    act(() => { fireEvent.change(input, { target: { value: 'kinovea' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'kinovea' } });
+    });
     const hit = container.querySelector('[data-lift="hub-search-hit"]');
     expect(hit!.textContent).toContain('Видео');
 
-    act(() => { fireEvent.change(input, { target: { value: 'zzzz' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'zzzz' } });
+    });
     expect(container.querySelector('[data-lift="hub-search-hit"]')).toBeNull();
     expect(container.textContent).toContain('Ничего не нашлось');
   });
@@ -578,13 +740,19 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const input = container.querySelector('[data-lift="hub-search"]') as HTMLInputElement;
 
-    act(() => { fireEvent.change(input, { target: { value: 'калибровка кадра' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'калибровка кадра' } });
+    });
     expect(container.querySelector('[data-lift="hub-search-hit"]')!.textContent).toContain('Видео');
 
-    act(() => { fireEvent.change(input, { target: { value: 'пиксель' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'пиксель' } });
+    });
     expect(container.querySelector('[data-lift="hub-search-hit"]')!.textContent).toContain('Видео');
 
-    act(() => { fireEvent.change(input, { target: { value: 'подстановка' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: 'подстановка' } });
+    });
     expect(container.querySelector('[data-lift="hub-search-hit"]')!.textContent).toContain('VBT');
   });
 
@@ -593,12 +761,16 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
     const add = () => click(container.querySelector('[data-lift="rep-series-add"]'));
 
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     add();
     click(container.querySelector('[data-lift="rep-set-next"]'));
     expect(container.textContent).toContain('подход 2');
 
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([1.2]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([1.2]) } });
+    });
     add();
 
     expect(container.querySelectorAll('[data-lift="rep-series-item"]').length).toBe(2);
@@ -615,7 +787,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('лимит серии 12 повторов соблюдается и честно сообщается', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9, 1.0]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9, 1.0]) } });
+    });
     for (let i = 0; i < 5; i++) click(container.querySelector('[data-lift="rep-series-add"]'));
 
     expect(container.querySelectorAll('[data-lift="rep-series-item"]').length).toBe(12);
@@ -626,7 +800,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('серия переносится как эталон на другое движение', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
 
     click(container.querySelector('[data-lift="series-copy-squat"]'));
@@ -640,11 +816,31 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('вес в сохранённой серии пишется и предупреждает о разнице', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      vbtWeight: '100',
-      series: { bench: { savedAt: Date.now() - 86_400_000, weightKg: 110, reps: [{ index: 1, vmax: 0.6, xLoop: 2, amplitude: 40, points: [[0, 0], [0, 40]] }] } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        vbtWeight: '100',
+        series: {
+          bench: {
+            savedAt: Date.now() - 86_400_000,
+            weightKg: 110,
+            reps: [
+              {
+                index: 1,
+                vmax: 0.6,
+                xLoop: 2,
+                amplitude: 40,
+                points: [
+                  [0, 0],
+                  [0, 40],
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const warn = container.querySelector('[data-lift="weight-mismatch"]');
     expect(warn, 'предупреждение о разнице веса').toBeTruthy();
@@ -652,7 +848,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(warn!.textContent).toContain('100');
 
     // При том же весе предупреждения нет и вес попадает в персист.
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: buildRepCsv([0.8]) },
+      });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
     expect(container.querySelector('[data-lift="weight-mismatch"]')).toBeTruthy();
     click(container.querySelector('[data-lift="series-save"]'));
@@ -663,14 +863,22 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('масштаб CSV «см на единицу» реально меняет метрики', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8]) } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
-    const xLoop1 = Number(/xLoop ([\d.]+) см/.exec(container.querySelector('[data-lift="kinovea-msg"]')!.textContent || '')![1]);
+    const xLoop1 = Number(
+      /xLoop ([\d.]+) см/.exec(container.querySelector('[data-lift="kinovea-msg"]')!.textContent || '')![1],
+    );
 
     const scale = container.querySelector('[data-lift="kinovea-scale"]') as HTMLInputElement;
-    act(() => { fireEvent.change(scale, { target: { value: '2' } }); });
+    act(() => {
+      fireEvent.change(scale, { target: { value: '2' } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
-    const xLoop2 = Number(/xLoop ([\d.]+) см/.exec(container.querySelector('[data-lift="kinovea-msg"]')!.textContent || '')![1]);
+    const xLoop2 = Number(
+      /xLoop ([\d.]+) см/.exec(container.querySelector('[data-lift="kinovea-msg"]')!.textContent || '')![1],
+    );
     expect(xLoop2).toBeCloseTo(xLoop1 * 2, 0);
   });
 
@@ -690,13 +898,16 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('битая калибровка из персиста не применяется', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      videoCalib: {
-        bench: { videoX: 'x', videoY: 1, trackX: 0, trackY: 0, pxPerCm: 12 },
-        squat: { videoX: 1, videoY: 2, trackX: 0, trackY: 0, pxPerCm: 0 },
-      },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        videoCalib: {
+          bench: { videoX: 'x', videoY: 1, trackX: 0, trackY: 0, pxPerCm: 12 },
+          squat: { videoX: 1, videoY: 2, trackX: 0, trackY: 0, pxPerCm: 0 },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     expect(container.querySelector('[data-lift="video-calib-state"]')!.textContent).toContain('не откалибровано');
   });
@@ -711,33 +922,47 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('калибровка: доля точек в кадре считается по сохранённому размеру кадра', () => {
     // Кадр после перезагрузки в памяти отсутствует — проверка идёт по frameW/frameH.
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      videoCalib: { bench: { videoX: 100, videoY: 300, trackX: 0, trackY: 0, pxPerCm: 10, frameW: 1280, frameH: 720 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        videoCalib: {
+          bench: { videoX: 100, videoY: 300, trackX: 0, trackY: 0, pxPerCm: 10, frameW: 1280, frameH: 720 },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     act(() => {
       fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, {
         target: { value: 'time,x,y\n0,0,0\n0.1,0,10\n0.2,0,20' },
       });
     });
-    act(() => { fireEvent.click(container.querySelector('[data-lift="parse-kinovea"]')!); });
+    act(() => {
+      fireEvent.click(container.querySelector('[data-lift="parse-kinovea"]')!);
+    });
     const fit = container.querySelector('[data-lift="video-calib-fit"]');
     expect(fit).toBeTruthy();
     expect(fit!.textContent).toContain('100%');
   });
 
   it('вес из дневника: берёт последний сет этого движения, а не любой', () => {
-    const sessions = [{
-      sessionId: 's1', date: '2026-08-10', exercises: [
-        { exerciseId: 'squat_1', exerciseName: 'Приседания со штангой', sets: [{ weightKg: 140, reps: 2, rpe: 9 }] },
-        { exerciseId: 'bench_1', exerciseName: 'Жим лёжа', sets: [{ weightKg: 200, reps: 1, rpe: 9 }] },
-      ],
-    }, {
-      sessionId: 's2', date: '2026-08-20', exercises: [
-        { exerciseId: 'squat_1', exerciseName: 'Приседания со штангой', sets: [{ weightKg: 145, reps: 3, rpe: 8 }] },
-      ],
-    }] as any;
+    const sessions = [
+      {
+        sessionId: 's1',
+        date: '2026-08-10',
+        exercises: [
+          { exerciseId: 'squat_1', exerciseName: 'Приседания со штангой', sets: [{ weightKg: 140, reps: 2, rpe: 9 }] },
+          { exerciseId: 'bench_1', exerciseName: 'Жим лёжа', sets: [{ weightKg: 200, reps: 1, rpe: 9 }] },
+        ],
+      },
+      {
+        sessionId: 's2',
+        date: '2026-08-20',
+        exercises: [
+          { exerciseId: 'squat_1', exerciseName: 'Приседания со штангой', sets: [{ weightKg: 145, reps: 3, rpe: 8 }] },
+        ],
+      },
+    ] as any;
     const { container } = render(<LiftMasterCard sessions={sessions} />);
     click(container.querySelector('[data-lift-nav="squat"]'));
 
@@ -759,21 +984,44 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('экспорт динамики heat доступен и тап-таргет ≥44 px', () => {
-    localStorage.setItem('he_lift_master_history_v1', JSON.stringify([
-      { ts: new Date('2026-10-06T12:00:00.000Z').getTime(), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 40, xLoopCm: 3.2, vmaxMS: 0.42 },
-      { ts: new Date('2026-10-13T12:00:00.000Z').getTime(), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 34, xLoopCm: 2.9, vmaxMS: 0.45 },
-    ]));
+    localStorage.setItem(
+      'he_lift_master_history_v1',
+      JSON.stringify([
+        {
+          ts: new Date('2026-10-06T12:00:00.000Z').getTime(),
+          lift: 'bench',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 40,
+          xLoopCm: 3.2,
+          vmaxMS: 0.42,
+        },
+        {
+          ts: new Date('2026-10-13T12:00:00.000Z').getTime(),
+          lift: 'bench',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 34,
+          xLoopCm: 2.9,
+          vmaxMS: 0.45,
+        },
+      ]),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const btn = container.querySelector('[data-lift="export-heat-trend"]') as HTMLElement;
     expect(btn).toBeTruthy();
     expect(btn.getAttribute('aria-label')).toContain('динамику heat');
-    expect(parseFloat(btn.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+    expect44(btn, 'export-heat-trend');
   });
 
   it('смещение трека сохраняется и переживает перезапуск', () => {
     const { container, unmount } = render(<LiftMasterCard sessions={[]} />);
     const input = container.querySelector('[data-lift="video-offset"]') as HTMLInputElement;
-    act(() => { fireEvent.change(input, { target: { value: '1.35' } }); });
+    act(() => {
+      fireEvent.change(input, { target: { value: '1.35' } });
+    });
     expect(JSON.parse(localStorage.getItem(MASTER_KEY) || '{}').videoOffsetSec.bench).toBe(1.35);
     unmount();
 
@@ -789,9 +1037,16 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('динамика heat: недели сортируются, чужой лифт и пустые недели отбрасываются', () => {
     const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`).getTime();
-    const mk = (iso: string, lift: string, slowPct: number | null, xLoopCm?: number) => ({
-      ts: day(iso), lift, phase: '', issues: [], weakCount: 0, slowPct, ...(xLoopCm != null ? { xLoopCm } : {}),
-    } as any);
+    const mk = (iso: string, lift: string, slowPct: number | null, xLoopCm?: number) =>
+      ({
+        ts: day(iso),
+        lift,
+        phase: '',
+        issues: [],
+        weakCount: 0,
+        slowPct,
+        ...(xLoopCm != null ? { xLoopCm } : {}),
+      }) as any;
     const history = [
       mk('2026-10-20', 'bench', 24, 2.1),
       mk('2026-10-06', 'bench', 41, 3.4),
@@ -800,9 +1055,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
       mk('2026-10-27', 'bench', null), // неделя без разбора траектории
     ];
     const rows = weeklyHeatTrend(history, 'bench');
-    expect(rows.map(r => r.slowPct)).toEqual([41, 33, 24]);
-    expect(rows.map(r => r.xLoopCm)).toEqual([3.4, 2.9, 2.1]);
-    expect(weeklyHeatTrend(history, 'bench', 2).map(r => r.slowPct)).toEqual([33, 24]);
+    expect(rows.map((r) => r.slowPct)).toEqual([41, 33, 24]);
+    expect(rows.map((r) => r.xLoopCm)).toEqual([3.4, 2.9, 2.1]);
+    expect(weeklyHeatTrend(history, 'bench', 2).map((r) => r.slowPct)).toEqual([33, 24]);
     expect(weeklyHeatTrend(history, 'deadlift')).toEqual([]);
   });
 
@@ -826,12 +1081,51 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('блок динамики heat показывает недели и вывод по тренду', () => {
     const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`).getTime();
-    localStorage.setItem('he_lift_master_history_v1', JSON.stringify([
-      { ts: day('2026-10-06'), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 40, xLoopCm: 3.2, vmaxMS: 0.42 },
-      { ts: day('2026-10-13'), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 34, xLoopCm: 2.9, vmaxMS: 0.45 },
-      { ts: day('2026-10-20'), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 27, xLoopCm: 2.4, vmaxMS: 0.48 },
-      { ts: day('2026-10-20'), lift: 'squat', phase: '', issues: [], weakCount: 0, slowPct: 55, xLoopCm: 5.1, vmaxMS: 0.3 },
-    ]));
+    localStorage.setItem(
+      'he_lift_master_history_v1',
+      JSON.stringify([
+        {
+          ts: day('2026-10-06'),
+          lift: 'bench',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 40,
+          xLoopCm: 3.2,
+          vmaxMS: 0.42,
+        },
+        {
+          ts: day('2026-10-13'),
+          lift: 'bench',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 34,
+          xLoopCm: 2.9,
+          vmaxMS: 0.45,
+        },
+        {
+          ts: day('2026-10-20'),
+          lift: 'bench',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 27,
+          xLoopCm: 2.4,
+          vmaxMS: 0.48,
+        },
+        {
+          ts: day('2026-10-20'),
+          lift: 'squat',
+          phase: '',
+          issues: [],
+          weakCount: 0,
+          slowPct: 55,
+          xLoopCm: 5.1,
+          vmaxMS: 0.3,
+        },
+      ]),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     expect(container.querySelector('[data-lift="heat-trend"]')).toBeTruthy();
     const rows = container.querySelectorAll('[data-lift="heat-trend-row"]');
@@ -846,9 +1140,12 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('пустая неделя не стирает метрики уже сохранённого среза', () => {
     // Срез текущей недели с метриками: перезапуск без CSV не должен их обнулить.
-    localStorage.setItem('he_lift_master_history_v1', JSON.stringify([
-      { ts: Date.now(), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 29, xLoopCm: 2.7, vmaxMS: 0.44 },
-    ]));
+    localStorage.setItem(
+      'he_lift_master_history_v1',
+      JSON.stringify([
+        { ts: Date.now(), lift: 'bench', phase: '', issues: [], weakCount: 0, slowPct: 29, xLoopCm: 2.7, vmaxMS: 0.44 },
+      ]),
+    );
     render(<LiftMasterCard sessions={[]} />);
     const saved = JSON.parse(localStorage.getItem('he_lift_master_history_v1') || '[]');
     const bench = saved.filter((h: any) => h.lift === 'bench');
@@ -885,17 +1182,22 @@ describe('LiftMasterCard — поведение (не только смоук)',
       { timeSec: 0.7, trackX: 1, trackY: 33.3, videoX: 108, videoY: 223.8 },
       { timeSec: 1.0, trackX: 1.5, trackY: 50, videoX: 112, videoY: 100 },
     ];
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      videoPersp: { bench: { anchors, vA: -8, vB: 520, vC: 0.004, fitPx: 0.1, frameW: 1280, frameH: 720 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        videoPersp: { bench: { anchors, vA: -8, vB: 520, vC: 0.004, fitPx: 0.1, frameW: 1280, frameH: 720 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     act(() => {
       fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, {
         target: { value: 'time,x,y\n0,0,0\n0.1,1,10\n0.2,2,20\n0.3,3,30' },
       });
     });
-    act(() => { fireEvent.click(container.querySelector('[data-lift="parse-kinovea"]')!); });
+    act(() => {
+      fireEvent.click(container.querySelector('[data-lift="parse-kinovea"]')!);
+    });
     const state = container.querySelector('[data-lift="video-persp-state"]')!;
     expect(state.textContent).toContain('в кадре 100%');
     // Без вынутых кадров предпросмотра быть не может — и он не фабрикуется.
@@ -903,13 +1205,16 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('перспектива: мусор в персисте не применяется, без CSV точек нет', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      videoPersp: {
-        bench: { anchors: [{ timeSec: 0, trackY: 0, videoY: 1 }], vA: -8, vB: 520, vC: 0.004, fitPx: 0 },
-        squat: { anchors: 'nope', vA: 1, vB: 2, vC: 3, fitPx: 0 },
-      },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        videoPersp: {
+          bench: { anchors: [{ timeSec: 0, trackY: 0, videoY: 1 }], vA: -8, vB: 520, vC: 0.004, fitPx: 0 },
+          squat: { anchors: 'nope', vA: 1, vB: 2, vC: 3, fitPx: 0 },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     expect(container.querySelector('[data-lift="video-persp-state"]')!.textContent).toContain('не настроена');
 
@@ -974,11 +1279,13 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(container.querySelector('[data-lift="angle-check"]')!.textContent).toContain('Разберите CSV-трек');
     const rows = ['time,x,y'];
     for (let i = 0; i < 20; i++) rows.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: rows.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: rows.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const box = container.querySelector('[data-lift="angle-check"]')!;
-    expect(box.textContent).toContain('⚠');
+    expect(box.querySelector('[data-lx-icon="alertTriangle"]')).toBeTruthy();
     // Ракурс не указан → вердикт не выбирает трактовку за пользователя.
     expect(box.textContent).toContain('не указан');
     expect(box.textContent).toContain('станет однозначным');
@@ -995,7 +1302,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // Сбоку: горизонталь — путь плюс возможный наклон камеры.
     localStorage.setItem('he_lift_master_v1', JSON.stringify({ lift: 'bench', capture: { side: 'left' } }));
     const side = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(side.container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(side.container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: csv.join('\n') },
+      });
+    });
     click(side.container.querySelector('[data-lift="parse-kinovea"]'));
     const sideBox = side.container.querySelector('[data-lift="angle-check"]')!;
     expect(sideBox.textContent).toContain('не перпендикулярно');
@@ -1005,7 +1316,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // Фронт: та же цифра — уже боковой уход штанги, то есть сигнал техники.
     localStorage.setItem('he_lift_master_v1', JSON.stringify({ lift: 'bench', capture: { side: 'front' } }));
     const front = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(front.container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(front.container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: csv.join('\n') },
+      });
+    });
     click(front.container.querySelector('[data-lift="parse-kinovea"]'));
     const frontBox = front.container.querySelector('[data-lift="angle-check"]')!;
     expect(frontBox.textContent).toContain('сигнал техники');
@@ -1017,16 +1332,23 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
     // Параметры «идеальные»: высота 1.2 м, дистанция 3 м, сбоку — вердикт по метаданным ok.
-    localStorage.setItem('he_lift_master_v1', JSON.stringify({
-      lift: 'bench',
-      capture: { side: 'left', heightM: '1.2', distM: '3' },
-    }));
+    localStorage.setItem(
+      'he_lift_master_v1',
+      JSON.stringify({
+        lift: 'bench',
+        capture: { side: 'left', heightM: '1.2', distM: '3' },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     // Верхняя строка блока говорит «в допуске», и без пояснения это читается как «всё хорошо».
-    expect(container.querySelector('[data-lift="capture-quality"]')!.textContent).toContain('Геометрия съёмки в допуске');
+    expect(container.querySelector('[data-lift="capture-quality"]')!.textContent).toContain(
+      'Геометрия съёмки в допуске',
+    );
     const cross = container.querySelector('[data-lift="angle-vs-meta"]');
     expect(cross).not.toBeNull();
     expect(cross!.textContent).toContain('по самому замеру есть отклонение');
@@ -1036,38 +1358,53 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('когда замер согласен с параметрами — лишней строки нет', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},100,${50 + i * 4}`);
-    localStorage.setItem('he_lift_master_v1', JSON.stringify({
-      lift: 'bench',
-      capture: { side: 'left', heightM: '1.2', distM: '3' },
-    }));
+    localStorage.setItem(
+      'he_lift_master_v1',
+      JSON.stringify({
+        lift: 'bench',
+        capture: { side: 'left', heightM: '1.2', distM: '3' },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
-    expect(container.querySelector('[data-lift="capture-quality"]')!.textContent).toContain('Геометрия съёмки в допуске');
-    expect(container.querySelector('[data-lift="angle-check"]')!.textContent).toContain('✓');
+    expect(container.querySelector('[data-lift="capture-quality"]')!.textContent).toContain(
+      'Геометрия съёмки в допуске',
+    );
+    expect(container.querySelector('[data-lift="angle-check"] [data-lx-icon="checkCircle"]')).toBeTruthy();
     expect(container.querySelector('[data-lift="angle-vs-meta"]')).toBeNull();
   });
 
   it('ракурс по замеру: с перспективой появляется разброс масштаба по высоте', () => {
-    localStorage.setItem('he_lift_master_v1', JSON.stringify({
-      lift: 'bench',
-      videoPersp: {
-        bench: {
-          anchors: [
-            { timeSec: 0.1, trackX: 0, trackY: 0, videoX: 100, videoY: 520 },
-            { timeSec: 0.4, trackX: 0.5, trackY: 16.7, videoX: 104, videoY: 362.2 },
-            { timeSec: 0.7, trackX: 1, trackY: 33.3, videoX: 108, videoY: 223.8 },
-            { timeSec: 1.0, trackX: 1.5, trackY: 50, videoX: 112, videoY: 100 },
-          ],
-          vA: -8, vB: 520, vC: 0.004, fitPx: 0.1,
+    localStorage.setItem(
+      'he_lift_master_v1',
+      JSON.stringify({
+        lift: 'bench',
+        videoPersp: {
+          bench: {
+            anchors: [
+              { timeSec: 0.1, trackX: 0, trackY: 0, videoX: 100, videoY: 520 },
+              { timeSec: 0.4, trackX: 0.5, trackY: 16.7, videoX: 104, videoY: 362.2 },
+              { timeSec: 0.7, trackX: 1, trackY: 33.3, videoX: 108, videoY: 223.8 },
+              { timeSec: 1.0, trackX: 1.5, trackY: 50, videoX: 112, videoY: 100 },
+            ],
+            vA: -8,
+            vB: 520,
+            vC: 0.004,
+            fitPx: 0.1,
+          },
         },
-      },
-    }));
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const rows = ['time,x,y'];
     for (let i = 0; i < 20; i++) rows.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: rows.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: rows.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
     const skew = container.querySelector('[data-lift="angle-skew"]');
     expect(skew, 'разброс масштаба из сохранённой перспективы').toBeTruthy();
@@ -1092,20 +1429,27 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(container.querySelector('[data-lift="ref-msg"]')!.textContent).toContain('Сначала выберите видео');
     // Длина эталона — ввод пользователя и она персистится вместе с замером.
     const len = container.querySelector('[data-lift="ref-length"]') as HTMLInputElement;
-    act(() => { fireEvent.change(len, { target: { value: '131' } }); });
+    act(() => {
+      fireEvent.change(len, { target: { value: '131' } });
+    });
     expect(JSON.parse(localStorage.getItem(MASTER_KEY) || '{}').refLengthCm).toBe('131');
   });
 
   it('эталон в кадре: сохранённый замер делает трактовку однозначной', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      refAngle: { bench: { azimuthDeg: 7, ratio: 0.99, lengthCm: 131, atSec: 3.25 } },
-      refLengthCm: '131',
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        refAngle: { bench: { azimuthDeg: 7, ratio: 0.99, lengthCm: 131, atSec: 3.25 } },
+        refLengthCm: '131',
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     // Сохранённый замер виден и знает, по какому кадру он снят.
@@ -1126,16 +1470,21 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('эталон в кадре: битый замер отбрасывается, а не становится вердиктом', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      // 200° — не угол к плоскости; 0 см — не эталон: обе записи мусор.
-      refAngle: {
-        bench: { azimuthDeg: 200, ratio: 1, lengthCm: 0, atSec: null },
-        squat: { azimuthDeg: 40, ratio: 0.77, lengthCm: 100, atSec: 2 },
-      },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        // 200° — не угол к плоскости; 0 см — не эталон: обе записи мусор.
+        refAngle: {
+          bench: { azimuthDeg: 200, ratio: 1, lengthCm: 0, atSec: null },
+          squat: { azimuthDeg: 40, ratio: 0.77, lengthCm: 100, atSec: 2 },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     expect(container.querySelector('[data-lift="ref-saved"]')).toBeNull();
@@ -1146,13 +1495,18 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('эталон в кадре: поправка горизонтали названа и не подменяет измеренный xLoop', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      // 25°: cos φ = 0.906 — поправка +10.4%, точность ±0.7% при эталоне 300 px.
-      refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, lengthCm: 131, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        // 25°: cos φ = 0.906 — поправка +10.4%, точность ±0.7% при эталоне 300 px.
+        refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, lengthCm: 131, atSec: null, spanPx: 300 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const fix = container.querySelector('[data-lift="ref-xloop-fix"]')!;
@@ -1168,12 +1522,17 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('эталон в кадре: почти спереди поправка отклонена, а не удвоена', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      refAngle: { bench: { azimuthDeg: 60, ratio: 0.5, lengthCm: 131, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        refAngle: { bench: { azimuthDeg: 60, ratio: 0.5, lengthCm: 131, atSec: null, spanPx: 300 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const fix = container.querySelector('[data-lift="ref-xloop-fix"]')!;
@@ -1184,13 +1543,18 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('ракурс в параметрах спорит с замером — спор назван и чинится одним тапом', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      capture: { side: 'front' },
-      refAngle: { bench: { azimuthDeg: 8, ratio: 0.99, lengthCm: 131, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        capture: { side: 'front' },
+        refAngle: { bench: { azimuthDeg: 8, ratio: 0.99, lengthCm: 131, atSec: null, spanPx: 300 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     // Противоречие реальное: бейдж качества бракует метрику из-за параметров.
@@ -1213,13 +1577,18 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('обратный спор: параметры «сбоку», а замер почти спереди', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      capture: { side: 'left' },
-      refAngle: { bench: { azimuthDeg: 61, ratio: 0.48, lengthCm: 131, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        capture: { side: 'left' },
+        refAngle: { bench: { azimuthDeg: 61, ratio: 0.48, lengthCm: 131, atSec: null, spanPx: 300 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const conflict = container.querySelector('[data-lift="ref-vs-meta"]')!;
@@ -1256,20 +1625,27 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('контроль вторым эталоном: тумблер, ось наоборот и честное «ось не проверена»', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      // Угол есть, но вторым отрезком он не подтверждён — в подписи это сказано.
-      refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, cosPhi: 0.906, lengthCm: 120, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        // Угол есть, но вторым отрезком он не подтверждён — в подписи это сказано.
+        refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, cosPhi: 0.906, lengthCm: 120, atSec: null, spanPx: 300 } },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
-    expect(container.querySelector('[data-lift="ref-saved"]')!.textContent).toContain('ось не проверена вторым эталоном');
+    expect(container.querySelector('[data-lift="ref-saved"]')!.textContent).toContain(
+      'ось не проверена вторым эталоном',
+    );
 
     const toggle = container.querySelector('[data-lift="ref-cross-toggle"]')!;
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     // Тап-таргет в APK: кнопка не меньше 44 px.
-    expect(Number((toggle as HTMLElement).style.minHeight.replace('px', ''))).toBeGreaterThanOrEqual(44);
+    expect44(toggle, 'ref-cross-toggle');
     expect(container.querySelector('[data-lift="ref-cross-help"]')).toBeNull();
 
     click(toggle);
@@ -1286,10 +1662,24 @@ describe('LiftMasterCard — поведение (не только смоук)',
   });
 
   it('сохранённый замер с подтверждением: «подтверждён», а не просто угол', () => {
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      refAngle: { bench: { azimuthDeg: 25, ratio: 0.906, cosPhi: 0.906, lengthCm: 120, atSec: null, spanPx: 300, checked: 'both', crossDevPct: 0.4 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        refAngle: {
+          bench: {
+            azimuthDeg: 25,
+            ratio: 0.906,
+            cosPhi: 0.906,
+            lengthCm: 120,
+            atSec: null,
+            spanPx: 300,
+            checked: 'both',
+            crossDevPct: 0.4,
+          },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
     const saved = container.querySelector('[data-lift="ref-saved"]')!.textContent!;
     expect(saved).toContain('подтверждён вторым эталоном');
@@ -1302,7 +1692,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // Камера справа: её «право» смотрит к голове — значит +x в кадре это «к голове».
     localStorage.setItem(MASTER_KEY, JSON.stringify({ lift: 'bench', capture: { side: 'right' } }));
     const { container, unmount } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
     expect(container.querySelector('[data-lift="drift-dir"]')!.textContent).toContain('к голове');
     unmount();
@@ -1310,14 +1702,22 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // Та же картинка, камера слева — тот же знак читается наоборот.
     localStorage.setItem(MASTER_KEY, JSON.stringify({ lift: 'bench', capture: { side: 'left' } }));
     const flipped = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(flipped.container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(flipped.container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: csv.join('\n') },
+      });
+    });
     click(flipped.container.querySelector('[data-lift="parse-kinovea"]'));
     expect(flipped.container.querySelector('[data-lift="drift-dir"]')!.textContent).toContain('к ногам');
     flipped.unmount();
 
     localStorage.setItem(MASTER_KEY, JSON.stringify({ lift: 'bench' }));
     const second = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(second.container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(second.container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: csv.join('\n') },
+      });
+    });
     click(second.container.querySelector('[data-lift="parse-kinovea"]'));
     const dir = second.container.querySelector('[data-lift="drift-dir"]')!.textContent!;
     expect(dir).toContain('не указана');
@@ -1331,8 +1731,8 @@ describe('LiftMasterCard — поведение (не только смоук)',
     expect(headFirst).toBeTruthy();
     expect(mirror).toBeTruthy();
     // Тап-таргеты в APK.
-    expect(parseFloat(headFirst.style.minHeight)).toBeGreaterThanOrEqual(44);
-    expect(parseFloat(mirror.style.minHeight)).toBeGreaterThanOrEqual(44);
+    expect44(headFirst, 'ref-head-first');
+    expect44(mirror, 'ref-mirror');
     // По умолчанию первый тап — у головы, кадр не зеркальный: оба бита названы в подписи.
     expect(headFirst.getAttribute('aria-pressed')).toBe('true');
     expect(headFirst.textContent).toContain('у головы');
@@ -1353,13 +1753,29 @@ describe('LiftMasterCard — поведение (не только смоук)',
   it('сохранённый замер вдоль штанги: ось в подписи и поправка по cos φ', () => {
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
-    localStorage.setItem(MASTER_KEY, JSON.stringify({
-      lift: 'bench',
-      // 30° от плоскости, эталон вдоль штанги: ratio 0.5 = sin φ, cos φ = 0.866.
-      refAngle: { bench: { azimuthDeg: 30, ratio: 0.5, cosPhi: 0.866, cosPhiRelErrPct: 1.4, axis: 'along', lengthCm: 131, atSec: null, spanPx: 300 } },
-    }));
+    localStorage.setItem(
+      MASTER_KEY,
+      JSON.stringify({
+        lift: 'bench',
+        // 30° от плоскости, эталон вдоль штанги: ratio 0.5 = sin φ, cos φ = 0.866.
+        refAngle: {
+          bench: {
+            azimuthDeg: 30,
+            ratio: 0.5,
+            cosPhi: 0.866,
+            cosPhiRelErrPct: 1.4,
+            axis: 'along',
+            lengthCm: 131,
+            atSec: null,
+            spanPx: 300,
+          },
+        },
+      }),
+    );
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
 
     const saved = container.querySelector('[data-lift="ref-saved"]')!.textContent!;
@@ -1375,7 +1791,9 @@ describe('LiftMasterCard — поведение (не только смоук)',
     const csv = ['time,x,y'];
     for (let i = 0; i < 20; i++) csv.push(`${(i * 0.05).toFixed(2)},${100 + i * 1.5},${50 + i * 4}`);
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: csv.join('\n') } });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
     const line = container.querySelector('[data-lift="kinovea-vmean"]')!;
     expect(line.textContent).toContain('Средняя скорость концентрической фазы');
@@ -1389,7 +1807,11 @@ describe('LiftMasterCard — поведение (не только смоук)',
 
   it('средняя не выдумана, если серия не дала полного повтора', () => {
     const { container } = render(<LiftMasterCard sessions={[]} />);
-    act(() => { fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, { target: { value: 'time,x,y\n0,0,0\n0.1,1,10\n0.2,2,20\n0.3,3,30' } }); });
+    act(() => {
+      fireEvent.change(container.querySelector('[data-lift="kinovea-text"]')!, {
+        target: { value: 'time,x,y\n0,0,0\n0.1,1,10\n0.2,2,20\n0.3,3,30' },
+      });
+    });
     click(container.querySelector('[data-lift="parse-kinovea"]'));
     // 4 точки — не повтор: строки средней нет вовсе, а не «0 м/с».
     expect(container.querySelector('[data-lift="kinovea-vmean"]')).toBeNull();
@@ -1400,27 +1822,43 @@ describe('LiftMasterCard — поведение (не только смоук)',
     // «Быстрый старт» исчезает после первых данных — проверяем до заполнения.
     const quickHide = container.querySelector('[data-lift="quick-start-hide"]') as HTMLElement;
     expect(quickHide).toBeTruthy();
-    expect(parseFloat(quickHide.style.minHeight || '0')).toBeGreaterThanOrEqual(44);
+    expect44(quickHide, 'quick-start-hide');
 
     const area = container.querySelector('[data-lift="kinovea-text"]') as HTMLTextAreaElement;
-    act(() => { fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } }); });
+    act(() => {
+      fireEvent.change(area, { target: { value: buildRepCsv([0.8, 0.9]) } });
+    });
     click(container.querySelector('[data-lift="rep-series-add"]'));
     // «Наложить прошлую» появляется только после сохранения серии.
     click(container.querySelector('[data-lift="series-save"]'));
 
     const selectors = [
-      'hub-search', 'kinovea-scale', 'rep-series-add', 'rep-set-next', 'rep-series-clear',
-      'series-save', 'session-overlay-toggle', 'capture-side-left',
-      'capture-device-phone', 'export-csv', 'export-overlay-video', 'video-overlay-file',
-      'video-calib-ref-cm', 'video-calib-mirror', 'video-calib-taps-reset',
-      'video-offset', 'vbt-weight-from-diary',
-      'persp-mirror', 'persp-reset', 'persp-grab-0', 'persp-time-0', 'persp-grab-player-0',
+      'hub-search',
+      'kinovea-scale',
+      'rep-series-add',
+      'rep-set-next',
+      'rep-series-clear',
+      'series-save',
+      'session-overlay-toggle',
+      'capture-side-left',
+      'capture-device-phone',
+      'export-csv',
+      'export-overlay-video',
+      'video-overlay-file',
+      'video-calib-ref-cm',
+      'video-calib-mirror',
+      'video-calib-taps-reset',
+      'video-offset',
+      'vbt-weight-from-diary',
+      'persp-mirror',
+      'persp-reset',
+      'persp-grab-0',
+      'persp-time-0',
+      'persp-grab-player-0',
     ];
     for (const sel of selectors) {
       const el = container.querySelector(`[data-lift="${sel}"]`);
-      expect(el, sel).toBeTruthy();
-      const h = parseFloat((el as HTMLElement).style.minHeight || '0');
-      expect(h, `${sel}: minHeight`).toBeGreaterThanOrEqual(44);
+      expect44(el, sel);
     }
   });
 });

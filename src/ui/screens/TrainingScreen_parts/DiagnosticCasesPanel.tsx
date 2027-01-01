@@ -11,6 +11,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { Icon } from '../../kit/Icon';
 import {
   canPersistDiagCases,
   caseStageCoverage,
@@ -69,13 +70,13 @@ function statusEn(s: DiagCaseStatus): string {
 
 const toneChip = (tone: string): string =>
   tone === 'ok'
-    ? 'dl-chip--ok'
+    ? 'dg-chip--ok'
     : tone === 'warn'
-      ? 'dl-chip--warn'
+      ? 'dg-chip--warn'
       : tone === 'danger'
-        ? 'dl-chip--danger'
+        ? 'dg-chip--danger'
         : tone === 'info'
-          ? 'dl-chip--info'
+          ? 'dg-chip--info'
           : '';
 
 function shortId(id: string): string {
@@ -301,7 +302,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
   const statusChip = (c: DiagnosticCase) => {
     const st = effectiveCaseStatus(c, nowMs);
     return (
-      <span className={`dl-chip ${toneChip(STATUS_TONE[st])}`} data-case-status={st}>
+      <span className={`dg-chip ${toneChip(STATUS_TONE[st])}`} data-case-status={st}>
         {locale === 'en' ? statusEn(st) : statusRu(st)}
       </span>
     );
@@ -310,14 +311,14 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
   const coverageRow = (c: DiagnosticCase) => {
     const cov = caseStageCoverage(c);
     return (
-      <div className="ds-case-coverage" aria-label={t('Покрытие этапов кейса', 'Case stage coverage')}>
+      <div className="dg-case-coverage" aria-label={t('Покрытие этапов кейса', 'Case stage coverage')}>
         {DIAG_STAGES.map((s) => (
           <span
             key={s.id}
-            className={`ds-case-cov ${cov[s.id] ? 'ds-case-cov--on' : ''}`}
+            className={`dg-case-cov ${cov[s.id] ? 'dg-case-cov--on' : ''}`}
             data-case-cov={s.id}
             data-on={cov[s.id] ? '1' : '0'}
-            title={`${s.num} ${stageName(s.id)}: ${cov[s.id] ? '✓' : '—'}`}
+            title={`${s.num} ${stageName(s.id)}: ${cov[s.id] ? t('закрыт', 'done') : '—'}`}
           >
             {s.num}
           </span>
@@ -334,26 +335,29 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
     const cov = caseStageCoverage(c);
     const pendingCount = c.retests.filter((r) => !r.doneAt).length;
     return (
-      <div className="ds-cases ds-case-detail" data-diag-cases="detail" data-case-id={c.id}>
-        <div className="ds-cases-head">
+      <div className="dg-cases dg-case-detail" data-diag-cases="detail" data-case-id={c.id}>
+        <div className="dg-cases-head">
           <button
             type="button"
-            className="ds-btn ds-btn--ghost"
+            className="dg-btn dg-btn--ghost"
             data-case-action="back"
             onClick={() => {
               setView({ kind: 'list' });
               setMessage('');
             }}
           >
-            ← {t('Кейсы', 'Cases')}
+            <Icon name="chevronLeft" size={16} />
+            {t('Кейсы', 'Cases')}
           </button>
-          <div className="ds-cases-title-wrap">
-            <div className="ds-eyebrow">{t('ДИАГНОСТИЧЕСКИЙ КЕЙС', 'DIAGNOSTIC CASE')}</div>
-            <h3 className="ds-h3">{dirTitle(c.direction)}</h3>
-            <div className="ds-cases-meta">
+          <div className="dg-cases-title-wrap">
+            <div className="dg-overline">{t('ДИАГНОСТИЧЕСКИЙ КЕЙС', 'DIAGNOSTIC CASE')}</div>
+            <div className="dg-h3" role="heading" aria-level={3}>
+              {dirTitle(c.direction)}
+            </div>
+            <div className="dg-cases-meta">
               {statusChip(c)}
-              <span className="ds-chip ds-chip--quiet">{shortId(c.id)}</span>
-              <span className="ds-chip ds-chip--quiet">
+              <span className="dg-chip dg-chip--quiet">{shortId(c.id)}</span>
+              <span className="dg-chip dg-chip--quiet">
                 {t('создан', 'created')} {diagDate(c.createdAt)} · {t('обновлён', 'updated')}{' '}
                 {diagDateTime(c.updatedAt)}
               </span>
@@ -363,16 +367,16 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
 
         {coverageRow(c)}
         {nextRt ? (
-          <p className="ds-cases-next" data-case-next-retest="1">
+          <p className="dg-cases-next" data-case-next-retest="1">
             {t('Ближайший ретест', 'Next retest')}: <b>{nextRt.factId}</b> · {diagDate(nextRt.dueAt)} ·{' '}
             {diagDueLabel(locale, nextRt.dueAt, nowMs).text}
           </p>
         ) : null}
 
-        <div className="ds-case-toolbar">
+        <div className="dg-case-toolbar">
           <button
             type="button"
-            className="dl-btn dl-btn--primary"
+            className="dg-btn dg-btn--primary"
             data-case-action="collect"
             disabled={busy}
             onClick={() => void collectFromData(c)}
@@ -381,7 +385,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="open-direction"
             onClick={() => onOpenDirection(c.direction, 'diagnose')}
           >
@@ -389,7 +393,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="report-html"
             onClick={() => void exportReport(c, 'html')}
           >
@@ -397,7 +401,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="report-csv"
             onClick={() => void exportReport(c, 'csv')}
           >
@@ -405,7 +409,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="report-json"
             onClick={() => void exportReport(c, 'json')}
           >
@@ -413,7 +417,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="ics"
             onClick={() => void exportIcs(c)}
           >
@@ -421,7 +425,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </button>
           <button
             type="button"
-            className="dl-btn dl-btn--soft"
+            className="dg-btn dg-btn--soft"
             data-case-action="remind"
             onClick={() => void remind(c)}
             disabled={pendingCount === 0}
@@ -431,12 +435,12 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         </div>
 
         {message ? (
-          <div className="ds-cases-msg" role="status" data-case-msg="1">
+          <div className="dg-cases-msg" role="status" data-case-msg="1">
             {message}
           </div>
         ) : null}
 
-        <div className="dl-callout" role="note">
+        <div className="dg-callout" data-tone="info" role="note">
           {t(
             'Кейс — не диагноз. Причины здесь гипотезы с уверенностью; красные флаги — повод остановиться и обратиться к врачу.',
             'A case is not a diagnosis. Causes here are hypotheses with confidence; red flags mean stop and consult a doctor.',
@@ -444,29 +448,31 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         </div>
 
         {c.redFlags.length ? (
-          <div className="dl-callout dl-callout--danger" role="alert" data-case-redflags="1">
+          <div className="dg-callout" data-tone="danger" role="alert" data-case-redflags="1">
             <b>{t('Красные флаги:', 'Red flags:')}</b> {c.redFlags.map((f) => f.label ?? f.action).join(' · ')}
           </div>
         ) : null}
 
         {/* 01 Факты */}
-        <section className="ds-case-section" data-case-section="diagnose">
-          <h4 className="dl-section-title">{t('01 · Диагностика — факты', '01 · Diagnostics — facts')}</h4>
+        <section className="dg-case-section" data-case-section="diagnose">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('01 · Диагностика — факты', '01 · Diagnostics — facts')}
+          </div>
           {c.facts.length ? (
-            <ul className="ds-fact-list">
+            <ul className="dg-fact-list">
               {c.facts.map((f) => (
-                <li key={f.id} className="ds-fact">
-                  <span className="ds-fact-label">{f.label}</span>
-                  <span className="ds-fact-value">
+                <li key={f.id} className="dg-fact">
+                  <span className="dg-fact-label">{f.label}</span>
+                  <span className="dg-fact-value">
                     {String(f.value)}
                     {f.unit ? ` ${f.unit}` : ''}
                   </span>
-                  <span className="ds-fact-meta">{diagDate(f.at)}</span>
+                  <span className="dg-fact-meta">{diagDate(f.at)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="ds-muted">
+            <p className="dg-muted">
               {t(
                 'Фактов пока нет — нажми «Собрать из текущих данных».',
                 'No facts yet — hit “Collect from current data”.',
@@ -476,16 +482,24 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         </section>
 
         {/* 02 Гипотезы */}
-        <section className="ds-case-section" data-case-section="cause">
-          <h4 className="dl-section-title">{t('02 · Причина — гипотезы', '02 · Cause — hypotheses')}</h4>
+        <section className="dg-case-section" data-case-section="cause">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('02 · Причина — гипотезы', '02 · Cause — hypotheses')}
+          </div>
           {c.hypotheses.length ? (
-            <ul className="ds-hyp-list">
+            <ul className="dg-hyp-list">
               {c.hypotheses.map((h) => (
-                <li key={h.id} className="ds-hyp">
-                  <div className="ds-hyp-top">
-                    <span className="ds-hyp-label">{h.label}</span>
+                <li key={h.id} className="dg-hyp">
+                  <div className="dg-hyp-top">
+                    <span className="dg-hyp-label">{h.label}</span>
                     <span
-                      className={`dl-chip dl-chip--${h.confidence === 'high' ? 'ok' : h.confidence === 'medium' ? 'warn' : ''}`}
+                      className={`dg-chip ${
+                        h.confidence === 'high'
+                          ? 'dg-chip--ok'
+                          : h.confidence === 'medium'
+                            ? 'dg-chip--warn'
+                            : 'dg-chip--muted'
+                      }`}
                     >
                       {t('уверенность', 'confidence')}:{' '}
                       {h.confidence === 'high'
@@ -496,12 +510,12 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                     </span>
                   </div>
                   {h.supportingNotes?.length ? (
-                    <div className="ds-hyp-line">
+                    <div className="dg-hyp-line">
                       <b>{t('Сигналы:', 'Signals:')}</b> {h.supportingNotes.join(' · ')}
                     </div>
                   ) : null}
                   {h.contradictingNotes?.length ? (
-                    <div className="ds-hyp-line ds-hyp-line--against">
+                    <div className="dg-hyp-line dg-hyp-line--against">
                       <b>{t('Против:', 'Against:')}</b> {h.contradictingNotes.join(' · ')}
                     </div>
                   ) : null}
@@ -509,30 +523,34 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               ))}
             </ul>
           ) : (
-            <p className="ds-muted">{t('Данных для гипотез недостаточно.', 'Not enough data for hypotheses.')}</p>
+            <p className="dg-muted">{t('Данных для гипотез недостаточно.', 'Not enough data for hypotheses.')}</p>
           )}
         </section>
 
         {/* 03 Коррекции */}
-        <section className="ds-case-section" data-case-section="correct">
-          <h4 className="dl-section-title">{t('03 · Коррекция', '03 · Correction')}</h4>
+        <section className="dg-case-section" data-case-section="correct">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('03 · Коррекция', '03 · Correction')}
+          </div>
           {c.corrections.length ? (
-            <div className="ds-corr-list">
+            <div className="dg-corr-list">
               {c.corrections.map((k) => (
-                <article key={k.id} className="ds-corr">
-                  <header className="ds-corr-head">
-                    <span className={`ds-prio ds-prio--${k.priority}`}>P{k.priority}</span>
-                    <h4 className="ds-corr-title">{k.title}</h4>
+                <article key={k.id} className="dg-corr">
+                  <header className="dg-corr-head">
+                    <span className={`dg-prio dg-prio--${k.priority}`}>P{k.priority}</span>
+                    <div className="dg-corr-title" role="heading" aria-level={4}>
+                      {k.title}
+                    </div>
                   </header>
-                  {k.dose ? <p className="ds-corr-dose">{k.dose}</p> : null}
+                  {k.dose ? <p className="dg-corr-dose">{k.dose}</p> : null}
                   {k.cue ? (
-                    <p className="ds-corr-line">
+                    <p className="dg-corr-line">
                       <b>{t('Кью', 'Cue')}:</b> {k.cue}
                     </p>
                   ) : null}
                   {k.appliedAt ? (
-                    <p className="ds-corr-line">
-                      <span className="dl-chip dl-chip--ok">
+                    <p className="dg-corr-line">
+                      <span className="dg-chip dg-chip--ok">
                         {t('перенесено в план', 'applied to plan')}: {diagDate(k.appliedAt)}
                       </span>
                     </p>
@@ -541,15 +559,17 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               ))}
             </div>
           ) : (
-            <p className="ds-muted">{t('Коррекции пока не выбраны.', 'No corrections yet.')}</p>
+            <p className="dg-muted">{t('Коррекции пока не выбраны.', 'No corrections yet.')}</p>
           )}
         </section>
 
         {/* 04 Упражнения */}
-        <section className="ds-case-section" data-case-section="exercise">
-          <h4 className="dl-section-title">{t('04 · Упражнения', '04 · Exercises')}</h4>
+        <section className="dg-case-section" data-case-section="exercise">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('04 · Упражнения', '04 · Exercises')}
+          </div>
           {c.exercises.length ? (
-            <ul className="ds-case-list">
+            <ul className="dg-case-list">
               {c.exercises.map((e) => (
                 <li key={e.id}>
                   <b>{e.title}</b>
@@ -559,15 +579,17 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               ))}
             </ul>
           ) : (
-            <p className="ds-muted">{t('Упражнения не подобраны.', 'No exercises selected.')}</p>
+            <p className="dg-muted">{t('Упражнения не подобраны.', 'No exercises selected.')}</p>
           )}
         </section>
 
         {/* 05 Техника */}
-        <section className="ds-case-section" data-case-section="technique">
-          <h4 className="dl-section-title">{t('05 · Техника', '05 · Technique')}</h4>
+        <section className="dg-case-section" data-case-section="technique">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('05 · Техника', '05 · Technique')}
+          </div>
           {c.technique ? (
-            <ul className="ds-case-list">
+            <ul className="dg-case-list">
               <li>
                 <b>{t('Ошибка', 'Error')}:</b> {c.technique.error}
               </li>
@@ -586,22 +608,24 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               ) : null}
             </ul>
           ) : (
-            <p className="ds-muted">{t('Сценарий техники не заполнен.', 'Technique scenario is empty.')}</p>
+            <p className="dg-muted">{t('Сценарий техники не заполнен.', 'Technique scenario is empty.')}</p>
           )}
         </section>
 
         {/* 06 Динамика / ретесты */}
-        <section className="ds-case-section" data-case-section="retest">
-          <h4 className="dl-section-title">{t('06 · Динамика — ретесты', '06 · Dynamics — retests')}</h4>
+        <section className="dg-case-section" data-case-section="retest">
+          <div className="dg-section-title" role="heading" aria-level={4}>
+            {t('06 · Динамика — ретесты', '06 · Dynamics — retests')}
+          </div>
           {c.retests.length ? (
-            <ul className="ds-retest-list">
+            <ul className="dg-retest-list">
               {c.retests.map((r) => {
                 const due = diagDueLabel(locale, r.dueAt, nowMs);
                 return (
-                  <li key={r.id} className="ds-retest-item" data-case-retest={r.id} data-done={r.doneAt ? '1' : '0'}>
-                    <div className="ds-retest-item-main">
+                  <li key={r.id} className="dg-retest-item" data-case-retest={r.id} data-done={r.doneAt ? '1' : '0'}>
+                    <div className="dg-retest-item-main">
                       <b>{r.factId}</b>
-                      <span className="ds-retest-item-meta">
+                      <span className="dg-retest-item-meta">
                         {t('срок', 'due')}: {diagDate(r.dueAt)}
                         {!r.doneAt ? ` · ${due.text}` : ''}
                         {r.conditions ? ` · ${t('условия', 'conditions')}: ${r.conditions}` : ''}
@@ -609,11 +633,11 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                         {r.delta !== undefined ? ` · Δ ${r.delta}${r.unit ? ` ${r.unit}` : ''}` : ''}
                       </span>
                     </div>
-                    <div className="ds-retest-item-actions">
+                    <div className="dg-retest-item-actions">
                       {!r.doneAt ? (
                         <button
                           type="button"
-                          className="dl-btn dl-btn--soft"
+                          className="dg-btn dg-btn--soft"
                           data-case-action="retest-done"
                           onClick={() => markRetestDone(c, r)}
                         >
@@ -621,7 +645,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                         </button>
                       ) : null}
                       <input
-                        className="ds-input ds-retest-delta"
+                        className="dg-input dg-retest-delta"
                         inputMode="decimal"
                         placeholder="Δ"
                         aria-label={`${t('Дельта по ретесту', 'Retest delta')}: ${r.factId}`}
@@ -631,7 +655,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                       />
                       <button
                         type="button"
-                        className="dl-btn dl-btn--ghost"
+                        className="dg-btn dg-btn--ghost"
                         data-case-action="retest-delta"
                         onClick={() => saveDelta(c, r)}
                       >
@@ -639,12 +663,12 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        className="dl-btn dl-btn--ghost"
+                        className="dg-btn dg-btn--ghost"
                         data-case-action="retest-remove"
                         aria-label={`${t('Убрать ретест', 'Remove retest')}: ${r.factId}`}
                         onClick={() => removeRetest(c, r)}
                       >
-                        ✕
+                        <Icon name="x" size={16} />
                       </button>
                     </div>
                   </li>
@@ -652,16 +676,16 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               })}
             </ul>
           ) : (
-            <p className="ds-muted">{t('Ретесты пока не запланированы.', 'No retests planned yet.')}</p>
+            <p className="dg-muted">{t('Ретесты пока не запланированы.', 'No retests planned yet.')}</p>
           )}
 
-          <div className="ds-retest-form" data-case-retest-form="1">
-            <div className="ds-subhead">{t('Запланировать ретест', 'Plan a retest')}</div>
-            <div className="ds-retest-form-row">
-              <label className="ds-field">
+          <div className="dg-retest-form" data-case-retest-form="1">
+            <div className="dg-subhead">{t('Запланировать ретест', 'Plan a retest')}</div>
+            <div className="dg-retest-form-row">
+              <label className="dg-field">
                 <span>{t('Метрика / факт', 'Metric / fact')}</span>
                 <input
-                  className="ds-input"
+                  className="dg-input"
                   data-case-input="retest-fact"
                   placeholder={t('например, OHS, e1RM присед, RT кг', 'e.g. OHS, squat e1RM, RT kg')}
                   value={retestFact}
@@ -669,20 +693,20 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                   maxLength={120}
                 />
               </label>
-              <label className="ds-field">
+              <label className="dg-field">
                 <span>{t('Дата', 'Date')}</span>
                 <input
-                  className="ds-input"
+                  className="dg-input"
                   type="date"
                   data-case-input="retest-due"
                   value={retestDue}
                   onChange={(e) => setRetestDue(e.target.value)}
                 />
               </label>
-              <label className="ds-field ds-field--wide">
+              <label className="dg-field dg-field--wide">
                 <span>{t('Условия (для сопоставимости)', 'Conditions (comparability)')}</span>
                 <input
-                  className="ds-input"
+                  className="dg-input"
                   data-case-input="retest-cond"
                   placeholder={t('то же время дня, та же обувь/снаряд', 'same time of day, same gear')}
                   value={retestCond}
@@ -692,7 +716,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               </label>
               <button
                 type="button"
-                className="dl-btn dl-btn--primary"
+                className="dg-btn dg-btn--primary"
                 data-case-action="retest-add"
                 onClick={() => addRetest(c)}
               >
@@ -702,13 +726,13 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           </div>
         </section>
 
-        <div className="ds-case-danger">
+        <div className="dg-case-danger">
           {confirmDelete === c.id ? (
             <>
               <span>{t('Удалить кейс безвозвратно?', 'Delete the case permanently?')}</span>
               <button
                 type="button"
-                className="dl-btn dl-btn--primary"
+                className="dg-btn dg-btn--primary"
                 data-case-action="delete-yes"
                 onClick={() => deleteCase(c.id)}
               >
@@ -716,7 +740,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
               </button>
               <button
                 type="button"
-                className="dl-btn dl-btn--ghost"
+                className="dg-btn dg-btn--ghost"
                 data-case-action="delete-no"
                 onClick={() => setConfirmDelete(null)}
               >
@@ -726,7 +750,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           ) : (
             <button
               type="button"
-              className="dl-btn dl-btn--ghost"
+              className="dg-btn dg-btn--ghost"
               data-case-action="delete"
               onClick={() => setConfirmDelete(c.id)}
             >
@@ -736,7 +760,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         </div>
 
         {cov.diagnose && !cov.retest ? (
-          <p className="ds-stage-footnote">
+          <p className="dg-stage-footnote">
             {t(
               'Шесть этапов закрываются данными и ретестом: добавь повторную проверку с датой — появится динамика «до/после».',
               'The six stages close with data and a retest: add a dated recheck to get before/after dynamics.',
@@ -749,74 +773,77 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
 
   // ── List ──────────────────────────────────────────────────────────────
   return (
-    <div className="ds-cases" data-diag-cases="list">
-      <div className="ds-cases-head">
-        <div className="ds-cases-title-wrap">
-          <div className="ds-eyebrow">{t('МОИ КЕЙСЫ', 'MY CASES')}</div>
-          <h3 className="ds-h3">{t('Сквозные диагностические кейсы', 'End-to-end diagnostic cases')}</h3>
-          <p className="ds-hint">
+    <div className="dg-cases" data-diag-cases="list">
+      <div className="dg-cases-head">
+        <div className="dg-cases-title-wrap">
+          <div className="dg-overline">{t('МОИ КЕЙСЫ', 'MY CASES')}</div>
+          <div className="dg-h3" role="heading" aria-level={3}>
+            {t('Сквозные диагностические кейсы', 'End-to-end diagnostic cases')}
+          </div>
+          <p className="dg-hint">
             {t(
               'Локальные кейсы: факты → гипотезы → коррекции → упражнения → техника → ретест. Без облака и без сети.',
               'Local cases: facts → hypotheses → corrections → exercises → technique → retest. No cloud, no network.',
             )}
           </p>
         </div>
-        <div className="ds-cases-count">
+        <div className="dg-cases-count">
           {diagCount(locale, cases.length, ['кейс', 'кейса', 'кейсов'], ['case', 'cases'])}
         </div>
       </div>
 
-      <div className="ds-cases-new">
-        <div className="ds-subhead">{t('Новый кейс', 'New case')}</div>
-        <div className="ds-cases-dirs" role="group" aria-label={t('Направление кейса', 'Case direction')}>
+      <div className="dg-cases-new">
+        <div className="dg-subhead">{t('Новый кейс', 'New case')}</div>
+        <div className="dg-cases-dirs" role="group" aria-label={t('Направление кейса', 'Case direction')}>
           {(['bb', 'movement', 'wl', 'strongman', 'arm', 'armlift'] as DiagDirectionId[]).map((d) => (
             <button
               key={d}
               type="button"
-              className={`ds-rail-btn ${newDir === d ? 'ds-rail-btn--active' : ''}`}
+              className={`dg-rail-btn ${newDir === d ? 'dg-rail-btn--active' : ''}`}
               aria-pressed={newDir === d}
               data-case-dir={d}
               onClick={() => setNewDir(d)}
             >
-              <span className="ds-rail-label">{dirTitle(d)}</span>
+              <Icon name={DIAG_DIRECTIONS_BY_ID[d].iconName} size={16} className="dg-rail-icon" />
+              <span className="dg-rail-label">{dirTitle(d)}</span>
             </button>
           ))}
         </div>
-        <button type="button" className="dl-btn dl-btn--primary" data-case-action="create" onClick={createCase}>
+        <button type="button" className="dg-btn dg-btn--primary" data-case-action="create" onClick={createCase}>
           + {t('Создать кейс', 'Create case')}
         </button>
       </div>
 
       {message ? (
-        <div className="ds-cases-msg" role="status" data-case-msg="1">
+        <div className="dg-cases-msg" role="status" data-case-msg="1">
           {message}
         </div>
       ) : null}
 
       {sorted.length ? (
-        <ul className="ds-case-list">
+        <ul className="dg-case-list">
           {sorted.map((c) => {
             const next = nextCaseRetest(c);
             const cov = caseStageCoverage(c);
             const done = Object.values(cov).filter(Boolean).length;
             return (
-              <li key={c.id} className="ds-case-item" data-case-item={c.id}>
-                <div className="ds-case-item-head">
-                  <b className="ds-case-item-title">{dirTitle(c.direction)}</b>
+              <li key={c.id} className="dg-case-item" data-case-item={c.id}>
+                <div className="dg-case-item-head">
+                  <b className="dg-case-item-title">{dirTitle(c.direction)}</b>
                   {statusChip(c)}
-                  <span className="ds-chip ds-chip--quiet">{shortId(c.id)}</span>
+                  <span className="dg-chip dg-chip--quiet">{shortId(c.id)}</span>
                 </div>
-                <div className="ds-case-item-meta">
+                <div className="dg-case-item-meta">
                   {t('обновлён', 'updated')} {diagDate(c.updatedAt)} · {t('этапов', 'stages')} {done}/6
                   {next
                     ? ` · ${t('ретест', 'retest')}: ${next.factId} · ${diagDate(next.dueAt)} (${diagDueLabel(locale, next.dueAt, nowMs).text})`
                     : ` · ${t('ретест не назначен', 'no retest planned')}`}
                 </div>
                 {coverageRow(c)}
-                <div className="ds-case-item-actions">
+                <div className="dg-case-item-actions">
                   <button
                     type="button"
-                    className="dl-btn dl-btn--primary"
+                    className="dg-btn dg-btn--primary"
                     data-case-action="open"
                     onClick={() => {
                       setView({ kind: 'detail', id: c.id });
@@ -829,7 +856,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                     <>
                       <button
                         type="button"
-                        className="dl-btn dl-btn--soft"
+                        className="dg-btn dg-btn--soft"
                         data-case-action="delete-yes"
                         onClick={() => deleteCase(c.id)}
                       >
@@ -837,7 +864,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        className="dl-btn dl-btn--ghost"
+                        className="dg-btn dg-btn--ghost"
                         data-case-action="delete-no"
                         onClick={() => setConfirmDelete(null)}
                       >
@@ -847,7 +874,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
                   ) : (
                     <button
                       type="button"
-                      className="dl-btn dl-btn--ghost"
+                      className="dg-btn dg-btn--ghost"
                       data-case-action="delete"
                       onClick={() => setConfirmDelete(c.id)}
                     >
@@ -860,7 +887,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
           })}
         </ul>
       ) : (
-        <div className="ds-stage-empty" data-diag-cases-empty="1">
+        <div className="dg-stage-empty" data-diag-cases-empty="1">
           {t(
             'Кейсов пока нет. Создай первый — или собери его из направления на этапе «Диагностика».',
             'No cases yet. Create the first one — or build it from a direction on the “Diagnostics” stage.',
@@ -868,10 +895,10 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         </div>
       )}
 
-      <div className="ds-cases-import">
-        <div className="ds-subhead">{t('Импорт кейса (JSON)', 'Import case (JSON)')}</div>
+      <div className="dg-cases-import">
+        <div className="dg-subhead">{t('Импорт кейса (JSON)', 'Import case (JSON)')}</div>
         <textarea
-          className="ds-textarea"
+          className="dg-textarea"
           data-case-input="import"
           rows={3}
           placeholder={t('Вставь JSON кейса (экспорт «JSON»)', 'Paste case JSON (from “JSON” export)')}
@@ -880,7 +907,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
         />
         <button
           type="button"
-          className="dl-btn dl-btn--soft"
+          className="dg-btn dg-btn--soft"
           data-case-action="import"
           onClick={runImport}
           disabled={!importText.trim()}

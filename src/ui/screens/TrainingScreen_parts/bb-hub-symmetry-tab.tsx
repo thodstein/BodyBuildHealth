@@ -8,9 +8,9 @@
  * Компонент без состояния: `state`/`setState` приходят пропсами.
  */
 import React from 'react';
+import { Icon } from '../../kit/Icon';
 import { measureDeltas, type MeasureSnapshot } from '../../../engines/bb/bb-symmetry.engine';
 import { BbNum } from './bb-hub-controls';
-import { ACCENT } from './training-ui';
 import type { BBState } from './BBDiagnosticsHub';
 
 export interface BbSymmetryTabProps {
@@ -33,51 +33,50 @@ export interface BbSymmetryTabProps {
 export const BbSymmetryTab: React.FC<BbSymmetryTabProps> = ({
   state, setState, symmetry, mcCallum, triadDev, measureHist, takeMeasureSnapshot, measNum, circRu,
 }) => (
-  <div className="dl-tabbody bb-lab-tab-symmetry">
-    <h3 className="dl-section-title">Пропорции — замеры (см) + лево/право + идеал Маккаллума</h3>
-    <div className="dl-callout">Пол/возраст/цикл — в <b>профиле</b> (здесь только сантиметры и дельты, без дублей).</div>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }} data-bb="circ-main">
+  <div className="bb-lab-tabbody bb-lab-tab-symmetry">
+    <div className="bb-lab-section-title" role="heading" aria-level={3}>Пропорции — замеры (см) + лево/право + идеал Маккаллума</div>
+    <div className="bb-lab-callout">Пол/возраст/цикл — в <b>профиле</b> (здесь только сантиметры и дельты, без дублей).</div>
+    <div className="bb-lab-grid bb-lab-grid--2 bb-lab-mb6" data-bb="circ-main">
       {[{ k: 'heightCm', ru: 'Рост, см' }, { k: 'weightKg', ru: 'Вес, кг' }, { k: 'chest', ru: 'Грудь, см' }, { k: 'waist', ru: 'Талия, см' }, { k: 'hips', ru: 'Бёдра, см' }, { k: 'shoulderWidth', ru: 'Плечи (ширина), см' }, { k: 'neck', ru: 'Шея, см' }].map(({ k, ru }) => (
         <BbNum key={k} label={ru} value={state.circ[k] || ''} onChange={(v) => setState(s => ({ ...s, circ: { ...s.circ, [k]: v } }))} placeholder="—" step={0.5} />
       ))}
     </div>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }} data-bb="circ-lr">
+    <div className="bb-lab-grid bb-lab-grid--2 bb-lab-mb6" data-bb="circ-lr">
       {[{ k: 'bicepL', ru: 'Бицепс левый, см' }, { k: 'bicepR', ru: 'Бицепс правый, см' }, { k: 'thighL', ru: 'Бедро левое, см' }, { k: 'thighR', ru: 'Бедро правое, см' }, { k: 'calfL', ru: 'Голень левая, см' }, { k: 'calfR', ru: 'Голень правая, см' }, { k: 'forearmL', ru: 'Предплечье левое, см' }, { k: 'forearmR', ru: 'Предплечье правое, см' }].map(({ k, ru }) => (
         <BbNum key={k} label={ru} value={state.circ[k] || ''} onChange={(v) => setState(s => ({ ...s, circ: { ...s.circ, [k]: v } }))} placeholder="—" step={0.5} />
       ))}
     </div>
     <div className="bb-lab-wrist-grid">
       <BbNum label="Запястье, см (Маккаллум)" value={state.wristCm} onChange={(v) => setState(s => ({ ...s, wristCm: v }))} placeholder="17,5" step={0.5} />
-      <span style={{ alignSelf: 'end' }}>{mcCallum && <span style={{ fontSize: 10, color: ACCENT }}>Маккаллум: грудь {mcCallum.chest} · биц {mcCallum.bicep} · икры {mcCallum.calf} · талия {mcCallum.waist}</span>}</span>
-      {triadDev != null && <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, background: triadDev >= 12 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: triadDev >= 12 ? 'var(--danger, #ef4444)' : 'var(--success, #22c55e)', alignSelf: 'end' }}>Триада шея=биц=икры Δ {triadDev}%</span>}
+      <span className="bb-lab-wrist-note">{mcCallum && <span className="bb-lab-micro" data-tone="accent">Маккаллум: грудь {mcCallum.chest} · биц {mcCallum.bicep} · икры {mcCallum.calf} · талия {mcCallum.waist}</span>}</span>
+      {triadDev != null && <span className="bb-lab-tag bb-lab-wrist-tag" data-tone={triadDev >= 12 ? 'danger' : 'ok'}>Триада шея=биц=икры Δ {triadDev}%</span>}
     </div>
-    <div className="dl-card bb-lab-sym-status" data-state={!symmetry.tested ? 'nodata' : symmetry.score < 70 ? 'low' : 'ok'}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: !symmetry.tested ? 'var(--text-soft, #94a3b8)' : symmetry.score < 70 ? 'var(--danger, #ef4444)' : 'var(--success, #22c55e)' }}>{symmetry.tested ? `Симметрия ${symmetry.score}/100` : 'Симметрия: нет замеров'}</div>
-      <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>{Object.entries(symmetry.ratios).map(([k, v]) => `${circRu(k)} ${typeof v === 'number' ? v.toFixed(2) : v}`).join(' · ') || '— замеры не введены'}</div>
-      <div style={{ fontSize: 10, color: !symmetry.tested ? 'var(--text-soft, #94a3b8)' : symmetry.score < 70 ? 'var(--danger, #ef4444)' : 'var(--text, #fff)', marginTop: 4 }}>{symmetry.issues.join(' · ') || (symmetry.tested ? 'Пропорции в норме' : 'Введи ≥2 обхвата — оценка пропорций появится после этого (сейчас 0 замеров, это не «норма»)')}</div>
+    <div className="bb-lab-card bb-lab-sym-status" data-state={!symmetry.tested ? 'nodata' : symmetry.score < 70 ? 'low' : 'ok'}>
+      <div className="bb-lab-block-title bb-lab-mb0" data-tone={!symmetry.tested ? 'faint' : symmetry.score < 70 ? 'danger' : 'ok'}>{symmetry.tested ? `Симметрия ${symmetry.score}/100` : 'Симметрия: нет замеров'}</div>
+      <div className="bb-lab-line">{Object.entries(symmetry.ratios).map(([k, v]) => `${circRu(k)} ${typeof v === 'number' ? v.toFixed(2) : v}`).join(' · ') || '— замеры не введены'}</div>
+      <div className="bb-lab-micro bb-lab-mt4" data-tone={!symmetry.tested ? 'faint' : symmetry.score < 70 ? 'danger' : undefined}>{symmetry.issues.join(' · ') || (symmetry.tested ? 'Пропорции в норме' : 'Введи ≥2 обхвата — оценка пропорций появится после этого (сейчас 0 замеров, это не «норма»)')}</div>
     </div>
-    <div className="dl-card bb-lab-sym-track">
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 11, color: 'var(--text, #fff)' }}>📸 Трекинг замеров</b>
-        <button onClick={takeMeasureSnapshot} data-bb="snapshot" className="dl-btn dl-btn--soft">Снимок сегодня</button>
-        <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>снимков: {measureHist.length} · перепроверка через ~4 нед</span>
+    <div className="bb-lab-card bb-lab-sym-track">
+      <div className="bb-lab-row bb-lab-mb6">
+        <b className="bb-lab-block-title bb-lab-mb0"><Icon name="camera" size={16} /> Трекинг замеров</b>
+        <button onClick={takeMeasureSnapshot} data-bb="snapshot" className="bb-lab-btn bb-lab-btn--soft">Снимок сегодня</button>
+        <span className="bb-lab-micro">снимков: {measureHist.length} · перепроверка через ~4 нед</span>
       </div>
-      {measureHist.length === 0 && <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Пока пусто — введи замеры и нажми «Снимок», дельты появятся здесь и в причинах (наследственность).</div>}
+      {measureHist.length === 0 && <div className="bb-lab-micro">Пока пусто — введи замеры и нажми «Снимок», дельты появятся здесь и в причинах (наследственность).</div>}
       {measureHist.length > 0 && (() => {
         const last = measureHist[measureHist.length - 1];
         const deltas = measureDeltas(last, measNum as any);
         const keys = Object.keys(deltas);
-        if (!keys.length) return <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Снимок {last.date} — введи новые замеры для дельты.</div>;
+        if (!keys.length) return <div className="bb-lab-micro">Снимок {last.date} — введи новые замеры для дельты.</div>;
         return (
           <div>
-            <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginBottom: 4 }}>vs {last.date}:</div>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <div className="bb-lab-micro bb-lab-mb4">vs {last.date}:</div>
+            <div className="bb-lab-chips">
               {keys.map((k) => {
                 const d = deltas[k];
                 const goodUp = k !== 'waist';
                 const good = d.deltaPct === 0 ? null : (d.deltaPct > 0) === goodUp;
-                const col = good == null ? 'var(--text, #fff)' : good ? 'var(--success, #22c55e)' : 'var(--warning, #f59e0b)';
-                return <span key={k} style={{ fontSize: 10, padding: '2px 7px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: col }}>{circRu(k)} {d.from}→{d.to} ({d.deltaPct > 0 ? '+' : ''}{d.deltaPct}%)</span>;
+                return <span key={k} className="bb-lab-tag" data-tone={good == null ? undefined : good ? 'ok' : 'warn'}>{circRu(k)} {d.from}→{d.to} ({d.deltaPct > 0 ? '+' : ''}{d.deltaPct}%)</span>;
               })}
             </div>
           </div>

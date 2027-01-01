@@ -55,7 +55,8 @@ import {
   AdSwitch,
 } from './arm-design-system';
 import './arm-diag-lab.css';
-import { TAB_DEFS } from './arm-hub-shared';
+import { Icon } from '../../kit/Icon';
+import { TAB_DEFS, armL, stripHubEmoji } from './arm-hub-shared';
 import type { HubTab, TiqBout } from './arm-hub-shared';
 import { HubHead, HubOutput, HubP0Panel, HubAction, HubActionBar, HubTabNext, HubScenarios } from './arm-hub-panels';
 import { HubGripTab, HubWristTab } from './arm-hub-tabs1';
@@ -168,7 +169,7 @@ import {
   type ArmWearableDaily,
 } from '../../../engines/arm/arm-wearable.engine';
 import { WEARABLE_UPDATED_EVENT, saveWearableDaily } from '../../../core/health-telemetry-bridge';
-import { armL, useArmLang } from '../../../data/arm-i18n';
+import { useArmLang } from '../../../data/arm-i18n';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -598,10 +599,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     setToast(consentLostMsg);
     setTimeout(() => setToast(''), 3000);
   };
-  // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
+  // Паритет с ТА/стронгом: звёздочка — предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
-    // ⭐-предпочтение — тоже health-данные: читаем только при явном согласии.
+    // предпочтение (звёздочка) — тоже health-данные: читаем только при явном согласии.
     if (!armConsentGranted()) return {};
     try {
       const raw = localStorage.getItem('he_arm_preferred_corr_v1');
@@ -931,7 +932,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     // в state и «воскреснуть» при следующем сохранении после повторного согласия.
     setHealthEpoch((x) => x + 1);
     resetHealthInMemory();
-    setToast(armL('🗑 Сохранённые замеры удалены — согласие отозвано'));
+    setToast(armL('Сохранённые замеры удалены — согласие отозвано'));
     setTimeout(() => setToast(''), 3000);
   };
   // Маркер согласия — источник истины: внешний отзыв/выдача (другой хаб/вкладка)
@@ -2317,7 +2318,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     vbt,
   ]);
 
-  // ⭐-предпочтение первым в порядке точки (идёт в rankedIds инъекции и preferredExerciseIds моста)
+  // предпочтение (звёздочка) первым в порядке точки (идёт в rankedIds инъекции и preferredExerciseIds моста)
   const orderedTopFor = (wp: string): any[] => {
     const top = ((armTop3P0 as any)?.[wp] || []) as any[];
     const pref = armPrefCorr[wp];
@@ -2542,7 +2543,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     }
     setInjectMsg(
       armL(
-        `✓ Вставлено коррекций: ${injected} (нед: ${(plan.weeks || []).length})${gatedSide ? armL(' · 🔴 side gated: только ремень/изометрия') : ''}`,
+        `Вставлено коррекций: ${injected} (нед: ${(plan.weeks || []).length})${gatedSide ? armL(' · side gated: только ремень/изометрия') : ''}`,
       ),
     );
     setTimeout(() => setInjectMsg(''), 3000);
@@ -2592,12 +2593,12 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         // 1-шагового снимка нет — откат по последнему снимку журнала.
         const hist = loadArmPlanHistory();
         if (!hist.length) {
-          setInjectMsg(armL('⚠ Не удалось восстановить план: снимков нет'));
+          setInjectMsg(armL('Не удалось восстановить план: снимков нет'));
           setTimeout(() => setInjectMsg(''), 2500);
           return;
         }
         if (!restoreArmPlanHistory(hist.length - 1)) {
-          setInjectMsg(armL('⚠ Не удалось записать план (хранилище недоступно/переполнено)'));
+          setInjectMsg(armL('Не удалось записать план (хранилище недоступно/переполнено)'));
           setTimeout(() => setInjectMsg(''), 2500);
           return;
         }
@@ -2608,7 +2609,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       ok = false;
     }
     if (!ok) {
-      setInjectMsg(armL('⚠ Не удалось записать план (хранилище недоступно/переполнено)'));
+      setInjectMsg(armL('Не удалось записать план (хранилище недоступно/переполнено)'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2628,7 +2629,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const handleRollbackHistoryP0 = (idx: number) => {
     const restored = restoreArmPlanHistory(idx);
     if (!restored) {
-      setInjectMsg(armL('⚠ Не удалось восстановить снимок плана'));
+      setInjectMsg(armL('Не удалось восстановить снимок плана'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2828,10 +2829,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         buildArmDiagnosticsHtml(exportDataP0() as any),
         'text/html;charset=utf-8',
       );
-      setInjectMsg(shareOutcomeLabel(o));
+      setInjectMsg(stripHubEmoji(shareOutcomeLabel(o)));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg(armL('⚠ HTML не собран — проверь замеры'));
+      setInjectMsg(armL('HTML не собран — проверь замеры'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -2843,10 +2844,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         `arm-diagnostics-${localIsoDate()}.csv`,
         buildArmDiagnosticsCsv(exportDataP0() as any),
       );
-      setInjectMsg(shareOutcomeLabel(o));
+      setInjectMsg(stripHubEmoji(shareOutcomeLabel(o)));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg(armL('⚠ CSV не собран — проверь замеры'));
+      setInjectMsg(armL('CSV не собран — проверь замеры'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -2856,13 +2857,13 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     if (!requireConsent()) return;
     try {
       if (!armPlan) {
-        setInjectMsg(armL('⚠ Нет арм-плана — сначала собери в Арм-конструкторе'));
+        setInjectMsg(armL('Нет арм-плана — сначала собери в Арм-конструкторе'));
         setTimeout(() => setInjectMsg(''), 2500);
         return;
       }
       const reasons = armPlanExportBlockReasons(armPlan as any);
       if (reasons.length > 0) {
-        setInjectMsg(armL(`⛔ Экспорт заблокирован: ${reasons.join(' · ')}`));
+        setInjectMsg(armL(`Экспорт заблокирован: ${reasons.join(' · ')}`));
         setTimeout(() => setInjectMsg(''), 3500);
         return;
       }
@@ -2887,10 +2888,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       const planStartIso = /^\d{4}-\d{2}-\d{2}$/.test(planStartRaw) ? planStartRaw : undefined;
       const ics = buildArmIcs(armPlan as any, planStartIso);
       const o = await saveTextFileApk(`arm-plan-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8');
-      setInjectMsg(shareOutcomeLabel(o));
+      setInjectMsg(stripHubEmoji(shareOutcomeLabel(o)));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg(armL('⚠ Не удалось создать календарь .ics'));
+      setInjectMsg(armL('Не удалось создать календарь .ics'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -2904,7 +2905,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         buildArmDiagnosticsHtml(exportDataP0() as any),
         `arm-diagnostics-${localIsoDate()}.html`,
       );
-      setInjectMsg(shareOutcomeLabel(o));
+      setInjectMsg(stripHubEmoji(shareOutcomeLabel(o)));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
       /* noop */
@@ -2923,7 +2924,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       ],
     };
     // Аудит 2026-11: при реальном плане гвард humerus считается по нему, а не по 2-недельному
-    // макету — иначе «✓ Нет риска» мог противоречить реальному guardsP0.
+    // макету — иначе «Нет риска» мог противоречить реальному guardsP0.
     const hasRealPlan = !!armPlan;
     const mockWristPlan: any = {
       weeks: [
@@ -3146,7 +3147,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       asymmetry: report.asymmetryPct,
       info: report.info,
       weakCauses: armCausesP0 as any,
-      // ⭐ первым — мост ставит предпочитаемое упражнение первым (preferredExerciseIds)
+      // звёздочка первой — мост ставит предпочитаемое упражнение первым (preferredExerciseIds)
       topByPoint: (weakPoints && weakPoints.length ? orderedTopByPointFor(weakPoints) : armTop3P0) as any,
       spec: armSpecP0 as any,
       mobilityFails: armMobility.fails,
@@ -3298,7 +3299,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       : toApply.map((g: any) => armL(ARM_MUSCLE_RU[g as any] || g)).join(', ');
     setToast(
       armL(
-        `✓ Применено в Арм-конструктор: ${label} ${
+        `Применено в Арм-конструктор: ${label} ${
           hasPoints
             ? `(${armCount((diag as any).biomechCards?.length || 0, RU_CORRECTIONS, /(коррекция|коррекции|коррекций)/)})`
             : ''
@@ -3344,7 +3345,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     setForceHistoryTick((x) => x + 1);
     setToast(
       armL(
-        `✓ Сохранено ${armCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'], /(проба|пробы|проб)/)} в историю (avg/max/min график)`,
+        `Сохранено ${armCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'], /(проба|пробы|проб)/)} в историю (avg/max/min график)`,
       ),
     );
     setTimeout(() => setToast(''), 2500);
@@ -3531,7 +3532,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     const source = res.daily.source || '—';
     const msg = armL(`Импортировано: дней ${days} · дата ${date} · источник ${source}`);
     setWearableImportMsg({ tone: 'ok', text: msg });
-    setToast(`⌚ ${msg}`);
+    setToast(msg);
     setTimeout(() => setToast(''), 3000);
   };
 
@@ -3556,10 +3557,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     const s = applyArmMobilityToProfile(armMobility.restrictions);
     setMobMsg(
       s === 'OK'
-        ? armL('✓ Мобильность → профиль')
+        ? armL('Мобильность → профиль')
         : s === 'NO_CONSENT'
           ? armL('Мобильность не записана: включите согласие ARM')
-          : armL('⚠ Мобильность не сохранена (ошибка хранилища)'),
+          : armL('Мобильность не сохранена (ошибка хранилища)'),
     );
     setTimeout(() => setMobMsg(''), 2500);
   };
@@ -3782,21 +3783,21 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       <HubHead H={H} />
 
       {/* 1b — согласие: тестовые замеры хранятся на устройстве только после явного согласия */}
-      <div className="dl-callout arm-consent-card">
+      <div className="arm-callout arm-consent-card">
         <div data-arm="arm-consent" data-on={consentOn ? 'true' : 'false'}>
-          <div style={{ fontSize: 12, lineHeight: 1.45 }}>
+          <div className="arm-consent-text">
             {consentOn
-              ? armL('🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.')
+              ? armL('Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.')
               : armL(
                   'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.',
                 )}
           </div>
           {!consentOn && hasArmConsentRefusal() && (
-            <div data-arm="arm-consent-refusal-note" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
+            <div data-arm="arm-consent-refusal-note" className="arm-consent-note">
               {armL('Старые скрытые замеры будут удалены при включении согласия')}
             </div>
           )}
-          <div className="ad-chips" style={{ marginTop: 8 }}>
+          <div className="ad-chips arm-mt-8">
             <AdChip
               active={consentOn}
               tone={consentOn ? 'green' : undefined}
@@ -3804,7 +3805,14 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               aria-label={armL('Согласие на хранение замеров')}
               onClick={() => changeConsent(!consentOn)}
             >
-              {consentOn ? armL('✓ Согласие дано — выключить') : armL('Дать согласие на локальное хранение')}
+              {consentOn ? (
+                <>
+                  <Icon name="checkCircle" size={14} />
+                  {armL('Согласие дано — выключить')}
+                </>
+              ) : (
+                armL('Дать согласие на локальное хранение')
+              )}
             </AdChip>
             {consentOn && (
               <AdBtn
@@ -3824,7 +3832,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       <AdCard>
         <div className="ad-hub-tabbar" data-arm="hub-tabbar">
           <AdSteps
-            steps={TAB_DEFS.map((t) => ({ id: t.id, label: `${t.icon} ${armL(t.label)}` }))}
+            steps={TAB_DEFS.map((t) => ({ id: t.id, label: armL(t.label) }))}
             active={tab}
             onSelect={(id) => setTab(id as HubTab)}
             hook="hub-tabs"
@@ -3852,7 +3860,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
 
           {tab === 'recovery' && <HubRecoveryTab H={H} />}
           {tab === 'recovery' && (
-            <div style={{ marginTop: 8 }} data-arm="ortho-screen">
+            <div className="arm-mt-8" data-arm="ortho-screen">
               <OrthoScreenCard compact />
             </div>
           )}
@@ -3862,13 +3870,13 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         <HubTabNext H={H} />
       </AdCard>
 
-      {/* 3 — итог и применение: сводка + P0 + сценарии + мост (в ТА это блок «📦 Что уедет» + нижний ряд) */}
+      {/* 3 — итог и применение: сводка + P0 + сценарии + мост (в ТА это блок «Что уедет» + нижний ряд) */}
       <AdCard>
         <HubOutput H={H} />
         <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
         <AdSec
           key={`plan-history-${planHistory.length ? 'has' : 'empty'}`}
-          title={armL('🗂 Журнал плана')}
+          title={armL('Журнал плана')}
           hook="plan-history"
           collapsible
           defaultOpen={planHistory.length > 0}
@@ -3884,19 +3892,8 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 .map((raw, idx) => ({ raw, idx }))
                 .reverse()
                 .map(({ raw, idx }, pos) => (
-                  <div
-                    key={idx}
-                    data-arm="plan-history-entry"
-                    data-index={idx}
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div className="ad-muted" style={{ fontSize: 11 }}>
+                  <div key={idx} data-arm="plan-history-entry" data-index={idx} className="arm-history-row">
+                    <div className="ad-muted arm-fs-11">
                       <b>
                         {armL('Снимок')} {idx + 1}
                       </b>{' '}
@@ -3924,7 +3921,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1c — что делать дальше: приоритетная цепочка шагов из данных диагностики */}
       <AdCard>
         <div data-arm="hub-next-actions">
-          <div className="ad-sec-t">{armL('🧭 Что делать дальше')}</div>
+          <div className="ad-sec-t">{armL('Что делать дальше')}</div>
           {nextSummary.length > 0 && (
             <div className="ad-muted" data-arm="hub-next-actions-summary">
               {armL(nextSummary[0])}
@@ -3948,7 +3945,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 data-arm="next-action"
                 data-action-id={a.id}
                 data-severity={a.severity}
-                style={{ marginTop: 6 }}
+                className="arm-mt-6"
               >
                 <AdBanner tone={tone}>
                   <div>
@@ -3977,7 +3974,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1d — рекомендации ARM: приоритетная сводка из сигналов хаба (wave 9) */}
       <AdCard>
         <AdSec
-          title={armL('📋 Рекомендации ARM')}
+          title={armL('Рекомендации ARM')}
           hook="recommendations"
           collapsible
           defaultOpen={false}
@@ -4007,10 +4004,8 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 </div>
               )}
               {recommendations.sections.map((sec) => (
-                <div key={sec.id} data-arm="rec-section" data-section={sec.id} style={{ marginTop: 8 }}>
-                  <div className="ad-sec-t" style={{ fontSize: 11 }}>
-                    {armL(sec.title)}
-                  </div>
+                <div key={sec.id} data-arm="rec-section" data-section={sec.id} className="arm-mt-8">
+                  <div className="ad-sec-t arm-fs-11">{armL(sec.title)}</div>
                   {sec.items.map((item) => {
                     const tone = item.severity === 'stop' ? 'bad' : item.severity === 'warn' ? 'warn' : 'info';
                     return (
@@ -4021,7 +4016,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                         data-section={item.section}
                         data-severity={item.severity}
                         data-priority={item.priority}
-                        style={{ marginTop: 6 }}
+                        className="arm-mt-6"
                       >
                         <AdBanner tone={tone}>
                           <div>{armL(item.text)}</div>
@@ -4042,7 +4037,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1e — носимые (HRV/сон): health-данные, только при явном согласии ARM (wave 10) */}
       <AdCard>
         <AdSec
-          title={armL('⌚ Носимые (HRV/сон)')}
+          title={armL('Носимые (HRV/сон)')}
           hook="wearable"
           collapsible
           defaultOpen={false}
@@ -4082,24 +4077,19 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                     ))}
                   </div>
                   {armWearableInfo.freshness === 'stale' && (
-                    <div style={{ marginTop: 8 }}>
+                    <div className="arm-mt-8">
                       <AdBanner tone="warn" hook="wearable-stale">
                         <div>{armL(ARM_WEARABLE_STALE_NOTE)}</div>
                       </AdBanner>
                     </div>
                   )}
-                  <div className="ad-muted" data-arm="wearable-note" style={{ marginTop: 6 }}>
+                  <div className="ad-muted arm-mt-6" data-arm="wearable-note">
                     {armL(armWearableInfo.note)}
                   </div>
                 </>
               )}
-              <div
-                data-arm="wearable-import"
-                style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--ad-edge2)' }}
-              >
-                <div className="ad-sec-t" style={{ fontSize: 11 }}>
-                  {armL('📥 Импорт')}
-                </div>
+              <div data-arm="wearable-import" className="arm-wearable-import">
+                <div className="ad-sec-t arm-fs-11">{armL('Импорт')}</div>
                 <AdField label={armL('CSV или JSON носимого (date,hrv,rhr,sleep,steps)')}>
                   <textarea
                     className="ad-mono"
@@ -4111,19 +4101,19 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                     placeholder="date,hrv,rhr,sleep,steps / JSON Garmin·Apple Health·Oura·Whoop"
                   />
                 </AdField>
-                <div style={{ marginTop: 6 }}>
+                <div className="arm-mt-6">
                   <AdBtn data-arm="wearable-import-btn" onClick={importArmWearableText}>
-                    {armL('⌚ Импортировать носимые')}
+                    {armL('Импортировать носимые')}
                   </AdBtn>
                 </div>
                 {wearableImportMsg && (
-                  <div style={{ marginTop: 6 }}>
+                  <div className="arm-mt-6">
                     <AdBanner tone={wearableImportMsg.tone} hook="wearable-import-result">
                       {wearableImportMsg.text}
                     </AdBanner>
                   </div>
                 )}
-                <div className="ad-muted" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
+                <div className="ad-muted arm-note-sm">
                   {armL(
                     'Данные носимого — общий локальный ключ ARM и ББ; импорт и показ в ARM — только при согласии ARM (ББ читает тот же ключ по своим правилам)',
                   )}
@@ -4137,7 +4127,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1f — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
       <AdCard>
         <AdSec
-          title={armL('🩹 Болевой монитор 24/48ч')}
+          title={armL('Болевой монитор 24/48ч')}
           hook="pain-monitor"
           collapsible
           defaultOpen={false}
@@ -4149,7 +4139,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               : '—'
           }
         >
-          <div className="ad-muted" style={{ marginBottom: 8 }}>
+          <div className="ad-muted arm-mb-8">
             {armL(
               'Боль до / во время / на следующее утро (0–10). Практика/эвристика, не диагноз; при острой боли — к врачу.',
             )}
@@ -4192,7 +4182,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               />
             </AdField>
           </AdGrid>
-          <div className="ad-row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="ad-row arm-row-wrap arm-mt-8">
             <div className="ad-chips" role="group" aria-label={armL('День замера')}>
               <AdChip
                 active={pmDay === 'training'}
@@ -4209,7 +4199,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
             <AdSwitch checked={pmSharp} onChange={setPmSharp} label={armL('Резкая боль')} />
           </div>
           {painMonitor ? (
-            <div style={{ marginTop: 8 }}>
+            <div className="arm-mt-8">
               <AdBanner
                 tone={
                   painMonitor.verdict === 'ok'
@@ -4244,20 +4234,18 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                       ? armL(`Можно тренироваться: да · ${painMonitor.nextStep}`)
                       : armL(`Можно тренироваться: нет · ${painMonitor.nextStep}`)}
                 </div>
-                <ul data-arm="pain-monitor-reasons" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                <ul data-arm="pain-monitor-reasons" className="arm-pain-reasons">
                   {painMonitor.reasons.map((r, i) => (
-                    <li key={i} className="ad-muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
+                    <li key={i} className="ad-muted arm-li-sm">
                       {armL(r)}
                     </li>
                   ))}
                 </ul>
-                <div className="ad-muted" style={{ marginTop: 4 }}>
-                  {armPainNoteText(painMonitor, lang)}
-                </div>
+                <div className="ad-muted arm-mt-4">{armPainNoteText(painMonitor, lang)}</div>
               </AdBanner>
             </div>
           ) : null}
-          <div className="ad-tip" data-arm="pain-monitor-disclaimer" style={{ marginTop: 6 }}>
+          <div className="ad-tip arm-mt-6" data-arm="pain-monitor-disclaimer">
             {armL(ARM_PAIN_MONITOR_DISCLAIMER)}
           </div>
         </AdSec>

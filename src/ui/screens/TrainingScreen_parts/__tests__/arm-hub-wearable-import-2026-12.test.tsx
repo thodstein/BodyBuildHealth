@@ -64,7 +64,7 @@ describe('ArmDiagnosticsHub: wave 11 — импорт носимого (CSV/JSON
     expect(ta).not.toBeNull();
     expect(ta!.getAttribute('aria-label')).toBe('Импорт данных носимого (CSV или JSON)');
     expect(btn).not.toBeNull();
-    expect(btn!.textContent).toContain('⌚ Импортировать носимые');
+    expect(btn!.textContent).toContain('Импортировать носимые');
 
     fireEvent.click(btn!);
     expect(importResult()).not.toBeNull();

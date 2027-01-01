@@ -99,7 +99,7 @@ export type BBState = {
   poseResults: { front: BbPoseSummary | null; side: BbPoseSummary | null };
   /** Перенос в OHS — отдельно по ракурсу: у каждого свой патч и своя кнопка. */
   poseApplied: { front: boolean; side: boolean };
-  /** Выбранное пользователем упражнение коррекции по зоне (⭐ = id записи библиотеки коррекций).
+  /** Выбранное пользователем упражнение коррекции по зоне (id записи библиотеки коррекций).
    *  Единственный источник выбора: карточка/экспорт/вставка/мост читают тот же мемо. */
   prefCorr: Record<string, string>;
 };
@@ -151,12 +151,12 @@ export const DEFAULT_STATE: BBState = {
 };
 
 export const TAB_DEFS: Array<{ id: BBTab; label: string; icon: string; desc: string }> = [
-  { id: 'weak', label: 'Слабые', icon: '🎯', desc: 'зоны 1–2 + причина + топ-3' },
-  { id: 'screening', label: 'Скрининг', icon: '🦿', desc: 'присед-тест + драйвер + 1 нога' },
-  { id: 'exercise', label: 'Разбор', icon: '🏋️', desc: 'упражнение + техника + замена' },
-  { id: 'stimulus', label: 'Стимул-карта', icon: '🎯', desc: 'SFR + длина + углы + читинг' },
-  { id: 'symmetry', label: 'Пропорции', icon: '⚖️', desc: 'замеры + лево/право + дельты' },
-  { id: 'volume', label: 'Объём · Recovery', icon: '📐', desc: 'ACWR + MRV + ограничитель' },
+  { id: 'weak', label: 'Слабые', icon: 'target', desc: 'зоны 1–2 + причина + топ-3' },
+  { id: 'screening', label: 'Скрининг', icon: 'scan', desc: 'присед-тест + драйвер + 1 нога' },
+  { id: 'exercise', label: 'Разбор', icon: 'dumbbell', desc: 'упражнение + техника + замена' },
+  { id: 'stimulus', label: 'Стимул-карта', icon: 'zap', desc: 'SFR + длина + углы + читинг' },
+  { id: 'symmetry', label: 'Пропорции', icon: 'ruler', desc: 'замеры + лево/право + дельты' },
+  { id: 'volume', label: 'Объём · Recovery', icon: 'layers', desc: 'ACWR + MRV + ограничитель' },
 ];
 
 /** Движения LVP-калибровки: один источник для селекта и для подписи рабочего коридора. */

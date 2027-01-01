@@ -7,6 +7,10 @@ import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine'
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { ARM_MATCH_PHASE_RU } from '../../../engines/arm/arm-match-phases.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import type { IconName } from '../../kit/Icon';
+import { armLocalize, getArmLang } from '../../../data/arm-i18n';
+import ARM_EN from '../../../data/arm-i18n/en';
+import ARM_ES from '../../../data/arm-i18n/es';
 
 export type HubTab = 'grip' | 'wrist' | 'pressure' | 'strength' | 'recovery' | 'correction';
 
@@ -30,13 +34,13 @@ export const LEVEL_OPTS = [
   { id: 'enhanced', label: 'На курсе' },
 ];
 
-export const TAB_DEFS: Array<{ id: HubTab; label: string; icon: string; desc: string }> = [
-  { id: 'grip', label: 'Хват', icon: '✊', desc: 'RT/Axle/Pinch + нормативы IronMind' },
-  { id: 'strength', label: 'Сила', icon: '⚡', desc: 'F/t F100/F500 + асимметрия + бенчмарки' },
-  { id: 'wrist', label: 'Кисть/Ротация', icon: '🤚', desc: '12 мёртвых точек + РУ/РА + VBT' },
-  { id: 'pressure', label: 'Давление', icon: '💥', desc: 'Боковое/тяга + плечо + стол 3/2/1' },
-  { id: 'recovery', label: 'Сухожилие/Восстановление', icon: '🛡️', desc: 'Сухожилие + ACWR + усталость' },
-  { id: 'correction', label: 'Коррекция', icon: '🛠️', desc: 'Точка → причина → топ-3 → доза → вставка' },
+export const TAB_DEFS: Array<{ id: HubTab; label: string; icon: IconName; desc: string }> = [
+  { id: 'grip', label: 'Хват', icon: 'dumbbell', desc: 'RT/Axle/Pinch + нормативы IronMind' },
+  { id: 'strength', label: 'Сила', icon: 'zap', desc: 'F/t F100/F500 + асимметрия + бенчмарки' },
+  { id: 'wrist', label: 'Кисть/Ротация', icon: 'move', desc: '12 мёртвых точек + РУ/РА + VBT' },
+  { id: 'pressure', label: 'Давление', icon: 'target', desc: 'Боковое/тяга + плечо + стол 3/2/1' },
+  { id: 'recovery', label: 'Сухожилие/Восстановление', icon: 'shield', desc: 'Сухожилие + ACWR + усталость' },
+  { id: 'correction', label: 'Коррекция', icon: 'edit', desc: 'Точка → причина → топ-3 → доза → вставка' },
 ];
 
 export const WEAK_GROUPS: Array<{ title: string; points: ArmWeakPoint[] }> = [
@@ -288,4 +292,107 @@ const ARM_EX_NAME_BY_ID: Record<string, string> = Object.fromEntries(ARM_EXERCIS
 export function armExerciseRu(id: unknown): string {
   const key = String(id ?? '');
   return ARM_EX_NAME_BY_ID[key] || key;
+}
+
+/* ─── Emoji-free UI + совместимость со словарями ARM (ключи словарей ещё с эмодзи) ─── */
+
+const HUB_EMOJI_ANY = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{2139}\u{FE0F}]/u;
+const HUB_EMOJI_ALL = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{2139}\u{FE0F}]/gu;
+const CYRILLIC_RE = /[\u0400-\u04FF]/;
+
+/** Нормализация строки для поиска в словаре: без эмодзи, пробелы/кавычки/скобки схлопнуты. */
+function hubNormKey(s: string): string {
+  return s
+    .replace(HUB_EMOJI_ALL, '')
+    .replace(/«\s+/g, '«')
+    .replace(/\s+»/g, '»')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .trim();
+}
+
+/** Убрать эмодзи из готового перевода (значения словарей местами ещё с ними). */
+function hubCleanOut(s: string): string {
+  if (!HUB_EMOJI_ANY.test(s)) return s;
+  return s
+    .replace(HUB_EMOJI_ALL, '')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^ +/, '')
+    .replace(/ +$/, '');
+}
+
+type HubNormIndex = { exact: Map<string, string>; patterns: Array<{ re: RegExp; out: string; len: number }> };
+const hubIndexCache: { en: HubNormIndex | null; es: HubNormIndex | null } = { en: null, es: null };
+
+function hubEscapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hubNormIndex(lang: 'en' | 'es'): HubNormIndex {
+  const cached = hubIndexCache[lang];
+  if (cached) return cached;
+  const dict: Record<string, string> = lang === 'en' ? ARM_EN : ARM_ES;
+  const exact = new Map<string, string>();
+  const patterns: Array<{ re: RegExp; out: string; len: number }> = [];
+  for (const [k, v] of Object.entries(dict)) {
+    if (!HUB_EMOJI_ANY.test(k)) continue;
+    const nk = hubNormKey(k);
+    if (!nk) continue;
+    if (/\{\d+\}/.test(k)) {
+      const parts = nk.split(/\{\d+\}/g).map(hubEscapeRe);
+      try {
+        patterns.push({ re: new RegExp('^' + parts.join('(.+?)') + '$', 's'), out: hubNormKey(v), len: nk.length });
+      } catch {
+        /* некорректный шаблон пропускаем */
+      }
+      continue;
+    }
+    if (!exact.has(nk)) exact.set(nk, hubNormKey(v));
+  }
+  patterns.sort((a, b) => b.len - a.len);
+  const idx = { exact, patterns };
+  hubIndexCache[lang] = idx;
+  return idx;
+}
+
+function hubNormLookup(lang: 'en' | 'es', ru: string): string | undefined {
+  const nk = hubNormKey(ru);
+  if (!nk) return undefined;
+  const idx = hubNormIndex(lang);
+  const exact = idx.exact.get(nk);
+  if (exact != null) return exact;
+  for (const p of idx.patterns) {
+    const m = p.re.exec(nk);
+    if (!m) continue;
+    return p.out.replace(/\{(\d+)\}/g, (_all, i: string) => m[Number(i) + 1] ?? '');
+  }
+  return undefined;
+}
+
+/** Убрать эмодзи из внешней строки (напр. shareOutcomeLabel из core/apk-share). */
+export function stripHubEmoji(text: string): string {
+  return hubCleanOut(text);
+}
+
+/** Успешный итог инъекции/экспорта для тона баннера (сообщения без эмодзи). */
+export const ARM_INJECT_OK_RE = /^(?:↩|Вставлено|Применено|Отправлено|Сохранено|Скопировано)/;
+
+/**
+ * armL для UI хаба ARM: прямой словарь → фолбэк по ключам, где сняты эмодзи
+ * (словари data/arm-i18n пока хранят ключи с эмодзи), с очисткой эмодзи в ответе.
+ */
+export function armL(ru: string, en?: string): string {
+  const lang = getArmLang();
+  if (lang === 'ru') return ru;
+  const direct = armLocalize(lang, ru, en);
+  // Полный перевод (без остатков кириллицы) — как есть.
+  if (direct !== ru && !CYRILLIC_RE.test(direct)) return hubCleanOut(direct);
+  // Прямого ключа нет или шаблон словаря перевёл частично — ищем ключ без эмодзи.
+  const hit = hubNormLookup(lang, ru) ?? (lang === 'es' ? hubNormLookup('en', ru) : undefined);
+  if (hit != null) return hubCleanOut(hit);
+  return hubCleanOut(direct);
 }

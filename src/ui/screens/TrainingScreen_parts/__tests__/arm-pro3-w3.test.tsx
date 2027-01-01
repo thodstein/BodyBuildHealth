@@ -14,10 +14,12 @@ describe('PRO-3 W3 UI: наука', () => {
       ) as HTMLButtonElement;
     expect(axisChip().textContent).toContain('? Ось цела');
     fireEvent.click(axisChip());
-    expect(axisChip().textContent).toContain('✓ Ось цела');
+    expect(axisChip().textContent).toContain('Ось цела');
+    expect(axisChip().querySelector('[data-lx-icon="check"]')).toBeTruthy();
     expect(document.body.textContent).not.toContain('broken arm position');
     fireEvent.click(axisChip());
-    expect(axisChip().textContent).toContain('✗ Ось цела');
+    expect(axisChip().textContent).toContain('Ось цела');
+    expect(axisChip().querySelector('[data-lx-icon="x"]')).toBeTruthy();
     expect(document.body.textContent).toContain('broken arm position');
   });
   it('P9+P10: RFD-подпись, эвристики, дриллы старта/лямок, формат best-of-5', () => {

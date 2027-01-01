@@ -156,7 +156,7 @@ describe('ArmDiagnosticsHub: wave 9 — «📋 Рекомендации ARM»', 
     render(<ArmDiagnosticsHub />);
     const c = card();
     expect(c).not.toBeNull();
-    expect(c!.textContent).toContain('📋 Рекомендации ARM');
+    expect(c!.textContent).toContain('Рекомендации ARM');
     const head = c!.querySelector('.ad-sec-head') as HTMLButtonElement;
     expect(head).not.toBeNull();
     expect(head.getAttribute('aria-expanded')).toBe('false');

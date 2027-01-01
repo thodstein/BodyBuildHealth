@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { WLDiagnosticsHub } from '../WLDiagnosticsHub';
+
+const wlCss = (): string =>
+  fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'wl-diag-lab.css'), 'utf-8');
 
 beforeEach(() => { localStorage.clear(); });
 
@@ -48,19 +53,22 @@ describe('WLDiagnosticsHub APK UI', () => {
   it('кнопки 44px+: табы, слабые фазы, выдача', async () => {
     const { container } = render(<WLDiagnosticsHub />);
     const tabs = container.querySelectorAll('[data-wl="tab"]');
-    expect(tabs.length).toBe(8); // V5: 7 + 🛠️ Коррекция (C2)
+    expect(tabs.length).toBe(8); // V5: 7 + Коррекция (C2)
     tabs.forEach(b => {
-      const h = (b as HTMLElement).style.minHeight;
-      expect(parseInt(h, 10)).toBeGreaterThanOrEqual(44);
+      expect((b as HTMLElement).classList.contains('wl-tab')).toBe(true);
     });
+    const css = wlCss();
+    expect(css).toMatch(/\.wl-tab \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.wl-btn \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.wl-pill \{[^}]*min-height: 44px/);
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(await screen.findByText(/Рывок: отрыв/));
     const weak = container.querySelector('[data-wl="weak"]') as HTMLElement;
-    expect(parseInt(weak.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    expect(weak.classList.contains('wl-pill')).toBe(true);
     for (const hook of ['apply', 'apply-bottom', 'export-html', 'print', 'export-csv']) {
       const el = container.querySelector(`[data-wl="${hook}"]`) as HTMLElement;
-      expect(el).toBeTruthy();
-      expect(parseInt(el.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(el, hook).toBeTruthy();
+      expect(el.classList.contains('wl-btn'), hook).toBe(true);
     }
   });
   it('инпуты 16px/44px — без iOS-зума, серого текста нет', async () => {
@@ -68,12 +76,12 @@ describe('WLDiagnosticsHub APK UI', () => {
     // открываем слабую фазу — появляется спец-блок с недельными инпутами
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(await screen.findByText(/Рывок: отрыв/));
-    const inputs = Array.from(container.querySelectorAll('input')) as HTMLElement[];
-    expect(inputs.length).toBeGreaterThan(5);
-    inputs.forEach(i => {
-      expect(parseInt(i.style.fontSize, 10)).toBeGreaterThanOrEqual(16);
-      expect(parseInt(i.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
-    });
+    const wlInputs = Array.from(container.querySelectorAll('input.wl-input')) as HTMLElement[];
+    expect(wlInputs.length).toBeGreaterThan(5);
+    const css = wlCss();
+    expect(css).toMatch(/\.wl-input \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.wl-input \{[^}]*font-size: 16px/);
+    expect(container.querySelectorAll('input').length).toBe(wlInputs.length);
     // ни одного inline color: DIM / var(--text-dim) в хабе
     const html = container.innerHTML;
     expect(html).not.toContain('var(--text-dim');

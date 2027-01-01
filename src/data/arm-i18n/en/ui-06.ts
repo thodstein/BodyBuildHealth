@@ -613,6 +613,11 @@ const DICT: Record<string, string> = {
   проблема: 'problem',
   'Выбрано в 3D': 'Picked in 3D',
   'Особенности раздела': 'Section features',
+  "🧊 Скрыть 3D-мышцы хвата": "🧊 Hide 3D grip muscles",
+  "🧊 3D-визуализатор мышц хвата": "🧊 3D grip muscle visualizer",
+  "🧬 3D-разбор упражнения": "🧬 3D exercise breakdown",
+  "Загрузка 3D-визуализатора мышц хвата…": "Loading 3D grip muscle visualizer…",
+  "АРМЛИФТИНГ · 3D-ХВАТ": "ARMLIFTING · 3D GRIP",
 };
 
 export default DICT;

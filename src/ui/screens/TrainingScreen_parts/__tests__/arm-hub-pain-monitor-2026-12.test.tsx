@@ -26,7 +26,7 @@ describe('ArmDiagnosticsHub: wave 7 — болевой монитор 24/48ч', 
     render(<ArmDiagnosticsHub />);
     const c = card();
     expect(c).not.toBeNull();
-    expect(c.textContent).toContain('🩹 Болевой монитор 24/48ч');
+    expect(c.textContent).toContain('Болевой монитор 24/48ч');
     const head = c.querySelector('.ad-sec-head') as HTMLButtonElement;
     expect(head).not.toBeNull();
     expect(head.getAttribute('aria-expanded')).toBe('false');

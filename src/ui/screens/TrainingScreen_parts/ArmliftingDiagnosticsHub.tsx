@@ -98,8 +98,10 @@ import {
 import { orderCorrectionsForDay, sessionOrderNote } from '../../../engines/arm/armlift-session-rules.engine';
 import { diagnosticCompleteness } from '../../../engines/arm/armlift-completeness.engine';
 import { applyToPlanner } from './planner-bridge';
+import { Icon } from '../../kit/Icon';
 import { AdRoot, AdCard, AdSec, AdGrid, AdChip, AdBtn, AdBanner, AdCta, AdStat, AdEmpty } from './arm-design-system';
 import './arm-diag-lab.css';
+import './armlifting-diag-lab.css';
 import { haptics } from '../../../core/native-bridge';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import { armL, useArmLang } from '../../../data/arm-i18n';
@@ -142,15 +144,6 @@ function armLEngine(text: string | null | undefined): string {
 function armSetsCount(n: number): string {
   return ruCount(n, RU_SETS).replace(/(сетов|сета|сет)/, (w) => armL(w));
 }
-
-/** PRO-визуал: уровень → цвет точки (строки/aria 1-в-1, только подача). */
-const LIFT_LEVEL_COLOR: Record<string, string> = {
-  elite: 'var(--ad-green)',
-  comp: 'var(--ad-c-sky)',
-  base: 'var(--ad-amber)',
-  none: 'var(--ad-c-slate)',
-};
-const liftLevelColor = (level: string): string => LIFT_LEVEL_COLOR[level] ?? 'var(--ad-amber)';
 
 /** Пользовательские подписи снарядов (id в данных не меняем). */
 const ARMLIFT_IMPL_RU: Record<string, string> = {
@@ -329,7 +322,7 @@ function LiftNum({
             title={armL(`Очистить ${aria}`)}
             onClick={() => onChange('')}
           >
-            ✕
+            <Icon name="x" size={16} />
           </button>
         ) : null}
       </div>
@@ -717,7 +710,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     setToast(armL('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)'));
     setTimeout(() => setToast(''), 3000);
   };
-  // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции (первым в мост/план).
+  // Паритет с ТА/стронгом: предпочитаемое упражнение коррекции (первым в мост/план).
   const [armliftPrefCorr, setArmliftPrefCorrState] = useState<string>(() => {
     try {
       return armliftConsentGranted() ? localStorage.getItem('he_armlift_preferred_corr_v1') || '' : '';
@@ -1179,7 +1172,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       holdCurve,
     ],
   );
-  /** ⭐-предпочтение: если выбранное входит в топ-3 — ставим первым (показ = мост = план). */
+  /** Предпочтение: если выбранное входит в топ-3 — ставим первым (показ = мост = план). */
   const correctionsOrdered = useMemo(() => {
     if (!armliftPrefCorr) return corrections;
     const hit = corrections.filter((c) => c.id === armliftPrefCorr);
@@ -1195,11 +1188,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     const hit = corrections.find((c) => (c.fixesPhase || []).includes(liftWorst));
     if (hit) setArmliftPrefCorr(hit.id);
     setToast(
-      armL(`🎯 Слабейшая связка: ${armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst] || liftWorst)} — открыта на разбор`),
+      armL(`Слабейшая связка: ${armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst] || liftWorst)} — открыта на разбор`),
     );
     setTimeout(() => setToast(''), 2500);
   };
-  /** PRO-CORR K6: запасная 4-я — «🔁 Запасная» строкой (топ-3 в мост не меняется). */
+  /** PRO-CORR K6: запасная 4-я — «Запасная» строкой (топ-3 в мост не меняется). */
   const spareCorrection = useMemo(
     () =>
       rankArmliftCorrections(
@@ -1569,7 +1562,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       /* noop */
     }
     setHistTick((x) => x + 1);
-    setToast(armL(`✓ В Арм-конструктор (армлифтинг): ${armLEngine(report.verdict)}`));
+    setToast(armL(`В Арм-конструктор (армлифтинг): ${armLEngine(report.verdict)}`));
     setTimeout(() => setToast(''), 3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'arm' } as any));
@@ -1642,7 +1635,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         startDate: startIso,
       });
       if (!ics) {
-        setToast(armL('⚠ Спец-блок пуст — нечего выгружать'));
+        setToast(armL('Спец-блок пуст — нечего выгружать'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
@@ -1652,7 +1645,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ Не удалось создать календарь .ics'));
+      setToast(armL('Не удалось создать календарь .ics'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1668,7 +1661,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         focus: [diagnosis.weakLink],
       });
       if (!weeks || !saveArmliftAnnualOverlay(weeks, startWeek)) {
-        setToast(armL('⚠ Спец-блок пуст — нечего класть в год'));
+        setToast(armL('Спец-блок пуст — нечего класть в год'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
@@ -1677,12 +1670,12 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       // Теперь честно: снапшот сохранён для переноса (ручной/внешний перенос).
       setToast(
         armL(
-          `✓ Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${startWeek}) — перенесите вручную в годовой план`,
+          `Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${startWeek}) — перенесите вручную в годовой план`,
         ),
       );
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ Не удалось сохранить годовой overlay'));
+      setToast(armL('Не удалось сохранить годовой overlay'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1698,7 +1691,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ HTML не собран'));
+      setToast(armL('HTML не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1710,7 +1703,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ CSV не собран'));
+      setToast(armL('CSV не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1728,7 +1721,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ Профиль не собран'));
+      setToast(armL('Профиль не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1738,7 +1731,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       const text = await file.text();
       const j = JSON.parse(text);
       if (!j || j.schemaVersion !== 1 || typeof j.state !== 'object' || typeof j.diag !== 'object') {
-        setToast(armL('⚠ Неверный файл профиля'));
+        setToast(armL('Неверный файл профиля'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
@@ -1747,10 +1740,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       const nextState = { ...safeLiftState(j.state), consent: state.consent };
       save(nextState);
       saveDiag(safeDiagState(j.diag), nextState.consent);
-      setToast(armL('✓ Профиль импортирован'));
+      setToast(armL('Профиль импортирован'));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ Не удалось импортировать профиль'));
+      setToast(armL('Не удалось импортировать профиль'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1764,7 +1757,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast(armL('⚠ Не удалось напечатать отчёт'));
+      setToast(armL('Не удалось напечатать отчёт'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1804,7 +1797,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     setArmliftPrefCorrState('');
     setHistTick((x) => x + 1);
     setPlanNonce((x) => x + 1);
-    setToast(armL('✓ Сохранённые данные здоровья удалены'));
+    setToast(armL('Сохранённые данные здоровья удалены'));
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -1812,56 +1805,20 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
   // Source-guard (armlifting-consent-2026-12.test): aria-label="Согласие на хранение данных здоровья"
   return (
     <AdRoot rootClass="train-armdiag" maxWidth={860}>
-      <style>{`
-        .train-armdiag [data-arm="lift-head"] { padding: 10px 12px; }
-        .train-armdiag [data-arm="lift-head"] .ad-head { gap: 8px; }
-        .train-armdiag [data-arm="lift-head"] .ad-head-tx { min-width: 0; }
-        .train-armdiag .ad-card { padding: 14px; margin: 0 0 10px; }
-        .train-armdiag .ad-sec { padding: 10px; margin-top: 10px; }
-        .train-armdiag .ad-sec-t { margin: 0 0 6px; }
-        .train-armdiag .ad-grid { gap: 8px; }
-        .train-armdiag .ad-row { gap: 6px; }
-        .train-armdiag .ad-muted { color: var(--ad-text); }
-        .train-armdiag .ad-sec-sum { color: var(--ad-text); }
-        .train-armdiag .ad-fl { color: var(--ad-text); }
-        .train-armdiag [data-arm="lift-tiles"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat { border: 1px solid var(--ad-edge); border-radius: 10px; padding: 8px 6px; text-align: center; background: var(--ad-bg); }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat-v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ad-text); }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat-l { font-size: 10px; font-weight: 700; color: var(--ad-text); }
-        .train-armdiag [data-arm="lift-table"] .ad-row { align-items: center; }
-        .train-armdiag .lift-bar { height: 6px; border-radius: 4px; background: var(--ad-edge); overflow: hidden; min-width: 64px; flex: 1 1 64px; }
-        .train-armdiag .lift-bar > span { display: block; height: 100%; border-radius: 4px; }
-        .train-armdiag .lift-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-        .train-armdiag .lift-row-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 2 1 160px; }
-        .train-armdiag .lift-row-meta { font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .train-armdiag .lift-num { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 1px solid var(--ad-edge); border-radius: 10px; padding: 8px; background: rgba(255,255,255,0.05); }
-        .train-armdiag .lift-num-row { display: flex; gap: 6px; align-items: center; }
-        .train-armdiag .lift-num input { flex: 1 1 auto; min-width: 0; min-height: 48px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ad-text); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 0 10px; }
-        .train-armdiag .lift-num input::placeholder { color: rgba(255,255,255,0.75); }
-        .train-armdiag .lift-num-clear { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: var(--ad-text); font-size: 14px; }
-        .train-armdiag .lift-group { font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ad-text); margin: 8px 0 0; }
-        .train-armdiag [data-arm="lift-tabs"] .ad-btn { margin-left: auto; }
-        .train-armdiag [id="lift-measures"], .train-armdiag [id="lift-verdict-sec"], .train-armdiag [id="lift-bridge"] { scroll-margin-top: 70px; }
-        .train-armdiag [data-arm="lift-export"] .ad-btn { min-height: 44px; font-weight: 800; }
-        .train-armdiag [data-arm="lift-export"] { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        .train-armdiag [data-arm="lift-export"] .ad-btn-hero { min-width: 200px; }
-        /* Нижний ряд — как в ТА: обычный flex-ряд, БЕЗ своей подложки/кромки */
-        .train-armdiag .lift-action-bar { background: none; border: 0; padding: 0; box-shadow: none; }
-        @media (max-width: 380px) { .train-armdiag [data-arm="lift-tabs"] .ad-btn { width: 100%; margin-left: 0; } .train-armdiag [data-arm="lift-export"] .ad-btn { flex: 1 1 46%; } }
-      `}</style>
-      <div className="dl-hero arm-hero" data-arm="lift-hero">
-        <div className="dl-hero-top" data-arm="lift-head">
-          <div className="dl-hero-icon" aria-hidden>
-            🏋️
+      <div className="al-hub">
+      <div className="al-hero arm-hero" data-arm="lift-hero">
+        <div className="al-hero-top" data-arm="lift-head">
+          <div className="al-hero-icon" aria-hidden>
+            <Icon name="kettlebell" size={22} />
           </div>
-          <div className="dl-hero-copy">
-            <div className="dl-eyebrow">{armL('АРМЛИФТИНГ · ДИАГНОСТИКА')}</div>
-            <h2 className="dl-title">{armL('Армлифтинг — диагностика')}</h2>
-            <p className="dl-desc">{armL('RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция')}</p>
+          <div className="al-hero-copy">
+            <div className="al-eyebrow">{armL('АРМЛИФТИНГ · ДИАГНОСТИКА')}</div>
+            <div className="al-title" role="heading" aria-level={2}>{armL('Армлифтинг — диагностика')}</div>
+            <p className="al-desc">{armL('RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция')}</p>
           </div>
-          <div className="dl-hero-side arm-hero-side">
+          <div className="al-hero-side arm-hero-side">
             <div className="arm-hero-stat">
-              <span className="dl-score-sub">{armL('ЗАМЕРЫ')}</span>
+              <span className="al-score-sub">{armL('ЗАМЕРЫ')}</span>
               <b className="arm-hero-stat-v">
                 {report.filled ? armL(`${report.filled} сн.`) : '—'}
                 {avgShown != null ? ` · ${avgShown}%` : ''}
@@ -1872,7 +1829,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             </div>
           </div>
         </div>
-        <div className="dl-chips" data-arm="lift-tags">
+        <div className="al-chips" data-arm="lift-tags">
           {report.rtAsymPct != null && (
             <span className="ad-tag">
               {armL('RT-асимметрия')} {report.rtAsymPct}%
@@ -1907,10 +1864,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             const on = FAMILIES.filter(isOn);
             return (
               <div
-                className="ad-row dl-chips"
+                className="ad-row al-chips"
                 data-arm="lift-coverage"
                 aria-label={armL('Покрытие снарядов')}
-                style={{ flexWrap: 'wrap', gap: 6 }}
               >
                 <span className="ad-muted">
                   {armL('Покрытие снарядов:')} {on.length}/{FAMILIES.length}
@@ -1918,18 +1874,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 {FAMILIES.map((f) => {
                   const hit = isOn(f);
                   return (
-                    <span
-                      key={f.id}
-                      className="ad-tag"
-                      data-covered={hit ? 'true' : 'false'}
-                      style={{
-                        background: hit ? 'rgba(34,197,94,0.12)' : 'var(--ad-bg)',
-                        border: `1px solid ${hit ? 'rgba(34,197,94,0.3)' : 'var(--ad-edge)'}`,
-                        color: hit ? 'var(--ad-green)' : 'var(--ad-text)',
-                      }}
-                    >
-                      {hit ? '✓ ' : '— '}
-                      {f.label}
+                    <span key={f.id} className="ad-tag al-tag" data-covered={hit ? 'true' : 'false'}>
+                      {hit ? <Icon name="check" size={12} /> : '—'} {f.label}
                     </span>
                   );
                 })}
@@ -1947,26 +1893,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             табов (контент хаба виден сразу). */}
       </div>
       <AdCard>
-        <div
-          data-arm="lift-plan-audit"
-          style={{
-            margin: 0,
-            padding: '8px 10px',
-            borderRadius: 10,
-            background: 'var(--ad-bg)',
-            border: '1px solid rgba(59,130,246,0.28)',
-            fontSize: 11,
-            lineHeight: 1.5,
-          }}
-        >
+        <div className="al-audit" data-arm="lift-plan-audit">
           {liftAudit ? (
             <>
-              <b style={{ color: 'var(--ad-text)' }}>
-                {armL('📋 Аудит плана: покрытие звеньев')} {liftAudit.covered.length}/{ARMLIFT_AUDIT_LINKS.length} (
-                {liftAudit.coveragePct}
+              <b className="al-audit-title">
+                <Icon name="list" size={14} /> {armL('Аудит плана: покрытие звеньев')} {liftAudit.covered.length}/{ARMLIFT_AUDIT_LINKS.length} ({liftAudit.coveragePct}
                 {armL('%) · сетов')} {liftAudit.totalSets} {armL('· стол')} {Math.round(liftAudit.tableRatio * 100)}%
               </b>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
+              <div className="al-audit-links">
                 {ARMLIFT_AUDIT_LINKS.map((link) => {
                   const sets = liftAudit.byLink[link]?.sets ?? 0;
                   const worst = liftWorst === link;
@@ -1975,12 +1909,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       key={link}
                       data-covered={sets > 0 ? 'true' : 'false'}
                       data-worst={worst ? 'true' : 'false'}
-                      className="ad-tag"
-                      style={{
-                        background: worst ? 'rgba(239,68,68,0.12)' : sets > 0 ? 'rgba(34,197,94,0.1)' : 'var(--ad-bg)',
-                        border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : 'var(--ad-edge)'}`,
-                        color: worst ? 'var(--ad-red)' : sets > 0 ? 'var(--ad-green)' : 'var(--ad-text)',
-                      }}
+                      className="ad-tag al-tag"
                     >
                       {armL(ARMLIFT_WEAK_LINK_SHORT_RU[link])} {sets}
                     </span>
@@ -1988,29 +1917,19 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 })}
               </div>
               {liftAudit.duplicates.length > 0 && (
-                <div className="ad-muted" style={{ marginTop: 4 }}>
-                  {armL('⚠ Дубли (3+ сессии):')} {liftAudit.duplicates.slice(0, 4).map(armliftExerciseName).join(', ')}
+                <div className="ad-muted al-note al-note--warn">
+                  <Icon name="alertTriangle" size={14} /> {armL('Дубли (3+ сессии):')}{' '}
+                  {liftAudit.duplicates.slice(0, 4).map(armliftExerciseName).join(', ')}
                 </div>
               )}
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) === 0 && (
                 <button
                   type="button"
+                  className="al-btn-cta"
                   data-arm="lift-audit-go"
                   onClick={() => setTab('corr')}
-                  style={{
-                    marginTop: 6,
-                    minHeight: 44,
-                    padding: '8px 12px',
-                    borderRadius: 10,
-                    background: 'linear-gradient(135deg,var(--ad-c-blue-strong),var(--ad-c-purple))',
-                    border: '1px solid rgba(59,130,246,0.45)',
-                    color: 'var(--ad-text)',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
                 >
-                  {armL('🎯 Дыра:')} {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])}{' '}
+                  <Icon name="target" size={16} /> {armL('Дыра:')} {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])}{' '}
                   {armL('— не закрыта планом → Коррекция')}
                 </button>
               )}
@@ -2018,23 +1937,12 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) > 0 && (
                 <button
                   type="button"
+                  className="al-btn-soft"
                   data-arm="lift-worst"
                   onClick={selectWorstLink}
-                  style={{
-                    marginTop: 6,
-                    minHeight: 44,
-                    padding: '8px 12px',
-                    borderRadius: 10,
-                    background: 'rgba(59,130,246,0.14)',
-                    border: '1px solid var(--ad-edge)',
-                    color: 'var(--ad-c-blue)',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
                 >
-                  {armL('🎯 Слабейшая связка:')} {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])} (
-                  {armSetsCount(liftAudit.byLink[liftWorst].sets)}
+                  <Icon name="target" size={16} /> {armL('Слабейшая связка:')}{' '}
+                  {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])} ({armSetsCount(liftAudit.byLink[liftWorst].sets)}
                   {armL(') → разобрать')}
                 </button>
               )}
@@ -2042,7 +1950,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           ) : (
             <span className="ad-muted" data-arm="lift-plan-empty">
               {armL(
-                '📋 Аудит плана: план армлифтинга не собран — построй в Арм-конструкторе (дисциплина «Армлифтинг»), и здесь появится покрытие 5 звеньев.',
+                'Аудит плана: план армлифтинга не собран — построй в Арм-конструкторе (дисциплина «Армлифтинг»), и здесь появится покрытие 5 звеньев.',
               )}
             </span>
           )}
@@ -2050,12 +1958,12 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         <details className="arm-usage">
           <summary className="arm-usage-sum">
             <span className="arm-usage-chev" aria-hidden>
-              ▸
+              <Icon name="chevronRight" size={14} />
             </span>
-            <span className="arm-usage-title">{armL('ℹ️ Как пользоваться')}</span>
+            <span className="arm-usage-title"><Icon name="info" size={14} /> {armL('Как пользоваться')}</span>
             <span className="arm-usage-meta">{armL('3 шага до коррекции')}</span>
           </summary>
-          <div className="dl-callout arm-usage-body">
+          <div className="al-callout arm-usage-body">
             <div>
               <b>{armL('1 Замеры')}</b> {armL('— вбей снаряды ниже ·')} <b>{armL('2 Диагностика')}</b>{' '}
               {armL('— точка срыва, фолы, тесты, причина ·')} <b>{armL('3 Коррекция')}</b>{' '}
@@ -2067,18 +1975,18 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       </AdCard>
       <AdCard>
         <div className="ad-sec-t" data-arm="lift-movement-head">
-          {armL('🧭 Режим и снаряд')}
+          <Icon name="target" size={16} /> {armL('Режим и снаряд')}
         </div>
-        <div className="ad-row" data-arm="lift-tabs" aria-label={armL('Режим хаба')}>
+        <div className="ad-row al-tabs" data-arm="lift-tabs" aria-label={armL('Режим хаба')}>
           {(
             [
-              ['pomost', '📏 Замеры'],
-              ['diag', '🔍 Диагностика'],
-              ['corr', '🔧 Коррекция'],
-            ] as Array<[DiagTab, string]>
-          ).map(([id, label]) => (
+              ['pomost', 'Замеры', 'ruler'],
+              ['diag', 'Диагностика', 'search'],
+              ['corr', 'Коррекция', 'target'],
+            ] as Array<[DiagTab, string, string]>
+          ).map(([id, label, icon]) => (
             <AdChip key={id} active={tab === id} onClick={() => setTab(id)}>
-              {armL(label)}
+              <Icon name={icon} size={16} /> {armL(label)}
             </AdChip>
           ))}
           <AdBtn
@@ -2090,9 +1998,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             {armL('→ Применить')}
           </AdBtn>
         </div>
-        <div className="ad-muted">
+        <div className="ad-muted al-mode-desc">
           {armL(
-            '📏 Замеры — вход диагностики (%WR, слабейший). 🔍 Диагностика — точка срыва + фолы + тесты + причина. 🔧 Коррекция — упражнения + спец-блок волной.',
+            'Замеры — вход диагностики (%WR, слабейший). Диагностика — точка срыва + фолы + тесты + причина. Коррекция — упражнения + спец-блок волной.',
           )}
         </div>
       </AdCard>{' '}
@@ -2101,11 +2009,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           <AdCard>
             <div id="lift-measures" />
             <AdSec
-              title={armL('🏋️ Армлифтинг — замеры снарядов')}
+              title={<><Icon name="kettlebell" size={16} /> {armL('Армлифтинг — замеры снарядов')}</>}
               defaultOpen
               summary="RT · Axle · Pinch · CoC · Hub · Excalibur"
             >
-              <div className="lift-group">{armL('✊ Основные')}</div>
+              <div className="lift-group"><Icon name="dumbbell" size={14} /> {armL('Основные')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
                   label={armL('RT кг')}
@@ -2164,7 +2072,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   aria={armL('Excalibur кг')}
                 />
               </AdGrid>
-              <div className="lift-group">{armL('↔️ Асимметрия L/R')}</div>
+              <div className="lift-group"><Icon name="move" size={14} /> {armL('Асимметрия L/R')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
                   label={armL('RT левая кг')}
@@ -2209,7 +2117,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   aria={armL('Pinch правая кг')}
                 />
               </AdGrid>
-              <div className="lift-group">{armL('⚖️ Вес тела (едет в конструктор)')}</div>
+              <div className="lift-group"><Icon name="scale" size={14} /> {armL('Вес тела (едет в конструктор)')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
                   label={armL('Вес тела кг')}
@@ -2265,7 +2173,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
 
           <AdCard>
             <AdSec
-              title={armL('🧲 Новые снаряды 2025–2026')}
+              title={<><Icon name="zap" size={16} /> {armL('Новые снаряды 2025–2026')}</>}
               collapsible
               defaultOpen={false}
               summary="Raptor · Crush · Clock · Anvil · Medley"
@@ -2316,18 +2224,18 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           <AdCard>
             <div id="lift-verdict-sec" />
             <AdSec
-              title={armL('📊 Вердикт по снарядам')}
+              title={<><Icon name="award" size={16} /> {armL('Вердикт по снарядам')}</>}
               defaultOpen
               summary={report.filled ? armL(`${report.filled} сн.`) : armL('введи замеры')}
             >
               <div data-arm="lift-verdict">
                 <b>{armLEngine(report.verdict)}</b>
               </div>
-              <div className="ad-muted" data-arm="lift-norm-source" style={{ fontSize: 11, marginTop: 4 }}>
+              <div className="ad-muted al-note" data-arm="lift-norm-source">
                 {localizeArmliftText(report.normSource)}
               </div>
               {trend.length > 0 && (
-                <div className="ad-muted" data-arm="lift-trend" style={{ fontSize: 11, marginTop: 4 }}>
+                <div className="ad-muted al-note" data-arm="lift-trend">
                   {armL('Тренд:')}{' '}
                   {trend
                     .map((t) =>
@@ -2339,7 +2247,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 </div>
               )}
               {gripNorm && (
-                <div className="ad-muted" data-arm="lift-grip-norm" style={{ fontSize: 11, marginTop: 4 }}>
+                <div className="ad-muted al-note" data-arm="lift-grip-norm">
                   {armL('Общая сила хвата:')} {state.gripKg} {armL('кг —')} {armL(gripNorm)}{' '}
                   {armL('(Jamar-ориентир, не снаряд)')}
                 </div>
@@ -2416,7 +2324,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   {report.rows.map((r) => (
                     <div key={r.implement} className="ad-row">
                       <span className="lift-row-main">
-                        <span className="lift-dot" style={{ background: liftLevelColor(r.level) }} aria-hidden />
+                        <span className="lift-dot" data-level={r.level} aria-hidden />
                         <span>
                           <b>{armL(r.label)}</b> {armLEngine(r.display)}
                         </span>
@@ -2424,10 +2332,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       {r.scorePct != null && (
                         <span className="lift-bar" aria-hidden>
                           <span
-                            style={{
-                              width: `${Math.max(0, Math.min(100, r.scorePct))}%`,
-                              background: liftLevelColor(r.level),
-                            }}
+                            data-level={r.level}
+                            style={{ ['--al-w' as string]: `${Math.max(0, Math.min(100, r.scorePct))}%` }}
                           />
                         </span>
                       )}
@@ -2456,7 +2362,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       {tab === 'diag' && (
         <>
           <AdCard>
-            <AdSec title={armL('🔍 Диагностика движений')} defaultOpen summary={armL('снаряд → срыв → фолы → тесты')}>
+            <AdSec title={<><Icon name="search" size={16} /> {armL('Диагностика движений')}</>} defaultOpen summary={armL('снаряд → срыв → фолы → тесты')}>
               <div className="lift-group">{armL('Снаряд')}</div>
               <div className="ad-row" aria-label={armL('Диагностика: снаряд')}>
                 {ARMLIFT_DIAG_IMPLEMENT_OPTS.map((o) => (
@@ -2493,7 +2399,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   return (
                     <span
                       key={ph.id}
-                      className="ad-tag"
+                      className="ad-tag al-tag"
+                      data-failed={failed ? 'true' : 'false'}
                       title={`${armL(ph.good)}${
                         phaseFaults.length
                           ? ` · ${armL('Фолы:')} ${phaseFaults.map((fl) => armL(fl.label)).join(', ')}`
@@ -2501,7 +2408,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       }`}
                     >
                       {idx + 1}. {armL(ph.label)}
-                      {failed ? ' ✗' : ''}
+                      {failed ? <Icon name="x" size={12} /> : null}
                       {marked.length ? ` (${marked.length})` : ''}
                     </span>
                   );
@@ -2521,7 +2428,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   return (
                     <AdChip key={ph.id} active={failed} onClick={() => setD({ failurePoint: ph.id })}>
                       {ph.order}. {armL(ph.label)}
-                      {failed ? ' ✗' : ''}
+                      {failed ? <Icon name="x" size={14} /> : null}
                     </AdChip>
                   );
                 })}
@@ -2566,7 +2473,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     onClick={() => toggleFault(fl.id)}
                     aria-label={armL(`Фол: ${armL(fl.label)}`)}
                   >
-                    {diag.faultIds.includes(fl.id) ? '✓ ' : ''}
+                    {diag.faultIds.includes(fl.id) ? <Icon name="check" size={14} /> : null}
                     {armL(fl.label)}
                   </AdChip>
                 ))}
@@ -2709,8 +2616,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 </div>
               )}
               {retests.reliabilityWarnings && retests.reliabilityWarnings.length > 0 && (
-                <div className="ad-muted" data-arm="lift-retest-reliability" style={{ color: 'var(--ad-amber)' }}>
-                  ⚠ {retests.reliabilityWarnings.join(' · ')}
+                <div className="ad-muted al-note al-note--warn" data-arm="lift-retest-reliability">
+                  <Icon name="alertTriangle" size={14} /> {retests.reliabilityWarnings.join(' · ')}
                 </div>
               )}
               {completeness.missing.includes('мобильность') && (
@@ -2744,7 +2651,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               {diagHistoryCleared && diagHistory.length === 0 && (
                 <div data-arm="lift-history-cleared">
                   <AdEmpty
-                    icon="🧹"
+                    icon=""
                     title={armL('История очищена')}
                     sub={armL(
                       'Сохранённые диагнозы удалены — очистка зафиксирована, новые замеры начнут историю заново.',
@@ -2778,7 +2685,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       setHistTick((x) => x + 1);
                     }}
                   >
-                    {armL('✕ Очистить историю')}
+                    <Icon name="trash" size={16} /> {armL('Очистить историю')}
                   </AdBtn>
                 </div>
               )}
@@ -2801,7 +2708,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </AdGrid>
               <div className="ad-row" aria-label={armL('Диагностика: мобильность')}>
                 <AdChip active={diag.thumbOppOk} onClick={() => setD({ thumbOppOk: !diag.thumbOppOk })}>
-                  {diag.thumbOppOk ? armL('✓ Большой достаёт до мизинца') : armL('Большой до мизинца: проверить')}
+                  {diag.thumbOppOk ? <Icon name="check" size={14} /> : null}
+                  {diag.thumbOppOk ? armL('Большой достаёт до мизинца') : armL('Большой до мизинца: проверить')}
                 </AdChip>
                 <AdChip active={diag.hipHingePoor} onClick={() => setD({ hipHingePoor: !diag.hipHingePoor })}>
                   {armL('Hip hinge слабый')}
@@ -2820,28 +2728,32 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   tone={diag.pain ? 'red' : undefined}
                   onClick={() => setD({ pain: !diag.pain })}
                 >
-                  {diag.pain ? armL('🔴 Боль есть — стоп') : armL('Боли нет')}
+                  {diag.pain ? <Icon name="alertTriangle" size={14} /> : null}
+                  {diag.pain ? armL('Боль есть — стоп') : armL('Боли нет')}
                 </AdChip>
                 <AdChip
                   active={diag.elbowPain}
                   tone={diag.elbowPain ? 'red' : undefined}
                   onClick={() => setD({ elbowPain: !diag.elbowPain })}
                 >
-                  {diag.elbowPain ? armL('🔴 Локоть/запястье болит') : armL('Локоть в норме')}
+                  {diag.elbowPain ? <Icon name="alertTriangle" size={14} /> : null}
+                  {diag.elbowPain ? armL('Локоть/запястье болит') : armL('Локоть в норме')}
                 </AdChip>
                 <AdChip
                   active={diag.skinTear}
                   tone={diag.skinTear ? 'red' : undefined}
                   onClick={() => setD({ skinTear: !diag.skinTear })}
                 >
-                  {diag.skinTear ? armL('🔴 Сорвана кожа — щипок стоп') : armL('Кожа цела')}
+                  {diag.skinTear ? <Icon name="alertTriangle" size={14} /> : null}
+                  {diag.skinTear ? armL('Сорвана кожа — щипок стоп') : armL('Кожа цела')}
                 </AdChip>
                 <AdChip
                   active={diag.thumbWebPain}
                   tone={diag.thumbWebPain ? 'red' : undefined}
                   onClick={() => setD({ thumbWebPain: !diag.thumbWebPain })}
                 >
-                  {diag.thumbWebPain ? armL('🔴 Перепонка болит') : armL('Перепонка в норме')}
+                  {diag.thumbWebPain ? <Icon name="alertTriangle" size={14} /> : null}
+                  {diag.thumbWebPain ? armL('Перепонка болит') : armL('Перепонка в норме')}
                 </AdChip>
                 {logStats.sessions28d != null && (
                   <span className="ad-tag">
@@ -2906,10 +2818,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 </div>
               )}
               <div className="lift-group">{armL('Видео-разбор — углы и положение снаряда')}</div>
-              <div style={{ marginBottom: 8 }}>
+              <div className="al-video-link">
                 <VideoHubLinkCard
                   sport="armlift"
-                  title={armL('📹 Видео-разбор: армлифтинг → Видео-хаб PRO')}
+                  title={armL('Видео-разбор: армлифтинг → Видео-хаб PRO')}
                   subtitle={armL('Угол запястья, перекос снаряда, скорость и траектория — в едином видео-хабе')}
                   returnTab="arm_lifting_diagnostics"
                   returnLabel={armL('Армлифтинг-диагностику')}
@@ -2940,7 +2852,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               {videoFlags && (
                 <div className="ad-muted" data-arm="lift-video-flags">
-                  🎥 {armLEngine(videoFlags.note)}
+                  <Icon name="camera" size={14} /> {armLEngine(videoFlags.note)}
                 </div>
               )}
               <div className="lift-group">{armL('Условия замера (режут ложные слабости)')}</div>
@@ -3000,7 +2912,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       setD({ rulesChecks: next });
                     }}
                   >
-                    {diag.rulesChecks[i] === true ? '✓ ' : ''}
+                    {diag.rulesChecks[i] === true ? <Icon name="check" size={14} /> : null}
                     {armL(label)}
                   </AdChip>
                 ))}
@@ -3034,19 +2946,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               <div className="ad-muted">{armL(diagnosis.ruleNote)}</div>
               {correctionsOrdered.length > 0 && (
-                <div
-                  data-arm="lift-diag-top3"
-                  style={{
-                    marginTop: 8,
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'var(--ad-bg)',
-                    border: '1px solid rgba(59,130,246,0.3)',
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ad-c-blue-light)', marginBottom: 2 }}>
-                    {armL('🏋️ Методы с выбором упражнения')}{' '}
-                    {armliftPrefCorr ? armL('· ⭐ выбрано') : armL('· нажми — пойдёт первым в план')}
+                <div className="al-diag-top3" data-arm="lift-diag-top3">
+                  <div className="al-top3-head">
+                    <Icon name="kettlebell" size={14} /> {armL('Методы с выбором упражнения')}{' '}
+                    {armliftPrefCorr ? armL('· выбрано') : armL('· нажми — пойдёт первым в план')}
                   </div>
                   {correctionsOrdered.map((c) => {
                     const sel = armliftPrefCorr === c.id;
@@ -3054,66 +2957,20 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       <button
                         key={c.id}
                         type="button"
+                        className="al-pick-btn"
                         data-arm="lift-diag-pick"
                         data-selected={sel ? 'true' : 'false'}
                         aria-pressed={sel}
                         aria-label={`${sel ? armL('Выбрано') : armL('Выбрать')}: ${armliftCorrectionTitle(c)}`}
                         onClick={() => setArmliftPrefCorr(c.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          width: '100%',
-                          minHeight: 44,
-                          marginTop: 4,
-                          padding: '6px 8px',
-                          borderRadius: 10,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          color: 'var(--ad-text)',
-                          background: sel
-                            ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))'
-                            : 'transparent',
-                          border: sel ? '2px solid rgba(59,130,246,0.7)' : '1px solid var(--ad-edge)',
-                        }}
                       >
-                        <span
-                          aria-hidden
-                          style={{
-                            minWidth: 32,
-                            minHeight: 32,
-                            borderRadius: 8,
-                            border: '1px solid rgba(59,130,246,0.45)',
-                            background: sel ? 'rgba(59,130,246,0.22)' : 'transparent',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 14,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {sel ? '⭐' : '☆'}
+                        <span aria-hidden className="al-star-box">
+                          <Icon name={sel ? 'checkCircle' : 'target'} size={16} />
                         </span>
-                        <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armliftCorrectionTitle(c)}</b>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: 'var(--ad-c-blue-light)',
-                            fontWeight: 800,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {armL(c.protocol)}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 800,
-                            color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {sel ? '✓' : armL('Выбрать')}
+                        <b className="al-pick-name">{armliftCorrectionTitle(c)}</b>
+                        <span className="al-protocol">{armL(c.protocol)}</span>
+                        <span className="al-pick-state">
+                          {sel ? <Icon name="check" size={14} /> : armL('Выбрать')}
                         </span>
                       </button>
                     );
@@ -3134,7 +2991,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         <>
           <AdCard>
             <AdSec
-              title={armL('🔧 Коррекция')}
+              title={<><Icon name="target" size={16} /> {armL('Коррекция')}</>}
               defaultOpen
               summary={armL('выбор снаряда → причина → методы с выбором упражнения')}
             >
@@ -3154,71 +3011,28 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   return (
                     <div
                       key={c.id}
-                      className="ad-row"
+                      className="ad-row al-corr-row"
                       data-arm="lift-corr-row"
                       data-selected={sel ? 'true' : 'false'}
-                      style={{
-                        alignItems: 'center',
-                        borderRadius: 10,
-                        padding: '6px 8px',
-                        background: sel
-                          ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))'
-                          : 'transparent',
-                        border: sel ? '2px solid rgba(59,130,246,0.7)' : '1px solid transparent',
-                      }}
                     >
                       <button
                         type="button"
+                        className="al-corr-pick"
                         data-arm="lift-corr-star"
                         data-active={sel ? 'true' : 'false'}
                         aria-pressed={sel}
                         aria-label={`${sel ? armL('Выбрано') : armL('Выбрать')}: ${armliftCorrectionTitle(c)}`}
                         onClick={() => setArmliftPrefCorr(c.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          flex: 1,
-                          minWidth: 0,
-                          minHeight: 44,
-                          padding: 0,
-                          cursor: 'pointer',
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--ad-text)',
-                          textAlign: 'left',
-                        }}
                       >
-                        <span
-                          aria-hidden
-                          style={{
-                            minWidth: 36,
-                            minHeight: 36,
-                            borderRadius: 9,
-                            border: '1px solid rgba(59,130,246,0.45)',
-                            background: sel ? 'rgba(59,130,246,0.22)' : 'transparent',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 15,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {sel ? '⭐' : '☆'}
+                        <span aria-hidden className="al-star-box al-star-box--lg">
+                          <Icon name={sel ? 'checkCircle' : 'target'} size={16} />
                         </span>
-                        <b style={{ flex: 1, minWidth: 0 }}>
+                        <b className="al-corr-title">
                           {idx + 1}. {armliftCorrectionTitle(c)}
                         </b>{' '}
                         — {armL(c.protocol)}
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 800,
-                            color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {sel ? armL('✓ Выбрано') : armL('Выбрать')}
+                        <span className="al-pick-state">
+                          {sel ? armL('Выбрано') : armL('Выбрать')}
                         </span>
                       </button>
                       <span className="ad-muted">
@@ -3242,16 +3056,16 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       )}
                       {c.progression && (
                         <span className="ad-muted">
-                          {armL('📈 Прогрессия:')} {armL(c.progression)}
+                          {armL('Прогрессия:')} {armL(c.progression)}
                         </span>
                       )}
                       {/* Источник и разминка — поля движка (source обязателен, warmup опционален), как в ТА-карточке */}
                       <span className="ad-muted" data-arm="lift-corr-source">
-                        {armL('🏷 Источник:')} {armliftCorrectionSource(c.source)}
+                        {armL('Источник:')} {armliftCorrectionSource(c.source)}
                       </span>
                       {c.warmup && (
                         <span className="ad-muted" data-arm="lift-corr-warmup">
-                          {armL('🔥 Разминка:')} {armL(c.warmup)}
+                          {armL('Разминка:')} {armL(c.warmup)}
                         </span>
                       )}
                     </div>
@@ -3260,7 +3074,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               {spareCorrection && (
                 <div className="ad-muted" data-arm="lift-corr-spare">
-                  {armL('🔁 Запасная:')} {armliftCorrectionTitle(spareCorrection)} — {armL(spareCorrection.protocol)}{' '}
+                  {armL('Запасная:')} {armliftCorrectionTitle(spareCorrection)} — {armL(spareCorrection.protocol)}{' '}
                   {armL('(та же группа, замена без смены дозы)')}
                 </div>
               )}
@@ -3320,7 +3134,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       <AdCard>
         <div id="lift-bridge" />
         <AdSec
-          title={armL('📦 Что уедет в конструктор')}
+          title={<><Icon name="inbox" size={16} /> {armL('Что уедет в конструктор')}</>}
           collapsible
           defaultOpen={false}
           summary={report.filled ? armL('армлифтинг') : armL('пока пусто')}
@@ -3337,38 +3151,29 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             {/* Аудит 2026-10 было→стало: этот текст обещал класс/рецепт/LMS, которые фактически не отправлялись — «показано ≠ применяется». Теперь все читаются из заполненных полей. Сами классы хабу не показываем (соревновательная часть удалена осознанно). */}
           </div>
           {correctionsOrdered.length > 0 && (
-            <div
-              data-arm="lift-bridge-preview"
-              style={{
-                marginTop: 6,
-                padding: '10px 12px',
-                borderRadius: 10,
-                background: 'rgba(34,197,94,0.06)',
-                border: '1px solid rgba(34,197,94,0.18)',
-              }}
-            >
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ad-green)' }}>
-                {armL('📋 Что встанет в план (')}
+            <div className="al-bridge-preview" data-arm="lift-bridge-preview">
+              <div className="al-bridge-head">
+                <Icon name="inbox" size={14} /> {armL('Что встанет в план (')}
                 {Math.min(3, correctionsOrdered.length)} {armL('упр. ·')} {specBlock.length || 1} {armL('нед)')}
               </div>
               {correctionsOrdered.slice(0, 3).map((c, i) => (
-                <div key={c.id} style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 3 }}>
+                <div key={c.id} className="al-bridge-item">
                   {i + 1}. {armliftCorrectionTitle(c)} — {c.sets}×
                   {c.holdSeconds != null ? armL(`${c.holdSeconds}с холд`) : armL(`${c.reps[0]}–${c.reps[1]} повт`)}{' '}
                   {armL('· отдых')} {c.restSec}
                   {armL('с ·')} {armL(c.freq)}
                   {armliftExerciseRu(c.exId)}
-                  {armliftPrefCorr === c.id ? ` ${armL('· ⭐ первым')}` : ''}
+                  {armliftPrefCorr === c.id ? ` ${armL('· первым')}` : ''}
                 </div>
               ))}
               {asymForDiag != null && asymForDiag > 15 && (
-                <div style={{ fontSize: 11, color: 'var(--ad-amber)', marginTop: 4 }}>
-                  {armL('↔ Слабой рукой первой (асимметрия')} {asymForDiag}%)
+                <div className="al-bridge-warn">
+                  <Icon name="move" size={14} /> {armL('Слабой рукой первой (асимметрия')} {asymForDiag}%)
                 </div>
               )}
               {specBlock.length > 0 && (
-                <div style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 4 }}>
-                  {armL('🌊 Волна')} {specBlock.length} {armL('нед:')}{' '}
+                <div className="al-bridge-item">
+                  <Icon name="layers" size={14} /> {armL('Волна')} {specBlock.length} {armL('нед:')}{' '}
                   {specBlock
                     .map(
                       (w) =>
@@ -3382,16 +3187,21 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         </AdSec>
       </AdCard>
       {/* Согласие: данные здоровья хранятся на устройстве только после явного согласия ('1'). */}
-      <div className="dl-callout arm-consent-card">
+      <div className="al-callout arm-consent-card">
         <div data-arm="lift-consent" data-on={consentOn ? 'true' : 'false'}>
-          <div style={{ fontSize: 12, lineHeight: 1.45 }}>
-            {consentOn
-              ? armL('🔒 Замеры, диагностика движений и история сохраняются только на этом устройстве.')
-              : armL(
-                  'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.',
-                )}
+          <div className="al-consent-text">
+            {consentOn ? (
+              <>
+                <Icon name="shield" size={14} />{' '}
+                {armL('Замеры, диагностика движений и история сохраняются только на этом устройстве.')}
+              </>
+            ) : (
+              armL(
+                'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.',
+              )
+            )}
           </div>
-          <div className="ad-chips" style={{ marginTop: 8 }}>
+          <div className="ad-chips al-consent-chips">
             <AdChip
               active={consentOn}
               tone={consentOn ? 'green' : undefined}
@@ -3399,7 +3209,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               aria-label={armL('Согласие на хранение данных здоровья')}
               onClick={() => changeConsent(!consentOn)}
             >
-              {consentOn ? armL('✓ Согласие дано — выключить') : armL('Дать согласие на локальное хранение')}
+              {consentOn ? (
+                <>
+                  <Icon name="check" size={14} />
+                  {armL('Согласие дано — выключить')}
+                </>
+              ) : (
+                armL('Дать согласие на локальное хранение')
+              )}
             </AdChip>
             {consentOn && (
               <AdBtn
@@ -3408,7 +3225,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 aria-label={armL('Удалить сохранённые данные здоровья')}
                 onClick={wipeStoredHealth}
               >
-                {armL('🗑 Удалить сохранённые данные')}
+                <Icon name="trash" size={16} /> {armL('Удалить сохранённые данные')}
               </AdBtn>
             )}
           </div>
@@ -3419,64 +3236,63 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         <AdBanner tone="warn" hook="lift-consent-offer">
           <div>{armL('Согласие не дано: новые данные здоровья не сохраняются. Ранее сохранённое можно удалить.')}</div>
           <AdBtn variant="ghost" data-arm="lift-consent-wipe" onClick={wipeStoredHealth}>
-            {armL('🗑 Удалить сохранённое')}
+            <Icon name="trash" size={16} /> {armL('Удалить сохранённое')}
           </AdBtn>
         </AdBanner>
       )}
       {/* Нижняя панель действий — 1-в-1 с ТА-хабом: «Применить» + экспорт.
           data-arm="lift-export" — прежний хук экспортов (контракт apk-arm-pack). */}
-      <div className="ad-cta lift-action-bar dl-actionbar" data-arm="lift-export">
+      <div className="ad-cta lift-action-bar al-actionbar" data-arm="lift-export">
         <AdBtn
           variant="amber"
           hero
           data-arm="lift-apply-bottom"
           aria-label={armL('Применить в Арм-конструктор')}
           onClick={applyToConstructor}
-          style={{ flex: '1 1 200px', minWidth: 0 }}
         >
           {armL('→ В Арм-конструктор (армлифтинг)')}
         </AdBtn>
         <AdBtn variant="ghost" data-arm="export-html" onClick={handleExportHtml}>
-          🖨 HTML
+          <Icon name="file" size={16} /> HTML
         </AdBtn>
         <AdBtn variant="ghost" data-arm="export-csv" onClick={handleExportCsv}>
-          📥 CSV
+          <Icon name="download" size={16} /> CSV
         </AdBtn>
         <AdBtn variant="ghost" data-arm="lift-export-ics" onClick={handleExportIcs}>
-          {armL('📅 Календарь (.ics)')}
+          <Icon name="clock" size={16} /> {armL('Календарь (.ics)')}
         </AdBtn>
-        <span data-arm="lift-annual" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <span className="al-annual" data-arm="lift-annual">
           <input
+            className="al-annual-input"
             aria-label={armL('Год: старт-неделя')}
             inputMode="numeric"
             value={state.annualStartWeek}
             onChange={(e) => set({ annualStartWeek: e.target.value.replace(/[^0-9]/g, '').slice(0, 2) })}
             placeholder="1"
-            style={{ width: 56, minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 700, textAlign: 'center' }}
           />
           <AdBtn variant="ghost" onClick={handleSaveAnnual}>
-            {armL('🗓 В годовой план')}
+            <Icon name="notebook" size={16} /> {armL('В годовой план')}
           </AdBtn>
         </span>
         <AdBtn variant="ghost" data-arm="export-print" onClick={handlePrint}>
-          {armL('🖨 Печать')}
+          <Icon name="file" size={16} /> {armL('Печать')}
         </AdBtn>
         <AdBtn variant="ghost" data-arm="export-profile" onClick={handleExportProfile}>
-          {armL('📤 Профиль JSON')}
+          <Icon name="upload" size={16} /> {armL('Профиль JSON')}
         </AdBtn>
-        <label style={{ display: 'inline-flex' }}>
+        <label className="al-import-label">
           <AdBtn
             variant="ghost"
             data-arm="import-profile"
             onClick={() => document.getElementById('lift-profile-import')?.click()}
           >
-            {armL('📥 Импорт профиля')}
+            <Icon name="download" size={16} /> {armL('Импорт профиля')}
           </AdBtn>
           <input
             id="lift-profile-import"
             type="file"
             accept="application/json"
-            style={{ display: 'none' }}
+            className="al-file-input"
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
               // Сброс значения: повторный выбор того же файла должен снова дать change.
@@ -3485,6 +3301,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             }}
           />
         </label>
+      </div>
       </div>
     </AdRoot>
   );

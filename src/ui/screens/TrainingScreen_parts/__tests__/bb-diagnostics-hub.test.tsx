@@ -166,8 +166,11 @@ describe('BBDiagnosticsHub', () => {
     // тултипы библиотеки теперь несут головки
     const withHeads = document.querySelector('[title*="бьёт:"]');
     expect(withHeads).not.toBeNull();
-    // incline бьёт в chest_upper → маркер цели
-    expect(screen.getAllByText(/🎯/)[0]).toBeInTheDocument();
+    // incline бьёт в chest_upper → маркер цели (Icon target в кнопке с title «бьёт:»)
+    const marked = Array.from(document.querySelectorAll('[title*="бьёт:"]')).find((el) =>
+      el.querySelector('[data-lx-icon="target"]'),
+    );
+    expect(marked).toBeTruthy();
   });
   it('setup taps reset when exercise changes (no leak into next diagnosis)', () => {
     localStorage.setItem('he_bb_plan_saved', JSON.stringify({ weeks: [{ sessions: [{ exercises: [
@@ -207,7 +210,9 @@ describe('BBDiagnosticsHub', () => {
     expect(localStorage.getItem('he_bb_plan_saved_prev')).toBe(saved);
     // аудит перечитал план: покрытие головок обновилось без remount
     expect(screen.getAllByText(/Покрытие головок планом/)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/✓ chest_upper/)[0]).toBeInTheDocument();
+    const covered = document.querySelector('.bb-lab-headcov-row[data-tone="ok"]');
+    expect(covered).toBeTruthy();
+    expect(covered!.textContent).toContain('chest_upper');
     // откат возвращает исходник
     fireEvent.click(screen.getByRole('button', { name: /Откатить вставку/ }));
     expect(localStorage.getItem('he_bb_plan_saved')).toBe(saved);

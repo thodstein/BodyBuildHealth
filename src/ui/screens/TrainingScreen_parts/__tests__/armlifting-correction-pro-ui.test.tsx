@@ -6,7 +6,7 @@ describe('PRO-CORR K6 UI: коррекция показывает почему/�
   it('таб Коррекция: почему + кью + запасная + деталь волны', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     expect(screen.getByText(/Почему:/)).toBeTruthy();
     expect(screen.getAllByText(/Кью:/).length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Запасная:/)).toBeTruthy();
@@ -18,10 +18,10 @@ describe('PRO-CORR K6 UI: коррекция показывает почему/�
   it('диагноз с болью — коррекция только щадящая (стоп-нагрузка)', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     const pain = screen.getByText('Боли нет');
     fireEvent.click(pain);
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     const body = document.body.textContent || '';
     expect(body).toContain('Ролик для запястья');
     expect(body).not.toContain('Rolling Thunder (вращающаяся ручка)');

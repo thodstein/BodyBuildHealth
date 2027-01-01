@@ -264,7 +264,7 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     for (const key of ADDED_HEALTH_KEYS) expect(localStorage.getItem(key), key).toBeNull();
     expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
     expect(rtInput().value).toBe('');
-    expect(screen.getByText('🗑 Сохранённые замеры удалены — согласие отозвано')).toBeTruthy();
+    expect(screen.getByText('Сохранённые замеры удалены — согласие отозвано')).toBeTruthy();
   });
 
   it('маркер отозван другим хабом при смонтированном хабе: health-ключи не пишутся, честное сообщение', () => {
@@ -285,7 +285,7 @@ describe('ArmDiagnosticsHub: consent gate', () => {
   it('без согласия снапшот не пишет историю замеров', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '68' } });
-    fireEvent.click(screen.getByText('📸 Снапшот замеров'));
+    fireEvent.click(screen.getByText('Снапшот замеров'));
     expect(localStorage.getItem('he_arm_measure_history')).toBeNull();
   });
 
@@ -326,14 +326,14 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     localStorage.setItem(SCEN_KEY, SCENARIO_SEED);
     const first = render(<ArmDiagnosticsHub />);
     expect(document.body.textContent).toContain('Сценарии замеров (0/6)');
-    fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+    fireEvent.click(screen.getByText('Снапшот текущего'));
     expect(document.body.textContent).toContain('Сценарии замеров (1/6)');
     expect(localStorage.getItem(SCEN_KEY)).toBe(SCENARIO_SEED);
     first.unmount();
     localStorage.setItem(CONSENT_KEY, '0');
     render(<ArmDiagnosticsHub />);
     expect(document.body.textContent).toContain('Сценарии замеров (0/6)');
-    fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+    fireEvent.click(screen.getByText('Снапшот текущего'));
     expect(document.body.textContent).toContain('Сценарии замеров (1/6)');
     expect(localStorage.getItem(SCEN_KEY)).toBe(SCENARIO_SEED);
   });
@@ -343,7 +343,7 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     localStorage.setItem(SCEN_KEY, SCENARIO_SEED);
     render(<ArmDiagnosticsHub />);
     expect(document.body.textContent).toContain('Сценарии замеров (1/6)');
-    fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+    fireEvent.click(screen.getByText('Снапшот текущего'));
     expect(document.body.textContent).toContain('Сценарии замеров (2/6)');
     const stored = JSON.parse(localStorage.getItem(SCEN_KEY) || '[]');
     expect(stored.length).toBe(2);
@@ -387,7 +387,7 @@ describe('ArmDiagnosticsHub: consent gate', () => {
       return realSetItem(key, value);
     });
     try {
-      fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+      fireEvent.click(screen.getByText('Снапшот текущего'));
       expect(document.body.textContent).toContain('Сценарии замеров (1/6)');
       expect(localStorage.getItem(SCEN_KEY)).toBeNull();
       const err = document.querySelector('[data-arm="scenarios-save-error"]');
@@ -395,7 +395,7 @@ describe('ArmDiagnosticsHub: consent gate', () => {
       expect(err!.textContent).toContain('Не сохранено');
 
       spy.mockRestore();
-      fireEvent.click(screen.getByText('📸 Снапшот текущего'));
+      fireEvent.click(screen.getByText('Снапшот текущего'));
       expect(document.body.textContent).toContain('Сценарии замеров (2/6)');
       expect(document.querySelector('[data-arm="scenarios-save-error"]')).toBeNull();
       expect(JSON.parse(localStorage.getItem(SCEN_KEY) || '[]').length).toBe(2);
@@ -428,7 +428,7 @@ describe('ArmDiagnosticsHub: consent-чип синхронизируется с 
     fireEvent.click(chip());
     expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(chip().textContent).toContain('Согласие дано — выключить');
     expect(cardEl()?.getAttribute('data-on')).toBe('true');
   });
 
@@ -463,7 +463,7 @@ describe('ArmDiagnosticsHub: consent-чип синхронизируется с 
       fireEvent(window, new Event('storage'));
     });
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().textContent).toContain('✓ Согласие дано — выключить');
+    expect(chip().textContent).toContain('Согласие дано — выключить');
     expect(cardEl()?.getAttribute('data-on')).toBe('true');
 
     localStorage.setItem(CONSENT_KEY, '0');

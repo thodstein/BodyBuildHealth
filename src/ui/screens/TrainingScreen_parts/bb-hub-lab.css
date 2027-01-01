@@ -1,34 +1,136 @@
-/* bb-hub-lab.css — «Blackline Lab» для направления «ББ» внутри «Студии диагностики».
-   Всё scoped под .diag-studio .ds-workspace; цвета — только токены var(--dl-*).
-   Задача: убрать вид «хаба калькуляторов» — графитовые панели, тонкие линии,
-   один lime-акцент темы, tabular-nums, крупная иерархия, без синих/фиолетовых заливок. */
+/* bb-hub-lab.css — ББ-диагностика на дизайн-системе v2 (Lumen Ledger / Training Ledger).
+   Всё scoped под .diag-studio .ds-workspace .bb-lab; цвета — токены src/styles.css §127
+   (--surface-1/2/3, --surface-canvas, --ink, --ink-dim, --ink-faint, --rule, --rule-strong,
+   --accent, --accent-contrast, --accent-soft, --ok, --warn, --danger, --info и -soft,
+   --radius-s/m/l, --font-display, --font-ui, --motion-fast/base, --ease-out, --focus-ring).
+   Без градиентных заливок, размытия подложки, сырых hex и усиления веса селекторов;
+   44px-цели, focus-visible, prefers-reduced-motion, 390/1440. */
 
-/* ── 1. Каркас хаба ─────────────────────────────────────────────────── */
+/* ── 1. Токены и каркас хаба ─────────────────────────────────────────── */
 
-.diag-studio .ds-workspace .train-bbdiag.bb-lab {
+.diag-studio .ds-workspace .bb-lab {
+  --bb-surface: var(--surface-1);
+  --bb-surface-2: var(--surface-2);
+  --bb-surface-3: var(--surface-3);
+  --bb-canvas: var(--surface-canvas);
+  --bb-ink: var(--ink);
+  --bb-dim: var(--ink-dim);
+  --bb-faint: var(--ink-faint);
+  --bb-line: var(--rule);
+  --bb-line-strong: var(--rule-strong);
+  --bb-accent: var(--accent);
+  --bb-accent-soft: var(--accent-soft);
+  --bb-accent-contrast: var(--accent-contrast);
+  --bb-ok: var(--ok);
+  --bb-ok-soft: var(--ok-soft);
+  --bb-warn: var(--warn);
+  --bb-warn-soft: var(--warn-soft);
+  --bb-danger: var(--danger);
+  --bb-danger-soft: var(--danger-soft);
+  --bb-info: var(--info);
+  --bb-info-soft: var(--info-soft);
+  --bb-overlay: var(--overlay-bg, rgba(6, 8, 12, 0.72));
+  --bb-elev: var(--elev-1);
+
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
+
+.diag-studio .ds-workspace .bb-lab :focus-visible {
+  outline: 2px solid var(--bb-accent);
+  outline-offset: 2px;
+}
+
+/* ── 2. Шапка направления ────────────────────────────────────────────── */
 
 .diag-studio .ds-workspace .bb-lab-hero {
-  gap: 10px;
-  padding: 14px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-l);
+  background: var(--bb-surface);
+  box-shadow: var(--bb-elev, none);
 }
 
-.diag-studio .ds-workspace .bb-lab-hero .dl-hero-top {
+.diag-studio .ds-workspace .bb-lab-hero-top {
+  display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
+  gap: 10px 12px;
+  min-width: 0;
 }
 
-.diag-studio .ds-workspace .bb-lab-hero .dl-hero-copy {
-  flex: 1 1 100px;
+.diag-studio .ds-workspace .bb-lab-hero-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-accent);
 }
 
-.diag-studio .ds-workspace .bb-lab-hero .dl-hero-side {
+.diag-studio .ds-workspace .bb-lab-hero-copy {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-eyebrow {
+  margin: 0 0 3px;
+  color: var(--bb-accent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .bb-lab-title {
+  margin: 0;
+  color: var(--bb-ink);
+  font-family: var(--font-display);
+  font-size: clamp(21px, 2.6vw, 27px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-desc {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  color: var(--bb-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-hero-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   align-items: flex-end;
   min-width: 78px;
   max-width: 104px;
 }
 
 .diag-studio .ds-workspace .bb-lab-gauge {
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
   gap: 5px;
 }
@@ -39,86 +141,672 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 58px;
-  height: 58px;
-  border: 2px solid var(--dl-line-strong);
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
-  font-size: 18px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
 }
 
-.diag-studio .ds-workspace .bb-lab-ring::before {
-  content: '';
+.diag-studio .ds-workspace .bb-lab-ring__svg {
   position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--dl-panel-2);
-  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.diag-studio .ds-workspace .bb-lab-ring__track {
+  fill: none;
+  stroke: var(--bb-line);
+  stroke-width: 2.6;
+}
+
+.diag-studio .ds-workspace .bb-lab-ring__arc {
+  fill: none;
+  stroke: var(--bb-ok);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: var(--bb-pct, 0) 100;
+  transition: stroke-dasharray var(--motion-base) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .bb-lab-ring__val {
   position: relative;
   z-index: 1;
+  color: var(--bb-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .diag-studio .ds-workspace .bb-lab-ring__label {
   max-width: 104px;
+  color: var(--bb-dim);
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1.3;
   text-align: right;
-}
-
-.diag-studio .ds-workspace .bb-lab-chips,
-.diag-studio .ds-workspace .bb-lab-steps {
-  gap: 5px;
-}
-
-.diag-studio .ds-workspace .bb-lab-chips .dl-chip,
-.diag-studio .ds-workspace .bb-lab-steps .dl-chip {
-  padding: 4px 9px;
-  overflow: visible;
-  font-size: 10.5px;
-  line-height: 1.3;
-  text-align: left;
-  text-overflow: clip;
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 
-/* .dl-callout в общем скине — flex-строка «иконка + текст»; в хабе ББ это
-   текстовые инструкции с <b> посреди фразы, поэтому возвращаем обычный поток
-   строки (иначе <b> становится отдельным flex-элементом и сжимается в колонку). */
-.diag-studio .ds-workspace .bb-lab .dl-callout {
-  display: block;
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='ok'] .bb-lab-ring__label {
+  color: var(--bb-ok);
 }
 
-.diag-studio .ds-workspace .bb-lab-howto b {
-  color: var(--dl-accent);
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='warn'] .bb-lab-ring__arc {
+  stroke: var(--bb-warn);
 }
 
-.diag-studio .ds-workspace .bb-lab-toast {
-  color: var(--dl-fg);
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='warn'] .bb-lab-ring__label {
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='critical'] .bb-lab-ring__arc {
+  stroke: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='critical'] .bb-lab-ring__label {
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='nodata'] .bb-lab-ring__arc {
+  stroke: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='nodata'] .bb-lab-ring__val {
+  color: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab-gauge[data-state='nodata'] .bb-lab-ring__label {
+  color: var(--bb-faint);
+}
+
+/* ── 3. Общие примитивы: чипы, теги, кнопки, пилюли, карточки ────────── */
+
+.diag-studio .ds-workspace .bb-lab-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 1px solid var(--bb-line);
+  border-radius: 999px;
+  background: var(--bb-surface-2);
+  color: var(--bb-dim);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border: 1px solid var(--bb-line);
+  border-radius: 999px;
+  background: var(--bb-surface-2);
+  color: var(--bb-dim);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-tag--xs {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.diag-studio .ds-workspace .bb-lab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--bb-line);
+  border-radius: 999px;
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn:hover {
+  border-color: var(--bb-line-strong);
+  background: var(--bb-surface-3);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn:active {
+  transform: scale(0.98);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn:disabled,
+.diag-studio .ds-workspace .bb-lab-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--primary {
+  border-color: transparent;
+  background: var(--bb-accent);
+  color: var(--bb-accent-contrast);
   font-weight: 700;
 }
 
-.diag-studio .ds-workspace .bb-lab-selected {
-  color: var(--dl-muted);
+.diag-studio .ds-workspace .bb-lab-btn--primary:hover {
+  border-color: transparent;
+  background: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--soft {
+  border-color: var(--bb-line-strong);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--soft:hover {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--warn {
+  border-color: var(--bb-warn);
+  background: var(--bb-warn-soft);
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--danger {
+  border-color: var(--bb-danger);
+  background: var(--bb-danger-soft);
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--info {
+  border-color: var(--bb-info);
+  background: var(--bb-info-soft);
+  color: var(--bb-info);
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--sm {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .bb-lab-btn--icon {
+  min-width: 44px;
+  padding: 0 10px;
+}
+
+.diag-studio .ds-workspace .bb-lab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: 999px;
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill:hover {
+  border-color: var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill[aria-pressed='true'],
+.diag-studio .ds-workspace .bb-lab-pill[aria-checked='true'] {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+  box-shadow: inset 0 0 0 1px var(--bb-accent-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill--ok[aria-pressed='true'],
+.diag-studio .ds-workspace .bb-lab-pill--ok[aria-checked='true'] {
+  border-color: var(--bb-ok);
+  background: var(--bb-ok-soft);
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill--warn[aria-pressed='true'],
+.diag-studio .ds-workspace .bb-lab-pill--warn[aria-checked='true'] {
+  border-color: var(--bb-warn);
+  background: var(--bb-warn-soft);
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-pill--danger[aria-pressed='true'],
+.diag-studio .ds-workspace .bb-lab-pill--danger[aria-checked='true'] {
+  border-color: var(--bb-danger);
+  background: var(--bb-danger-soft);
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+}
+
+.diag-studio .ds-workspace .bb-lab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-l);
+  background: var(--bb-surface);
+  box-shadow: var(--bb-elev, none);
+}
+
+.diag-studio .ds-workspace .bb-lab-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 2px;
+}
+
+.diag-studio .ds-workspace .bb-lab-kicker {
+  color: var(--bb-accent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .bb-lab-panel-title {
+  margin: 1px 0 0;
+  color: var(--bb-ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-block {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+}
+
+.diag-studio .ds-workspace .bb-lab-block--accent {
+  border-left: 3px solid var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-block--warn {
+  border-left: 3px solid var(--bb-warn);
+  background: var(--bb-warn-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-block--danger {
+  border-left: 3px solid var(--bb-danger);
+  background: var(--bb-danger-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-subblock {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface);
+}
+
+.diag-studio .ds-workspace .bb-lab-block-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-block-title .lx-icon {
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-line {
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-micro {
+  color: var(--bb-dim);
   font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-/* ── 2. «Что делать дальше» — лабораторный чек-лист ──────────────────── */
-
-.diag-studio .ds-workspace .bb-lab-next {
-  padding: 12px 13px 13px;
+.diag-studio .ds-workspace .bb-lab-micro b,
+.diag-studio .ds-workspace .bb-lab-line b {
+  color: var(--bb-ink);
+  font-weight: 700;
 }
+
+.diag-studio .ds-workspace .bb-lab-strong {
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-ink {
+  color: var(--bb-ink);
+}
+
+.diag-studio .ds-workspace .bb-lab-inline-warn {
+  font-weight: 400;
+}
+
+.diag-studio .ds-workspace .bb-lab-ml-auto {
+  margin-left: auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-mb0 {
+  margin-bottom: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-mb4 {
+  margin-bottom: 4px;
+}
+
+.diag-studio .ds-workspace .bb-lab-mb6 {
+  margin-bottom: 6px;
+}
+
+.diag-studio .ds-workspace .bb-lab-mt2 {
+  margin-top: 2px;
+}
+
+.diag-studio .ds-workspace .bb-lab-mt4 {
+  margin-top: 4px;
+}
+
+.diag-studio .ds-workspace .bb-lab-mt6 {
+  margin-top: 6px;
+}
+
+.diag-studio .ds-workspace .bb-lab-mt8 {
+  margin-top: 8px;
+}
+
+.diag-studio .ds-workspace .bb-lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-row--tight {
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .bb-lab-grid {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--auto-sm {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--auto-md {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.diag-studio .ds-workspace .bb-lab-grid--search {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.diag-studio .ds-workspace .bb-lab-span2 {
+  grid-column: span 2;
+  align-self: center;
+}
+
+.diag-studio .ds-workspace .bb-lab-grow {
+  flex: 1 1 200px;
+}
+
+.diag-studio .ds-workspace .bb-lab-callout {
+  display: block;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-callout b {
+  color: var(--bb-ink);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-callout--accent {
+  border-color: var(--bb-line);
+  border-left: 3px solid var(--bb-accent);
+  background: var(--bb-accent-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-callout--danger {
+  border-color: var(--bb-line);
+  border-left: 3px solid var(--bb-danger);
+  background: var(--bb-danger-soft);
+  color: var(--bb-ink);
+}
+
+.diag-studio .ds-workspace .bb-lab-toast {
+  color: var(--bb-ink);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-howto b {
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-selected {
+  color: var(--bb-dim);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .bb-lab-details {
+  min-width: 0;
+  color: var(--bb-ink);
+}
+
+.diag-studio .ds-workspace .bb-lab-details__summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--bb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .bb-lab-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diag-studio .ds-workspace .bb-lab-list--num {
+  margin: 0;
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .bb-lab-note-line {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface);
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-note-line b {
+  font-weight: 700;
+}
+
+/* ── 4. Поля ввода ──────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-input,
+.diag-studio .ds-workspace .bb-lab-textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.35;
+  caret-color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.diag-studio .ds-workspace .bb-lab-input::placeholder,
+.diag-studio .ds-workspace .bb-lab-textarea::placeholder {
+  color: var(--bb-faint);
+  opacity: 1;
+}
+
+.diag-studio .ds-workspace .bb-lab-input:hover,
+.diag-studio .ds-workspace .bb-lab-textarea:hover {
+  border-color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-input:focus,
+.diag-studio .ds-workspace .bb-lab-textarea:focus {
+  border-color: var(--bb-accent);
+  outline: 2px solid var(--bb-accent-soft);
+  outline-offset: 1px;
+}
+
+.diag-studio .ds-workspace .bb-lab-field-label {
+  display: block;
+  min-width: 0;
+  color: var(--bb-dim);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .bb-lab-field-label__text {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.diag-studio .ds-workspace .bb-lab-file-input {
+  display: none;
+}
+
+/* ── 5. «Что делать дальше» — лабораторный чек-лист ──────────────────── */
 
 .diag-studio .ds-workspace .bb-lab-next__head {
   align-items: flex-end;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .diag-studio .ds-workspace .bb-lab-next__title-wrap {
@@ -127,10 +815,9 @@
 
 .diag-studio .ds-workspace .bb-lab-next__hint {
   flex: 0 1 auto;
-  color: var(--dl-muted);
-  font-size: 10px;
+  color: var(--bb-faint);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.02em;
   line-height: 1.3;
   text-align: right;
 }
@@ -138,7 +825,7 @@
 .diag-studio .ds-workspace .bb-lab-next__list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -150,27 +837,30 @@
   min-width: 0;
   min-height: 48px;
   padding: 9px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
   font: inherit;
+  font-size: 12px;
   text-align: left;
 }
 
 .diag-studio .ds-workspace .bb-lab-step--link {
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .bb-lab-step--link:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--bb-accent);
+  background: var(--bb-surface-3);
 }
 
-.diag-studio .ds-workspace .bb-lab-step--link:active {
-  background: var(--dl-panel);
+.diag-studio .ds-workspace .bb-lab-step--link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .diag-studio .ds-workspace .bb-lab-step__num {
@@ -180,34 +870,34 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--dl-line-strong);
+  border: 1px solid var(--bb-line-strong);
   border-radius: 8px;
-  background: var(--dl-panel);
-  color: var(--dl-accent);
-  font-size: 11px;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
+  background: var(--bb-surface);
+  color: var(--bb-accent);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .bb-lab-step[data-zone='red'] .bb-lab-step__num {
-  border-color: var(--dl-danger);
-  color: var(--dl-danger);
+  border-color: var(--bb-danger);
+  color: var(--bb-danger);
 }
 
 .diag-studio .ds-workspace .bb-lab-step[data-zone='yellow'] .bb-lab-step__num {
-  border-color: var(--dl-warn);
-  color: var(--dl-warn);
+  border-color: var(--bb-warn);
+  color: var(--bb-warn);
 }
 
 .diag-studio .ds-workspace .bb-lab-step[data-zone='green'] .bb-lab-step__num {
-  border-color: var(--dl-accent-line);
-  color: var(--dl-accent);
+  border-color: var(--bb-ok);
+  color: var(--bb-ok);
 }
 
 .diag-studio .ds-workspace .bb-lab-step[data-zone='nodata'] .bb-lab-step__num {
-  border-color: var(--dl-line);
-  color: var(--dl-muted);
+  border-color: var(--bb-line);
+  color: var(--bb-faint);
 }
 
 .diag-studio .ds-workspace .bb-lab-step__text {
@@ -217,9 +907,9 @@
 
 .diag-studio .ds-workspace .bb-lab-step__title {
   display: block;
-  color: var(--dl-fg);
-  font-size: 12px;
-  font-weight: 800;
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -227,7 +917,7 @@
 .diag-studio .ds-workspace .bb-lab-step__why {
   display: block;
   margin-top: 2px;
-  color: var(--dl-muted);
+  color: var(--bb-dim);
   font-size: 11px;
   line-height: 1.42;
   overflow-wrap: anywhere;
@@ -238,30 +928,27 @@
   align-self: center;
   max-width: 46%;
   padding: 4px 8px;
-  border: 1px solid var(--dl-accent-line);
+  border: 1px solid var(--bb-line-strong);
   border-radius: 999px;
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
-  font-size: 10.5px;
-  font-weight: 800;
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .bb-lab-next__note {
-  color: var(--dl-muted);
-  font-size: 11px;
+  color: var(--bb-dim);
+  font-size: 12px;
   line-height: 1.45;
 }
 
-/* ── 3. Рабочая панель: вкладки + тело ──────────────────────────────── */
+/* ── 6. Рабочая панель: вкладки + тело ──────────────────────────────── */
 
 .diag-studio .ds-workspace .bb-lab-workbench {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 10px 12px 13px;
+  padding: 12px;
 }
 
 .diag-studio .ds-workspace .bb-lab-tabbar {
@@ -270,13 +957,58 @@
   gap: 8px;
   min-width: 0;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--dl-line);
+  border-bottom: 1px solid var(--bb-line);
 }
 
 .diag-studio .ds-workspace .bb-lab-tabs {
+  display: flex;
   flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
   padding: 2px 1px;
+}
+
+.diag-studio .ds-workspace .bb-lab-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: 13px;
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-tab:hover {
+  border-color: var(--bb-line-strong);
+  background: var(--bb-surface-3);
+}
+
+.diag-studio .ds-workspace .bb-lab-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.diag-studio .ds-workspace .bb-lab-tab.is-active,
+.diag-studio .ds-workspace .bb-lab-tab[aria-pressed='true'] {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent);
+  color: var(--bb-accent-contrast);
+  font-weight: 800;
 }
 
 .diag-studio .ds-workspace .bb-lab-apply-top {
@@ -288,527 +1020,87 @@
   min-width: 0;
 }
 
+.diag-studio .ds-workspace .bb-lab-tabbody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--bb-ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-section-title::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--bb-accent);
+}
+
 .diag-studio .ds-workspace .bb-lab-inline-btn {
   margin-top: 8px;
-}
-
-.diag-studio .ds-workspace .bb-lab-grow {
-  flex: 1 1 200px;
-}
-
-.diag-studio .ds-workspace .dl-btn.bb-lab-btn-warn {
-  border-color: var(--dl-warn);
-  background: var(--dl-warn-soft);
-  color: var(--dl-warn);
-}
-
-.diag-studio .ds-workspace .bb-lab-icon-btn {
-  min-width: 48px;
-  padding-right: 10px;
-  padding-left: 10px;
-  font-size: 14px;
 }
 
 .diag-studio .ds-workspace .bb-lab-reset-btn {
   min-width: 64px;
 }
 
-.diag-studio .ds-workspace .dl-tabbody {
-  display: block;
-  min-width: 0;
-}
-
-.diag-studio .ds-workspace .dl-tabbody > * {
-  margin-bottom: 0 !important;
-}
-
-.diag-studio .ds-workspace .dl-tabbody > * + * {
-  margin-top: 10px !important;
-}
-
-.diag-studio .ds-workspace .dl-tabbody > .dl-section-title {
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px 8px;
-  font-size: 13px;
-  line-height: 1.32;
-}
-
-.diag-studio .ds-workspace .dl-tabbody > .dl-section-title::before {
-  margin-top: 3px;
-}
-
-/* ── 4. Наследие инлайн-карточек: графит + тонкие линии ─────────────── */
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='lr-card'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pro3-card'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='stop-flags'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='return-criteria'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='single-leg'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='shoulder-screen'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='hinge-screen'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ybt-screen'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='bench-screen'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pain-monitor'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='posterior-readiness'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='scap-video'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ortho-screen'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='screen-history'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='diag-effect'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='vr-row'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='lvp-card'] {
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-card'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corr-block'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='driver-card'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='screen-priority'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='vr-advice'] {
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  box-shadow: inset 3px 0 0 var(--dl-accent);
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='return-card'] {
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  box-shadow: inset 3px 0 0 var(--dl-warn);
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='vr-limiter'] {
-  padding: 10px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-  box-shadow: inset 3px 0 0 var(--dl-accent);
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ortho-screen'] {
-  border-color: var(--dl-line) !important;
-}
-
-/* Старые синие плашки (var(--bb-tint-0a1629, ...) и соседние) → графит. */
-.diag-studio .ds-workspace .bb-lab-body [style*='0a1629'],
-.diag-studio .ds-workspace .bb-lab-body [style*='1f3a5f'] {
-  border-color: var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-}
-
-/* Фиолетовые акценты в старых инлайн-строках → акцент темы. */
-.diag-studio .ds-workspace .bb-lab-body [style*='a78bfa'] {
-  color: var(--dl-accent) !important;
-}
-
-/* ── 5. Читаемость вердиктов и дисклеймеров в «Скрининге» ───────────── */
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ohs-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='single-leg-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='shoulder-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='rot-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='erir-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='hinge-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='loaded-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='loaded-hinge-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ybt-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='bench-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pm-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='nhe-verdict'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='adductor-verdict'] {
-  font-size: 12px !important;
-  line-height: 1.45 !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='erir-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='hinge-load-note'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ybt-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='bench-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pm-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='nhe-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='adductor-honesty'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='screening-disclaimer'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='motion-capture'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ortho-note'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-view-note'] {
-  font-size: 11px !important;
-  line-height: 1.45 !important;
-}
-
-/* ── 6. «Слабые»: зоны, коррекции, стоп-флаги ───────────────────────── */
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='weak-zone'] {
-  min-height: 44px;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: 999px !important;
-  background: var(--dl-panel-2) !important;
-  color: var(--dl-fg) !important;
-  font-size: 12px !important;
-  font-weight: 800 !important;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.diag-studio .ds-workspace .bb-lab-cause {
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-xs);
-  background: var(--dl-panel);
-  color: var(--dl-fg);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn:hover {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-panel-2);
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn--ok {
-  color: var(--dl-ok);
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn--warn {
-  color: var(--dl-warn);
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn--low {
-  color: var(--dl-danger);
-}
-
-.diag-studio .ds-workspace .bb-lab-chip-btn.is-target {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
-  font-weight: 800;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='weak-zone']:hover {
-  border-color: var(--dl-accent-line) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='weak-zone'][data-active='1'] {
-  border-color: var(--dl-accent) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-pick'] {
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-xs) !important;
-  background: var(--dl-panel) !important;
-  color: var(--dl-fg) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-pick']:hover {
-  border-color: var(--dl-accent-line) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-pick'][data-active='1'] {
-  border-color: var(--dl-accent) !important;
-  background: var(--dl-accent-soft) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-pick'] > span > span {
-  color: var(--dl-muted) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='corrective-pick'][data-active='1'] [data-bb='corrective-star'] {
-  border-color: var(--dl-accent-line) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent);
-}
-
-/* ── 7. «Разбор»: секции, аудит, LVP ────────────────────────────────── */
-
-.diag-studio .ds-workspace .bb-lab-ex-section {
-  overflow: hidden;
-  padding: 0 !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-ex-section__head {
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--dl-line);
-  background: var(--dl-panel);
-  color: var(--dl-fg);
-  font-size: 11.5px;
-  font-weight: 800;
-  line-height: 1.35;
-}
-
-.diag-studio .ds-workspace .bb-lab-ex-title {
-  margin: 0 0 6px;
-  color: var(--dl-accent);
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  line-height: 1.32;
-}
-
-.diag-studio .ds-workspace .bb-lab-audit,
-.diag-studio .ds-workspace .bb-lab-ex-diag,
-.diag-studio .ds-workspace .bb-lab-ex-prof,
-.diag-studio .ds-workspace .bb-lab-ex-lib {
-  font-size: 11px;
-  line-height: 1.48;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='worst'] {
-  font-size: 11.5px;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ex-search-row'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='ex-picker'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='exec-cards'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='lib-filters'] {
-  gap: 8px !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='catalog-limit-picker'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='catalog-limit-library'] {
-  color: var(--dl-muted) !important;
-  font-size: 11px !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='lvp-card'] summary {
-  color: var(--dl-accent);
-  font-weight: 800;
-}
-
-/* ── 8. «Пропорции» ─────────────────────────────────────────────────── */
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='circ-main'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='circ-lr'] {
-  gap: 8px !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body .bb-lab-wrist-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  align-items: end;
-  min-width: 0;
-}
-
-.diag-studio .ds-workspace .bb-lab-body .bb-lab-sym-status[data-state='ok'] {
-  box-shadow: inset 3px 0 0 var(--dl-accent);
-}
-
-.diag-studio .ds-workspace .bb-lab-body .bb-lab-sym-status[data-state='low'] {
-  box-shadow: inset 3px 0 0 var(--dl-danger);
-}
-
-.diag-studio .ds-workspace .bb-lab-body .bb-lab-sym-status {
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-}
-
-/* ── 9. «Стимул-карта» и «Объём · Recovery» ─────────────────────────── */
-
-.diag-studio .ds-workspace .bb-lab-stim-summary {
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.diag-studio .ds-workspace .bb-lab-stim-summary > div,
-.diag-studio .ds-workspace .bb-lab-stim-row > div {
-  font-size: 11px !important;
-  line-height: 1.45;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='stimulus-map'] {
-  gap: 8px !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-stim-row {
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.diag-studio .ds-workspace .bb-lab-stim-row.is-warn {
-  box-shadow: inset 3px 0 0 var(--dl-warn);
-}
-
-.diag-studio .ds-workspace .bb-lab-sym-track {
-  font-size: 11px;
-  line-height: 1.48;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='vr-chips'] > span {
-  border-radius: var(--dl-radius-xs) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-vr-link {
-  flex: 1 1 140px;
-}
-
-/* ── 10. Скрининг: видео-карточка (поза) без «синих» заливок ────────── */
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-capture'] {
-  margin-top: 8px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-summary-panel'] {
-  border: 1px solid var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-result'] {
-  border: 1px solid var(--dl-line-strong) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel-2) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-camera'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-analyze'] {
-  border-color: transparent !important;
-  background: var(--dl-accent) !important;
-  color: var(--dl-accent-contrast) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-analyze']:disabled {
-  opacity: 0.55;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-gallery'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-stage-open'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-other-open'] {
-  border-color: var(--dl-line-strong) !important;
-  background: var(--dl-panel-2) !important;
-  color: var(--dl-fg) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-live'] {
-  border-color: var(--dl-accent-line) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-view-front'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-view-side'] {
-  min-height: 44px !important;
-  padding: 8px 12px !important;
-  border: 1px solid var(--dl-line) !important;
-  border-radius: 999px !important;
-  background: var(--dl-panel-2) !important;
-  color: var(--dl-fg) !important;
-  font-size: 11.5px !important;
-  font-weight: 800 !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-other-open'] {
-  min-height: 44px !important;
-  padding: 8px 12px !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-view-front'][aria-pressed='true'],
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-view-side'][aria-pressed='true'] {
-  border-color: var(--dl-accent) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-progress'] {
-  color: var(--dl-accent) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-apply'][disabled] {
-  border-color: var(--dl-line) !important;
-  background: var(--dl-panel) !important;
-  color: var(--dl-muted) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-bb='pose-apply']:not([disabled]) {
-  border-color: transparent !important;
-  background: var(--dl-accent) !important;
-  color: var(--dl-accent-contrast) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-video-hub-link] {
-  border-color: var(--dl-line) !important;
-  border-radius: var(--dl-radius-sm) !important;
-  background: var(--dl-panel) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-video-hub-link] > div:first-child {
-  color: var(--dl-accent) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-body [data-video-hub-open] {
-  border-color: var(--dl-accent-line) !important;
-  border-radius: var(--dl-radius-xs) !important;
-  background: var(--dl-accent-soft) !important;
-  color: var(--dl-accent) !important;
-}
-
-/* ── 11. Контролы хаба (BbCheckCard / BbNum / BbSheetSelect) ────────── */
+/* ── 7. Контролы хаба (BbCheckCard / BbNum / BbSheetSelect) ────────── */
 
 .diag-studio .ds-workspace .bb-lab-check {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   min-height: 48px;
   padding: 9px 10px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .bb-lab-check:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--bb-line-strong);
+  background: var(--bb-surface-3);
+}
+
+.diag-studio .ds-workspace .bb-lab-check:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .diag-studio .ds-workspace .bb-lab-check.is-on {
-  border-color: var(--bb-acc, var(--dl-accent));
-  background: var(--dl-accent-soft);
+  border-color: var(--bb-acc, var(--bb-accent));
+  background: var(--bb-accent-soft);
 }
 
 .diag-studio .ds-workspace .bb-lab-check.is-on[style*='--bb-acc'] {
-  background: var(--dl-panel-2);
+  background: var(--bb-surface-2);
   box-shadow: inset 3px 0 0 var(--bb-acc);
 }
 
@@ -819,19 +1111,17 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--dl-line-strong);
+  border: 1px solid var(--bb-line-strong);
   border-radius: 8px;
-  background: var(--dl-panel);
+  background: var(--bb-surface);
   color: transparent;
-  font-size: 13px;
-  font-weight: 900;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .bb-lab-check.is-on .bb-lab-check__box {
   border-color: transparent;
-  background: var(--bb-acc, var(--dl-accent));
-  color: var(--dl-accent-contrast);
+  background: var(--bb-acc, var(--bb-accent));
+  color: var(--bb-accent-contrast);
 }
 
 .diag-studio .ds-workspace .bb-lab-check__text {
@@ -843,8 +1133,8 @@
 .diag-studio .ds-workspace .bb-lab-check__desc {
   display: block;
   margin-top: 1px;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--bb-dim);
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -852,17 +1142,17 @@
 .diag-studio .ds-workspace .bb-lab-num {
   display: block;
   min-width: 0;
-  color: var(--dl-muted);
+  color: var(--bb-dim);
 }
 
 .diag-studio .ds-workspace .bb-lab-num__label {
   display: block;
   margin-bottom: 4px;
-  color: var(--dl-muted);
+  color: var(--bb-dim);
   font-size: 10.5px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.05em;
-  line-height: 1.2;
+  line-height: 1.25;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -883,36 +1173,57 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid var(--dl-line);
-  border-radius: 10px;
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    color 0.15s ease;
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .bb-lab-num__btn:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-num__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .diag-studio .ds-workspace .bb-lab-num__btn--plus {
-  border-color: var(--dl-accent-line);
-  background: var(--dl-accent-soft);
-  color: var(--dl-accent);
+  border-color: var(--bb-line-strong);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
 }
 
 .diag-studio .ds-workspace .bb-lab-num__input {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
-  text-align: center;
-  font-weight: 800;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--bb-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-num__input:focus {
+  border-color: var(--bb-accent);
+  outline: 2px solid var(--bb-accent-soft);
+  outline-offset: 1px;
 }
 
 .diag-studio .ds-workspace .bb-lab-select {
@@ -930,29 +1241,35 @@
   min-width: 0;
   min-height: 48px;
   padding: 9px 12px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--motion-fast) var(--ease-out);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__trigger:hover {
-  border-color: var(--dl-accent-line);
+  border-color: var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-select__trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__label {
   grid-column: 1 / -1;
-  color: var(--dl-muted);
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--bb-dim);
+  font-size: 10.5px;
+  font-weight: 700;
   letter-spacing: 0.06em;
-  line-height: 1.2;
+  line-height: 1.25;
   text-transform: uppercase;
 }
 
@@ -967,19 +1284,21 @@
 .diag-studio .ds-workspace .bb-lab-select__caret {
   grid-column: 2;
   grid-row: 2;
-  color: var(--dl-muted);
-  font-size: 11px;
+  color: var(--bb-dim);
+  font-size: 12px;
 }
 
-/* Шит рендерится внутри .screen (у него свой stacking context z-index:1), поэтому
-   поднимаем сам экран над нижней навигацией (z-index:100), пока шит открыт. */
-.screen.training-screen:has(.bb-lab-select__backdrop) {
-  z-index: 1300 !important;
+/* Шит рендерится внутри .screen (свой stacking context z-index:1), поэтому
+   поднимаем экран над нижней навигацией (z-index:100), пока шит открыт. */
+.screen.training-screen:has(.bb-lab-select__backdrop),
+.screen.training-screen:has(.bb-lab-pose-stage) {
+  z-index: 1300;
 }
 
 /* Родительский <main> создаёт stacking context (z-index:1) — поднимаем и его над .tabs (z-index:100). */
-main:has(.bb-lab-select__backdrop) {
-  z-index: 1300 !important;
+main:has(.bb-lab-select__backdrop),
+main:has(.bb-lab-pose-stage) {
+  z-index: 1300;
 }
 
 .diag-studio .ds-workspace .bb-lab-select__backdrop {
@@ -989,7 +1308,7 @@ main:has(.bb-lab-select__backdrop) {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(6, 8, 12, 0.72);
+  background: var(--bb-overlay);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__card {
@@ -998,11 +1317,11 @@ main:has(.bb-lab-select__backdrop) {
   max-height: 72vh;
   padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
-  border: 1px solid var(--dl-line-strong);
+  border: 1px solid var(--bb-line-strong);
   border-bottom: none;
-  border-radius: 18px 18px 0 0;
-  background: var(--dl-panel);
-  box-shadow: var(--ath-shadow-elevated, 0 -14px 36px rgba(0, 0, 0, 0.42));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--bb-surface);
+  box-shadow: var(--elev-2, none);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__grip {
@@ -1011,15 +1330,16 @@ main:has(.bb-lab-select__backdrop) {
   height: 4px;
   margin: 0 auto 10px;
   border-radius: 4px;
-  background: var(--dl-line-strong);
+  background: var(--bb-line-strong);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__title {
   display: block;
   margin-bottom: 8px;
-  color: var(--dl-fg);
-  font-size: 14px;
-  font-weight: 900;
+  color: var(--bb-ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -1031,19 +1351,24 @@ main:has(.bb-lab-select__backdrop) {
   min-height: 48px;
   margin-bottom: 6px;
   padding: 10px 12px;
-  border: 1px solid var(--dl-line);
-  border-radius: var(--dl-radius-sm);
-  background: var(--dl-panel-2);
-  color: var(--dl-fg);
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
 
+.diag-studio .ds-workspace .bb-lab-select__opt:hover {
+  border-color: var(--bb-line-strong);
+}
+
 .diag-studio .ds-workspace .bb-lab-select__opt.is-active {
-  border-color: var(--dl-accent);
-  background: var(--dl-accent-soft);
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__dot {
@@ -1053,15 +1378,15 @@ main:has(.bb-lab-select__backdrop) {
   justify-content: center;
   width: 20px;
   height: 20px;
-  border: 1px solid var(--dl-line-strong);
+  border: 1px solid var(--bb-line-strong);
   border-radius: 50%;
-  color: var(--dl-accent);
+  color: var(--bb-accent);
   font-size: 11px;
   line-height: 1;
 }
 
 .diag-studio .ds-workspace .bb-lab-select__opt.is-active .bb-lab-select__dot {
-  border-color: var(--dl-accent);
+  border-color: var(--bb-accent);
 }
 
 .diag-studio .ds-workspace .bb-lab-select__opt-text {
@@ -1072,8 +1397,8 @@ main:has(.bb-lab-select__backdrop) {
 .diag-studio .ds-workspace .bb-lab-select__opt-hint {
   display: block;
   margin-top: 1px;
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--bb-dim);
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -1082,14 +1407,822 @@ main:has(.bb-lab-select__backdrop) {
   width: 100%;
 }
 
-/* ── 12. Футер: сводка, спец-блок, мост, экспорт ────────────────────── */
+/* ── 8. «Слабые»: зоны, причины, коррекции, стоп-флаги ──────────────── */
 
-.diag-studio .ds-workspace .bb-lab-footer {
+.diag-studio .ds-workspace .bb-lab-cause {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 13px 13px;
+  gap: 2px;
 }
+
+.diag-studio .ds-workspace .bb-lab-cause > b {
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-corr {
+  min-width: 0;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-left: 3px solid var(--bb-accent);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface);
+}
+
+.diag-studio .ds-workspace .bb-lab-corr__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bb-accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick:hover {
+  border-color: var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick[data-active='1'] {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick__star {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--bb-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick[data-active='1'] .bb-lab-pick__star {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab-pick__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-pick__sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--bb-dim);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .bb-lab-corr-row {
+  margin-top: 6px;
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-corr-row b {
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-headcov-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-headcov-row .lx-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.diag-studio .ds-workspace .bb-lab-crit {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-crit .lx-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.diag-studio .ds-workspace .bb-lab-criterion-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .bb-lab-criterion-input {
+  width: 60px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--bb-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ── 9. «Скрининг»: вердикты, поза, орто ────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-verdict {
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-verdict-block {
+  border-left: 3px solid var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-verdict-block[data-level='muted'] {
+  border-left-color: var(--bb-line);
+  background: var(--bb-surface-2);
+}
+
+.diag-studio .ds-workspace .bb-lab-verdict-block[data-level='ok'] {
+  border-left-color: var(--bb-ok);
+  background: var(--bb-ok-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-verdict-block[data-level='warn'] {
+  border-left-color: var(--bb-warn);
+  background: var(--bb-warn-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-verdict-block[data-level='critical'] {
+  border-left-color: var(--bb-danger);
+  background: var(--bb-danger-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--bb-line-strong);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-views {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-view {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-view:hover {
+  border-color: var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-view[aria-pressed='true'] {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+  box-shadow: inset 0 0 0 1px var(--bb-accent-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--bb-line-strong);
+  border-left: 3px solid var(--bb-accent);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-apply {
+  align-self: flex-start;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--bb-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ── 10. «Разбор»: аудит, секции, LVP ───────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-audit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .bb-lab-audit-empty {
+  margin: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-section {
+  padding: 0;
+  overflow: hidden;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-section__head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--bb-line);
+  background: var(--bb-surface);
+  color: var(--bb-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-muscle {
+  padding: 8px 10px;
+  border-top: 1px solid var(--bb-line);
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-muscle:first-child {
+  border-top: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-muscle[data-flag='1'] {
+  background: var(--bb-danger-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-muscle__name {
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-title {
+  margin: 0 0 6px;
+  color: var(--bb-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface);
+  color: var(--bb-ink);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn:hover {
+  border-color: var(--bb-line-strong);
+  background: var(--bb-surface-2);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn--ok {
+  border-left: 3px solid var(--bb-ok);
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn--warn {
+  border-left: 3px solid var(--bb-warn);
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn--low {
+  border-left: 3px solid var(--bb-danger);
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn.is-target {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-chip-btn .lx-icon {
+  flex: 0 0 auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-rank {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--bb-line);
+  border-radius: 999px;
+  background: var(--bb-surface-3);
+  color: var(--bb-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.diag-studio .ds-workspace .bb-lab-rank[data-first='1'] {
+  border-color: transparent;
+  background: var(--bb-accent);
+  color: var(--bb-accent-contrast);
+}
+
+.diag-studio .ds-workspace .bb-lab-ex-corr[data-first='1'] {
+  border-left: 3px solid var(--bb-accent);
+  background: var(--bb-surface);
+}
+
+.diag-studio .ds-workspace .bb-lab-lib-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-lvp-card > summary {
+  margin-bottom: 2px;
+}
+
+/* ── 11. «Пропорции» ─────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-wrist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-wrist-note {
+  align-self: end;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .bb-lab-wrist-tag {
+  align-self: end;
+  justify-self: start;
+}
+
+.diag-studio .ds-workspace .bb-lab-sym-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 3px solid var(--bb-line-strong);
+}
+
+.diag-studio .ds-workspace .bb-lab-sym-status[data-state='ok'] {
+  border-left-color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-sym-status[data-state='low'] {
+  border-left-color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-sym-track {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ── 12. «Стимул-карта» ──────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-stim-summary {
+  display: flex;
+  flex-direction: column;
+}
+
+.diag-studio .ds-workspace .bb-lab-stim-map {
+  gap: 8px;
+}
+
+.diag-studio .ds-workspace .bb-lab-stim-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.diag-studio .ds-workspace .bb-lab-stim-row.is-warn {
+  border-left: 3px solid var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-stim-row__name {
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-stim-row__stats {
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ── 13. «Объём · Recovery · Mobility» ──────────────────────────────── */
+
+.diag-studio .ds-workspace .bb-lab-vr-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--bb-line);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-chip[data-zone='green'] {
+  border-left: 3px solid var(--bb-ok);
+  background: var(--bb-ok-soft);
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-chip[data-zone='yellow'] {
+  border-left: 3px solid var(--bb-warn);
+  background: var(--bb-warn-soft);
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-chip[data-zone='red'] {
+  border-left: 3px solid var(--bb-danger);
+  background: var(--bb-danger-soft);
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-chip[data-zone='nodata'] {
+  border-left: 3px solid var(--bb-faint);
+  color: var(--bb-dim);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-chip__detail {
+  display: block;
+  color: var(--bb-dim);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bb-line);
+  border-left: 3px solid var(--bb-line-strong);
+  border-radius: var(--radius-m);
+  background: var(--bb-surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='green'] {
+  border-left-color: var(--bb-ok);
+  background: var(--bb-ok-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='yellow'] {
+  border-left-color: var(--bb-warn);
+  background: var(--bb-warn-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='red'] {
+  border-left-color: var(--bb-danger);
+  background: var(--bb-danger-soft);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='nodata'] {
+  border-left-color: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block__title {
+  display: block;
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='green'] .bb-lab-vr-block__title {
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='yellow'] .bb-lab-vr-block__title {
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-block[data-zone='red'] .bb-lab-vr-block__title {
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row {
+  padding: 8px 10px;
+  border: 1px solid var(--bb-line);
+  border-left: 3px solid var(--bb-line-strong);
+  border-radius: var(--radius-s);
+  background: var(--bb-surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='exceeding_mrv'] {
+  border-left-color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='approaching_mrv'] {
+  border-left-color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='below_mev'] {
+  border-left-color: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='optimal'] {
+  border-left-color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row__name {
+  color: var(--bb-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row__stats {
+  margin-left: 6px;
+  color: var(--bb-ink);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='exceeding_mrv'] .bb-lab-vr-row__stats {
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='approaching_mrv'] .bb-lab-vr-row__stats {
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='below_mev'] .bb-lab-vr-row__stats {
+  color: var(--bb-dim);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-row[data-status='optimal'] .bb-lab-vr-row__stats {
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab-vr-link {
+  flex: 1 1 140px;
+}
+
+/* ── 14. Видео-разбор позы (карточка + полноэкранный оверлей) ────────── */
+
+.diag-studio .ds-workspace .bb-lab-pose {
+  display: flex;
+  flex-direction: column;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-camera,
+.diag-studio .ds-workspace .bb-lab-pose-gallery {
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-camera {
+  flex: 1 1 170px;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-gallery {
+  flex: 0 1 auto;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-video {
+  width: 100%;
+  max-height: 220px;
+  border-radius: var(--radius-s);
+  background: var(--bb-canvas);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bb-info);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-status {
+  color: var(--bb-danger);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-share {
+  align-self: center;
+  color: var(--bb-dim);
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: var(--bb-canvas);
+  color: var(--bb-ink);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: var(--bb-surface);
+  border-bottom: 1px solid var(--bb-line);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  background: var(--bb-canvas);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__video {
+  width: 100%;
+  height: 100%;
+  background: var(--bb-canvas);
+  object-fit: contain;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background: var(--bb-surface);
+  border-top: 1px solid var(--bb-line);
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__status {
+  color: var(--bb-danger);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__lines {
+  color: var(--bb-accent);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.diag-studio .ds-workspace .bb-lab-pose-stage__hint {
+  color: var(--bb-dim);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ── 15. Футер: сводка, спец-блок, мост, экспорт ────────────────────── */
 
 .diag-studio .ds-workspace .bb-lab-footer__head {
   display: flex;
@@ -1097,47 +2230,47 @@ main:has(.bb-lab-select__backdrop) {
   gap: 3px;
   min-width: 0;
   padding-bottom: 9px;
-  border-bottom: 1px solid var(--dl-line);
+  border-bottom: 1px solid var(--bb-line);
 }
 
 .diag-studio .ds-workspace .bb-lab-footer__summary {
-  color: var(--dl-fg);
+  color: var(--bb-ink);
   font-size: 12.5px;
-  font-weight: 800;
-  line-height: 1.35;
+  font-weight: 700;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .bb-lab-footer__findings {
-  color: var(--dl-muted);
-  font-size: 11px;
-  line-height: 1.42;
+  color: var(--bb-dim);
+  font-size: 12px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .bb-lab-history[data-trend='up'] {
-  color: var(--dl-accent) !important;
-}
-
-.diag-studio .ds-workspace .bb-lab-footer .dl-callout {
-  font-size: 11px;
-  line-height: 1.45;
+  color: var(--bb-ok);
 }
 
 .diag-studio .ds-workspace .bb-lab-history[data-trend='down'] {
-  color: var(--dl-danger) !important;
+  color: var(--bb-danger);
 }
 
 .diag-studio .ds-workspace .bb-lab-history[data-trend='flat'] {
-  color: var(--dl-muted) !important;
+  color: var(--bb-dim);
 }
 
-.diag-studio .ds-workspace .bb-lab-footer [data-bb='sex-age-notes'] {
-  color: var(--dl-muted) !important;
+.diag-studio .ds-workspace .bb-lab-footer .bb-lab-callout {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .bb-lab-notes {
+  color: var(--bb-dim);
 }
 
 .diag-studio .ds-workspace .bb-lab-critical {
-  color: var(--dl-fg) !important;
+  color: var(--bb-ink);
   font-weight: 700;
 }
 
@@ -1156,10 +2289,10 @@ main:has(.bb-lab-select__backdrop) {
 
 .diag-studio .ds-workspace .bb-lab-spec__head > b {
   flex: 1 1 100%;
-  color: var(--dl-fg);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.3;
+  color: var(--bb-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
@@ -1175,9 +2308,9 @@ main:has(.bb-lab-select__backdrop) {
 
 .diag-studio .ds-workspace .bb-lab-spec__why,
 .diag-studio .ds-workspace .bb-lab-spec__weeks {
-  color: var(--dl-muted);
-  font-size: 11px;
-  line-height: 1.48;
+  color: var(--bb-dim);
+  font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -1185,20 +2318,23 @@ main:has(.bb-lab-select__backdrop) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-left: 3px solid var(--dl-accent) !important;
+  border-left: 3px solid var(--bb-accent);
 }
 
 .diag-studio .ds-workspace .bb-lab-bridge__title {
-  color: var(--dl-accent);
-  font-size: 11.5px;
-  font-weight: 900;
-  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bb-accent);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
 }
 
 .diag-studio .ds-workspace .bb-lab-bridge__body {
-  color: var(--dl-fg);
-  font-size: 11px;
-  line-height: 1.48;
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -1217,54 +2353,114 @@ main:has(.bb-lab-select__backdrop) {
 }
 
 .diag-studio .ds-workspace .bb-lab-footer__note {
-  color: var(--dl-muted);
-  font-size: 10.5px;
+  color: var(--bb-dim);
+  font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .diag-studio .ds-workspace .bb-lab-footer__note b {
-  color: var(--dl-fg);
-  font-weight: 800;
+  color: var(--bb-ink);
+  font-weight: 700;
 }
 
-/* ── 13. Адаптив ────────────────────────────────────────────────────── */
+/* ── 16. Тоновые состояния (data-tone) — последними, чтобы перекрывать
+   базовые цвета компонентов без усиления веса селекторов ───────────── */
+
+.diag-studio .ds-workspace .bb-lab [data-tone='accent'] {
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='ok'] {
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='warn'] {
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='danger'] {
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='info'] {
+  color: var(--bb-info);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='dim'] {
+  color: var(--bb-dim);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='faint'] {
+  color: var(--bb-faint);
+}
+
+.diag-studio .ds-workspace .bb-lab [data-tone='ink'] {
+  color: var(--bb-ink);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-chip[data-tone='accent'],
+.diag-studio .ds-workspace .bb-lab .bb-lab-tag[data-tone='accent'] {
+  border-color: var(--bb-accent);
+  background: var(--bb-accent-soft);
+  color: var(--bb-accent);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-chip[data-tone='ok'],
+.diag-studio .ds-workspace .bb-lab .bb-lab-tag[data-tone='ok'] {
+  border-color: var(--bb-ok);
+  background: var(--bb-ok-soft);
+  color: var(--bb-ok);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-chip[data-tone='warn'],
+.diag-studio .ds-workspace .bb-lab .bb-lab-tag[data-tone='warn'] {
+  border-color: var(--bb-warn);
+  background: var(--bb-warn-soft);
+  color: var(--bb-warn);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-chip[data-tone='danger'],
+.diag-studio .ds-workspace .bb-lab .bb-lab-tag[data-tone='danger'] {
+  border-color: var(--bb-danger);
+  background: var(--bb-danger-soft);
+  color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-chip[data-tone='info'],
+.diag-studio .ds-workspace .bb-lab .bb-lab-tag[data-tone='info'] {
+  border-color: var(--bb-info);
+  background: var(--bb-info-soft);
+  color: var(--bb-info);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-pose-result[data-tone='danger'] {
+  border-left-color: var(--bb-danger);
+}
+
+.diag-studio .ds-workspace .bb-lab .bb-lab-pose-result[data-tone='warn'] {
+  border-left-color: var(--bb-warn);
+}
+
+/* ── 17. Адаптив ────────────────────────────────────────────────────── */
 
 @media (max-width: 640px) {
   .diag-studio .ds-workspace .bb-lab-hero {
-    gap: 8px;
-    padding: 11px 12px 16px;
+    gap: 10px;
+    padding: 12px 12px 14px;
   }
 
-  .diag-studio .ds-workspace .bb-lab-hero .dl-hero-top {
-    gap: 6px 8px;
-  }
-
-  .diag-studio .ds-workspace .bb-lab-hero .dl-hero-copy {
-    flex: 1 1 96px;
-  }
-
-  .diag-studio .ds-workspace .bb-lab-hero .dl-desc {
-    font-size: 11px;
-    line-height: 1.42;
-  }
-
-  .diag-studio .ds-workspace .bb-lab-hero .dl-callout {
-    padding: 8px 10px;
-    font-size: 10.5px;
-    line-height: 1.42;
+  .diag-studio .ds-workspace .bb-lab-hero-copy {
+    flex: 1 1 140px;
   }
 
   .diag-studio .ds-workspace .bb-lab-ring {
     width: 54px;
     height: 54px;
-    font-size: 16px;
   }
 
-  .diag-studio .ds-workspace .bb-lab-chips .dl-chip,
-  .diag-studio .ds-workspace .bb-lab-steps .dl-chip {
-    padding: 3px 8px;
-    font-size: 10px;
+  .diag-studio .ds-workspace .bb-lab-ring__val {
+    font-size: 18px;
   }
 
   .diag-studio .ds-workspace .bb-lab-tabbar {
@@ -1281,30 +2477,61 @@ main:has(.bb-lab-select__backdrop) {
     margin-left: auto;
   }
 
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='ankle-grid'],
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='shoulder-flex'],
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='ankle-straight'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+  .diag-studio .ds-workspace .bb-lab-grid--2,
+  .diag-studio .ds-workspace .bb-lab-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='ankle-grid'] > :last-child,
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='ankle-straight'] > :last-child {
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='ankle-grid'],
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='shoulder-flex'],
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='ankle-straight'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='ankle-grid'] > :last-child,
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='ankle-straight'] > :last-child {
     grid-column: 1 / -1;
   }
 
-  .diag-studio .ds-workspace .bb-lab-body .bb-lab-wrist-grid {
+  .diag-studio .ds-workspace .bb-lab-wrist-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .diag-studio .ds-workspace .bb-lab-next__hint {
     max-width: 46%;
   }
+
+  .diag-studio .ds-workspace .bb-lab-ex-muscle .bb-lab-row {
+    gap: 4px;
+  }
 }
 
 @media (max-width: 420px) {
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='exec-cards'],
-  .diag-studio .ds-workspace .bb-lab-body [data-bb='lib-filters'] {
-    grid-template-columns: minmax(0, 1fr) !important;
+  .diag-studio .ds-workspace .bb-lab-grid--2,
+  .diag-studio .ds-workspace .bb-lab-grid--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='exec-cards'],
+  .diag-studio .ds-workspace .bb-lab-grid[data-bb='lib-filters'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diag-studio .ds-workspace .bb-lab-grid--search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diag-studio .ds-workspace .bb-lab-export {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-studio .ds-workspace .bb-lab *,
+  .diag-studio .ds-workspace .bb-lab *::before,
+  .diag-studio .ds-workspace .bb-lab *::after {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
   }
 }

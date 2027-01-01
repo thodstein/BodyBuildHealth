@@ -11,7 +11,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     }
     render(<ArmliftingDiagnosticsHub />);
     expect(screen.getByLabelText(/RT кг/)).toBeTruthy();
-    expect(screen.getByText('📏 Замеры')).toBeTruthy();
+    expect(screen.getByText('Замеры')).toBeTruthy();
     expect(document.body.textContent).not.toContain('Last-man-standing');
     expect(document.body.textContent).not.toContain('90/96/102');
     expect(screen.queryByLabelText(/Вес попытки кг/)).toBeNull();
@@ -23,7 +23,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText('Диагностика: снаряд')).toBeTruthy();
     fireEvent.click(screen.getByText('Saxon'));
     fireEvent.click(screen.getByText('Срыв с пола'));
@@ -36,7 +36,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     const fouls = screen.getByLabelText('Диагностика: фолы');
     const chips = fouls.querySelectorAll('button');
     fireEvent.click(chips[0]);
@@ -53,11 +53,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText('Диагностика: цепочка движения')).toBeTruthy();
     fireEvent.click(screen.getByText('Срыв с пола'));
     expect(document.body.textContent).toContain('Отрыв');
-    expect(document.body.textContent).toContain('✗');
+    expect(document.querySelector('[data-arm="lift-chain"] [data-failed="true"]')).toBeTruthy();
   });
   it('единый вердикт: звено + причина, без дубля', () => {
     try {
@@ -66,7 +66,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     fireEvent.click(screen.getByText('CoC'));
     fireEvent.click(screen.getByText('Не закрыл'));
     expect(document.body.textContent).toContain('дробление (crush)');
@@ -79,7 +79,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText('Диагностика: уровни тестов')).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Pinch-hold сек/), { target: { value: '50' } });
     expect(document.body.textContent).toContain('Элита');
@@ -107,10 +107,10 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     fireEvent.change(screen.getByLabelText(/Pinch-hold сек/), { target: { value: '15' } });
     expect(document.body.textContent).toContain('Прошлый замер');
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     fireEvent.click(screen.getByText('6 нед'));
     expect(document.body.textContent).toContain('Нед 6');
   });
@@ -125,7 +125,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     fireEvent.change(screen.getByLabelText(/Pinch левая кг/), { target: { value: '40' } });
     fireEvent.change(screen.getByLabelText(/Pinch правая кг/), { target: { value: '50' } });
     expect(document.body.textContent).toContain('Pinch-асимметрия');
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText(/Разгибание запястья градусы/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Разгибание запястья градусы/), { target: { value: '55' } });
     expect(document.body.textContent).toContain('ROM-провал');
@@ -141,10 +141,10 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     fireEvent.change(screen.getByLabelText(/Axle кг/), { target: { value: '120' } });
     fireEvent.click(screen.getByText(/Диагностировать слабейший/));
     expect(screen.getByLabelText('Диагностика: цепочка движения')).toBeTruthy();
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     expect(document.body.textContent).toContain('Нед 4');
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.body.textContent).toContain('Rolling Thunder');
   });
   it('D16: релевантные тесты и перетест-due', () => {
@@ -163,7 +163,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.body.textContent).toContain('релевантны: Farmer-hold');
     expect(document.body.textContent).toContain('пора перетест');
   });
@@ -179,7 +179,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     const txt = document.body.textContent || '';
     expect(txt).toContain('Fat Gripz');
     expect(txt).not.toContain('fat_gripz');
@@ -191,7 +191,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     expect(document.body.textContent).toContain('в конце тренировки');
   });
   it('D18: полнота диагностики растёт с вводом', () => {
@@ -201,7 +201,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(screen.getByLabelText('Диагностика: полнота')).toBeTruthy();
     expect(document.body.textContent).toContain('Полнота диагностики: 0%');
     fireEvent.click(screen.getByText('Срыв с пола'));
@@ -226,7 +226,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     expect(document.body.textContent).toContain('Свежим');
     expect(document.body.textContent).toContain('причина: объём → выносливость');
   });
@@ -237,7 +237,7 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
       /* noop */
     }
     render(<ArmliftingDiagnosticsHub />);
-    fireEvent.click(screen.getByText('🔧 Коррекция'));
+    fireEvent.click(screen.getByText('Коррекция'));
     expect(screen.getByText(/Спец-блок волной/)).toBeTruthy();
   });
 });

@@ -91,6 +91,14 @@ describe('DiagnosticStudioHub: единая студия с подвкладка
     expect(container.textContent).toContain('Техника');
     expect(container.textContent).toContain('Динамика');
     expect(container.querySelector('[data-diag-cta="bb"]')?.textContent).toContain('Открыть направление');
+    // v2-оболочка: серифная обложка, стеклянная лента вкладок с Icon (без эмодзи)
+    expect(container.querySelector('.dg-hero')).toBeTruthy();
+    expect(container.querySelectorAll('.dg-tab')).toHaveLength(8);
+    expect(container.querySelectorAll('.dg-tab .lx-icon')).toHaveLength(8);
+    expect(container.querySelector('.dg-tab')?.textContent?.trim()).not.toMatch(
+      /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+    );
+    expect(container.querySelectorAll('.dg-stage')).toHaveLength(6);
   });
 
   it('фокус этапа «Причина» → карточка ББ открывает хаб сразу на вкладке «Слабые»', async () => {
@@ -123,10 +131,14 @@ describe('DiagnosticStudioHub: единая студия с подвкладка
     fireEvent.click(container.querySelector('[data-diag="to-route"]') as Element);
     expect(container.querySelector('[data-diag-panel="overview"]')).toBeTruthy();
     const cont = container.querySelector('[data-diag="continue"]') as HTMLElement;
-    expect(cont.textContent).toContain('Продолжить: 🤝 Арм');
+    expect(cont.textContent).toContain('Продолжить: Арм');
     fireEvent.click(cont);
     await screen.findByTestId('stub-arm');
     expect(document.activeElement).toBe(container.querySelector('[data-diag-panel="arm"]'));
+    // Рабочая область сохраняет scope-класс хабов ds-workspace и получает v2-класс dg-workspace.
+    const armPanel = container.querySelector('[data-diag-panel="arm"]');
+    expect(armPanel?.className).toContain('ds-workspace');
+    expect(armPanel?.className).toContain('dg-workspace');
   });
 
   it('одностраничный «Мастер движения» открывается без внутренней вкладки и получает живые props', async () => {

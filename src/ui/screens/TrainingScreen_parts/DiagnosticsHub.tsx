@@ -1,13 +1,15 @@
 /** DiagnosticsHub.tsx — ДИАГНОСТИКА ДВИЖЕНИЯ.
  *  Анализ техники по 12 движениям: углы суставов, траектория штанги, скорость (VBT), видео (BlazePose) и подбор коррекций.
- *  Шапка — лабораторный hero «Blackline Lab»; ниже — единый инструмент LiftMasterCard. */
+ *  Обложка — Training Ledger v2 (серифный заголовок, линейка показаний, спокойные поверхности); ниже — единый инструмент LiftMasterCard. */
 import React, { useEffect, useMemo, useState } from 'react';
+import { Icon } from '../../kit/Icon';
 import { LiftMasterCard } from './LiftMasterCard';
 import type { WorkoutLog } from '../../../core/types';
 import type { TrainingProfile } from './training-profile';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import { dispatchTrainingOpenTab } from './training-open-tab';
 import './movement-diag-lab.css';
+import { useDiagT } from './diagnostic-studio-i18n';
 
 export interface DiagnosticsHubProps {
   sessions: WorkoutLog[];
@@ -40,6 +42,7 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
   monotony,
   exercises,
 }) => {
+  const { t } = useDiagT();
   const [sessionRev, setSessionRev] = useState(0);
   useEffect(() => {
     const bump = () => setSessionRev((n) => n + 1);
@@ -80,27 +83,27 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
   }, [template]);
 
   return (
-    <div className="dl-hub hub-diag ath-scope">
-      <header className="dl-hero" data-diag="movement-hero">
-        <div className="dl-hero-top">
-          <div className="dl-hero-icon" aria-hidden="true">
-            🔬
+    <div className="lm-hub hub-diag ath-scope">
+      <header className="lm-mast" data-diag="movement-hero">
+        <div className="lm-mast__top">
+          <div className="lm-mast__icon" aria-hidden="true">
+            <Icon name="flask" size={22} aria-hidden />
           </div>
-          <div className="dl-hero-copy">
-            <div className="dl-eyebrow">ДИАГНОСТИКА ДВИЖЕНИЯ</div>
-            <h2 className="dl-title">Диагностика движения</h2>
-            <p className="dl-desc">
-              Выбери движение — получи углы, траекторию, скорость и точечные коррекции. Видео — по желанию.
+          <div className="lm-mast__copy">
+            <div className="lm-eyebrow">{t('ДИАГНОСТИКА ДВИЖЕНИЯ', 'MOVEMENT DIAGNOSTICS')}</div>
+            <div className="lm-mast__title" role="heading" aria-level={2}>{t('Диагностика движения', 'Movement diagnostics')}</div>
+            <p className="lm-mast__desc">
+              {t('Выбери движение — получи углы, траекторию, скорость и точечные коррекции. Видео — по желанию.', 'Pick a lift — get angles, bar path, speed and targeted corrections. Video is optional.')}
             </p>
-            <div className="dl-chips" aria-label="Сводка модуля">
-              <span className="dl-chip dl-chip--accent">12 движений</span>
-              <span className="dl-chip">углы · траектория · VBT</span>
-              <span className="dl-chip">срывы · RIR · мезо</span>
+            <div className="lm-chips" aria-label={t('Сводка модуля', 'Module summary')}>
+              <span className="lm-chip lm-chip--accent">{t('12 движений', '12 lifts')}</span>
+              <span className="lm-chip">{t('углы · траектория · VBT', 'angles · bar path · VBT')}</span>
+              <span className="lm-chip">{t('срывы · RIR · мезо', 'faults · RIR · meso')}</span>
             </div>
           </div>
         </div>
-        <div className="dl-callout" role="note">
-          <span aria-hidden="true">📐</span>
+        <div className="lm-callout" role="note">
+          <Icon name="ruler" size={16} aria-hidden />
           <span>
             <strong>Правило работы:</strong> заголовок блока — кнопка, скрыть/раскрыть по клику. Протокол берётся из
             цикла, видео считает скорость автоматически.
@@ -108,11 +111,12 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
         </div>
         <button
           type="button"
-          className="dl-btn dl-btn--soft dl-btn--block"
+          className="lm-btn lm-btn--soft lm-btn--block"
           data-diag="open-vbt"
           onClick={() => dispatchTrainingOpenTab('calc_vbt')}
         >
-          ⚡ Скорость — полный разбор: Анализ силы → VBT (LVP один, без дубля)
+          <Icon name="zap" size={16} aria-hidden />
+          Скорость — полный разбор: Анализ силы → VBT (LVP один, без дубля)
         </button>
       </header>
       <LiftMasterCard

@@ -29,7 +29,7 @@ describe('ta v5 UI', () => {
   });
   it('толчок: увод назад + быстрый dip → drive-нота Nagao', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🦾 Толчок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Толчок' }));
     fireEvent.change(screen.getByPlaceholderText('5'), { target: { value: '6' } });
     fireEvent.click(screen.getByRole('button', { name: 'Быстрое сгибание коленей в dip' }));
     expect(container.querySelector('[data-wl="jerk-drive-note"]')?.textContent).toMatch(/Nagao/);
@@ -37,7 +37,7 @@ describe('ta v5 UI', () => {
   it('LVP присед лёгкий → баллистик-нота', () => {
     seed({ lvpLift: 'squat', lvp50: '2.0', lvp65: '1.8', lvp75: '1.5', lvp90: '1.3' });
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '⚡ VBT/FvR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'VBT/FvR' }));
     expect(container.querySelector('[data-wl="lvp-ballistic"]')?.textContent).toMatch(/тормозной фазой/);
   });
   it('возраст + re-screen фаз в Summary', () => {    seed({ progAge: '45' });
@@ -57,12 +57,12 @@ describe('ta v5 UI', () => {
   });
   it('П2: импорт Kinovea убран — turnoverMs только из ручного ввода', () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '📹 Видео' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Видео' }));
     // Кнопки разбора CSV больше нет
-    expect(screen.queryByRole('button', { name: '📊 Разобрать Kinovea CSV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Разобрать Kinovea CSV' })).toBeNull();
     expect(container.querySelector('textarea[placeholder*="Kinovea"]')).toBeNull();
     // Ручной turnover (вкладка «Рывок») продолжает доезжать до расчёта
-    fireEvent.click(screen.getByRole('button', { name: '🏋️ Рывок' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     const t = container.querySelector('[data-wl="turnover"]') as HTMLInputElement;
     expect(t).toBeTruthy();
     fireEvent.change(t, { target: { value: '320' } });
@@ -87,7 +87,7 @@ describe('ta v5 UI', () => {
   it('волна рывок+взятие → анти-смешивание в Коррекции', () => {
     seed({ snatchWeak: ['snatch_mid'], cleanWeak: ['clean_mid'] });
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByRole('button', { name: '🛠️ Коррекция' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Коррекция' }));
     expect(container.querySelector('[data-wl="wave-mix"]')?.textContent).toMatch(/разноси по дням/);
     expect(container.querySelector('[data-wl="corrective"]')?.textContent).toMatch(/\[Рывок\]|\[Взятие\]/);
   });

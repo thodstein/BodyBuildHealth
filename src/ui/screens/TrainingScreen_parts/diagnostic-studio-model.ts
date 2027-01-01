@@ -11,6 +11,8 @@
  * там уже есть, без обещаний будущих функций.
  */
 
+import type { IconName } from '../../kit/Icon';
+
 export type DiagDirectionId = 'bb' | 'movement' | 'wl' | 'strongman' | 'arm' | 'armlift';
 export type DiagStudioTab = 'overview' | 'cases' | DiagDirectionId;
 export type DiagStageId = 'diagnose' | 'cause' | 'correct' | 'exercise' | 'technique' | 'retest';
@@ -18,7 +20,8 @@ export type DiagStageId = 'diagnose' | 'cause' | 'correct' | 'exercise' | 'techn
 export interface DiagStageDef {
   id: DiagStageId;
   num: string;
-  icon: string;
+  /** Иконка v2 (`Icon` из `src/ui/kit/Icon`) — эмодзи из модели убраны. */
+  iconName: IconName;
   label: string;
   short: string;
 }
@@ -30,7 +33,7 @@ export interface DiagDirectionTab {
 
 export interface DiagDirectionMeta {
   id: DiagDirectionId;
-  icon: string;
+  iconName: IconName;
   /** Короткая подпись для верхней ленты подвкладок. */
   tabLabel: string;
   /** Заголовок выбранного направления в шапке студии. */
@@ -50,42 +53,42 @@ export const DIAG_STAGES: readonly DiagStageDef[] = [
   {
     id: 'diagnose',
     num: '01',
-    icon: '🔎',
+    iconName: 'search',
     label: 'Диагностика',
     short: 'Скрининг, тесты, замеры, видео и дневник — только факты.',
   },
   {
     id: 'cause',
     num: '02',
-    icon: '🧬',
+    iconName: 'flask',
     label: 'Причина',
     short: 'Слабое звено и механизм, а не ярлык «всё плохо».',
   },
   {
     id: 'correct',
     num: '03',
-    icon: '🎯',
+    iconName: 'target',
     label: 'Коррекция',
     short: 'Приоритет, доза, недели и куда встроить в план.',
   },
   {
     id: 'exercise',
     num: '04',
-    icon: '🏋️',
+    iconName: 'dumbbell',
     label: 'Упражнения',
     short: 'Конкретные коррекционные упражнения, замены и протоколы.',
   },
   {
     id: 'technique',
     num: '05',
-    icon: '🎥',
+    iconName: 'camera',
     label: 'Техника',
     short: 'Ошибка → подсказка → изменение движения и повторная проверка.',
   },
   {
     id: 'retest',
     num: '06',
-    icon: '🔁',
+    iconName: 'refresh',
     label: 'Динамика',
     short: 'Повторный тест и сравнение «до / после», а не разовый вердикт.',
   },
@@ -93,23 +96,23 @@ export const DIAG_STAGES: readonly DiagStageDef[] = [
 
 export const DIAG_STUDIO_TABS: ReadonlyArray<{
   id: DiagStudioTab;
-  icon: string;
+  iconName: IconName;
   label: string;
 }> = [
-  { id: 'overview', icon: '🧭', label: 'Маршрут' },
-  { id: 'cases', icon: '🗂️', label: 'Кейсы' },
-  { id: 'bb', icon: '💪', label: 'ББ' },
-  { id: 'movement', icon: '🔬', label: 'ПЛ · Движение' },
-  { id: 'wl', icon: '🏋️', label: 'ТА' },
-  { id: 'strongman', icon: '🏋️‍♂️', label: 'Стронг' },
-  { id: 'arm', icon: '🤝', label: 'Арм' },
-  { id: 'armlift', icon: '🏆', label: 'Армлифтинг' },
+  { id: 'overview', iconName: 'home', label: 'Маршрут' },
+  { id: 'cases', iconName: 'file', label: 'Кейсы' },
+  { id: 'bb', iconName: 'dumbbell', label: 'ББ' },
+  { id: 'movement', iconName: 'activity', label: 'ПЛ · Движение' },
+  { id: 'wl', iconName: 'kettlebell', label: 'ТА' },
+  { id: 'strongman', iconName: 'zap', label: 'Стронг' },
+  { id: 'arm', iconName: 'target', label: 'Арм' },
+  { id: 'armlift', iconName: 'award', label: 'Армлифтинг' },
 ] as const;
 
 export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   {
     id: 'bb',
-    icon: '💪',
+    iconName: 'dumbbell',
     tabLabel: 'ББ',
     title: 'Бодибилдинг',
     short: 'Движения, слабые зоны, пропорции и стимул',
@@ -142,7 +145,7 @@ export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   },
   {
     id: 'movement',
-    icon: '🔬',
+    iconName: 'activity',
     tabLabel: 'ПЛ · Движение',
     title: 'ПЛ · Диагностика движения',
     short: '12 движений: фазы, углы, траектория, VBT',
@@ -161,7 +164,7 @@ export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   },
   {
     id: 'wl',
-    icon: '🏋️',
+    iconName: 'kettlebell',
     tabLabel: 'ТА',
     title: 'Тяжёлая атлетика',
     short: 'Рывок, взятие, толчок, база, VBT/FvR и видео',
@@ -196,7 +199,7 @@ export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   },
   {
     id: 'strongman',
-    icon: '🏋️‍♂️',
+    iconName: 'zap',
     tabLabel: 'Стронг',
     title: 'Стронгмен',
     short: 'Жим, переноски, загрузки, хват, мобильность',
@@ -229,7 +232,7 @@ export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   },
   {
     id: 'arm',
-    icon: '🤝',
+    iconName: 'target',
     tabLabel: 'Арм',
     title: 'Армрестлинг',
     short: 'Хват, кисть/ротация, давление, сила, восстановление',
@@ -262,7 +265,7 @@ export const DIAG_DIRECTIONS: readonly DiagDirectionMeta[] = [
   },
   {
     id: 'armlift',
-    icon: '🏆',
+    iconName: 'award',
     tabLabel: 'Армлифтинг',
     title: 'Армлифтинг',
     short: 'Снаряды, слабейшее звено, причина, коррекция',
@@ -333,7 +336,7 @@ export function studioModeFromLegacyTab(tab: string | null | undefined): DiagDir
 
 export function studioTabLabel(tab: DiagStudioTab): string {
   const def = DIAG_STUDIO_TABS.find((t) => t.id === tab);
-  return def ? `${def.icon} ${def.label}` : '🧭 Маршрут';
+  return def ? def.label : 'Маршрут';
 }
 
 export function stageTabFor(directionId: DiagDirectionId, stage: DiagStageId | null | undefined): string | undefined {

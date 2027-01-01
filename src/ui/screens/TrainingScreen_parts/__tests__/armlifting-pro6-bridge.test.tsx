@@ -22,7 +22,7 @@ describe('PRO-6 M9: движение в мосте', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
-    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    fireEvent.click(screen.getByText('Диагностика'));
     fireEvent.click(screen.getByText('Срыв с пола'));
     fireEvent.click(screen.getByText('Палец (большой)'));
     fireEvent.change(screen.getByLabelText(/Размах кисти см/), { target: { value: '19' } });

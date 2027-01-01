@@ -97,7 +97,38 @@ describe('diagnostic-studio-model: маршрут и направления', ()
     expect(isDiagStudioTab('overview')).toBe(true);
     expect(isDiagStudioTab('armlift')).toBe(true);
     expect(isDiagStudioTab('nope')).toBe(false);
-    expect(studioTabLabel('wl')).toBe('🏋️ ТА');
+    expect(studioTabLabel('wl')).toBe('ТА');
+    expect(studioTabLabel('overview')).toBe('Маршрут');
+    expect(studioTabLabel('nope' as never)).toBe('Маршрут');
+  });
+
+  it('иконки этапов, вкладок и направлений — имена Icon v2 без эмодзи', () => {
+    expect(DIAG_STAGES.map((s) => s.iconName)).toEqual(['search', 'flask', 'target', 'dumbbell', 'camera', 'refresh']);
+    expect(DIAG_STUDIO_TABS.map((t) => t.iconName)).toEqual([
+      'home',
+      'file',
+      'dumbbell',
+      'activity',
+      'kettlebell',
+      'zap',
+      'target',
+      'award',
+    ]);
+    expect(DIAG_DIRECTIONS.map((d) => d.iconName)).toEqual([
+      'dumbbell',
+      'activity',
+      'kettlebell',
+      'zap',
+      'target',
+      'award',
+    ]);
+    // emoji-поля icon в модели больше нет; сериализованные данные без эмодзи
+    for (const stage of DIAG_STAGES) expect('icon' in stage).toBe(false);
+    for (const tab of DIAG_STUDIO_TABS) expect('icon' in tab).toBe(false);
+    for (const dir of DIAG_DIRECTIONS) expect('icon' in dir).toBe(false);
+    expect(JSON.stringify({ DIAG_STAGES, DIAG_STUDIO_TABS, DIAG_DIRECTIONS })).not.toMatch(
+      /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+    );
   });
 
   it('сбой чтения/записи хранилища (приватный режим/квота) не ломает студию', () => {

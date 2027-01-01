@@ -278,7 +278,7 @@ describe('APK arm pack', () => {
 
   it('весь хаб: 5 табов переключаются без падений (TG)', () => {
     render(<ArmDiagnosticsHub />);
-    for (const name of [/✊ Хват/, /Кисть\/Ротация/, /Давление/, /⚡ Сила/, /Сухожилие/]) {
+    for (const name of [/Хват/, /Кисть\/Ротация/, /Давление/, /Сила/, /Сухожилие/]) {
       const btn = screen.getByRole('button', { name });
       fireEvent.click(btn);
       expect(btn.getAttribute('aria-pressed'), String(name)).toBe('true');
@@ -308,7 +308,7 @@ describe('APK arm pack', () => {
     c.unmount();
     cleanup();
     const h = render(<ArmDiagnosticsHub />);
-    for (const name of [/✊ Хват/, /Кисть\/Ротация/, /Давление/, /⚡ Сила/, /Сухожилие/]) {
+    for (const name of [/Хват/, /Кисть\/Ротация/, /Давление/, /Сила/, /Сухожилие/]) {
       fireEvent.click(screen.getByRole('button', { name }));
       expect(h.container.querySelector('.train-armdiag')?.classList.contains('arm-apk'), String(name)).toBe(true);
     }

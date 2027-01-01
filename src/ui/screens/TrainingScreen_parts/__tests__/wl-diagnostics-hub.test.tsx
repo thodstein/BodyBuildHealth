@@ -112,9 +112,9 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(await screen.findByText(/Рывок: отрыв/));
     await waitFor(() => expect(container.textContent).toContain('Топ-3 коррекции'), { timeout: 2000 });
-    const stars = container.querySelectorAll('button[aria-pressed]');
-    const star = Array.from(stars).find((b) => b.textContent === '☆');
+    const star = container.querySelector('button.wl-star') as HTMLElement | null;
     expect(star).toBeTruthy();
+    expect(star!.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(star!);
     expect(
       JSON.parse(localStorage.getItem('he_wl_diagnostics_hub_v1') || '{}').preferredCorr?.snatch_off_floor,
@@ -244,7 +244,7 @@ describe('WLDiagnosticsHub PRO', () => {
     await waitFor(() => expect(container.textContent).toContain('Вставлено коррекций'), { timeout: 2000 });
     expect(localStorage.getItem('he_strength_sport_plan_v1')).toContain('pause_snatch');
     expect(localStorage.getItem('he_strength_sport_plan_prev_v1')).not.toContain('pause_snatch');
-    fireEvent.click(await screen.findByText(/↩ Откат/));
+    fireEvent.click(await screen.findByText(/Откат/));
     await waitFor(() => expect(container.textContent).toContain('восстановлен до инъекции'), { timeout: 2000 });
     expect(localStorage.getItem('he_strength_sport_plan_v1')).not.toContain('pause_snatch');
   });
@@ -343,7 +343,7 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Рывок: середина тяги/)[0]);
     fireEvent.click(await screen.findByText(/Вставить коррекции/));
     await waitFor(() => expect(container.textContent).toContain('Вставлено коррекций'), { timeout: 2000 });
-    fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
+    fireEvent.click(screen.getAllByText(/HTML/)[0]);
     await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
       timeout: 2000,
     });
@@ -462,7 +462,7 @@ describe('WLDiagnosticsHub PRO', () => {
   // В jsdom window.open отсутствует, поэтому это и есть ветка «печать не вышла».
   it('V4-C печать без popup → честный статус (через apk-share, не сырой window.print)', async () => {
     const { container } = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getByText(/🖨 Печать/));
+    fireEvent.click(screen.getByText(/Печать/));
     await waitFor(() => expect(container.textContent).toMatch(/Не удалось|Печать недоступна/), { timeout: 2000 });
   });
   it('V5-A bridge несёт попытки + Sinclair', async () => {
@@ -474,7 +474,7 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.change(cjI[cjI.length - 1], { target: { value: '125' } });
     fireEvent.click(screen.getByRole('button', { name: /VBT\/FvR/ }));
     fireEvent.change(container.querySelector('input[placeholder="125"]')!, { target: { value: '100' } });
-    fireEvent.click(screen.getByRole('button', { name: /🏋️ Рывок/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Рывок' }));
     fireEvent.click(screen.getAllByText(/Рывок: отрыв/)[0]);
     const btns = screen.getAllByText(/Применить в ТА-конструктор/);
     fireEvent.click(btns[btns.length - 1]);
@@ -543,7 +543,7 @@ describe('WLDiagnosticsHub PRO', () => {
     const { container } = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(screen.getAllByText(/Рывок: отрыв/)[0]);
-    fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
+    fireEvent.click(screen.getAllByText(/HTML/)[0]);
     await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
       timeout: 2000,
     });
@@ -552,7 +552,7 @@ describe('WLDiagnosticsHub PRO', () => {
     const { container } = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(screen.getAllByText(/Рывок: отрыв/)[0]);
-    fireEvent.click(await screen.findByText(/📅 ICS/));
+    fireEvent.click(await screen.findByText(/ICS/));
     await waitFor(() => expect(container.textContent).toContain('ICS календарь'), { timeout: 2000 });
   });
   it('E16 годовой синк своим ключом', async () => {
@@ -609,7 +609,7 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.change(cjInputs[cjInputs.length - 1], { target: { value: '125' } });
     await waitFor(() => expect(container.textContent).toContain('Sinclair 289'), { timeout: 2000 });
     expect(container.textContent).toContain('2025-2028');
-    fireEvent.click(screen.getByText(/📸 Снимок/));
+    fireEvent.click(container.querySelector('[data-wl="prog-snap"]') as HTMLElement);
     expect(JSON.parse(localStorage.getItem('he_ta_progress_hist_v1') || '[]').length).toBe(1);
     expect(JSON.parse(localStorage.getItem('he_ta_progress_hist_v1') || '[]')[0].cycle).toBe('2025-2028');
   });
@@ -765,7 +765,7 @@ describe('WLDiagnosticsHub PRO', () => {
     expect(Array.isArray(stored.lastInjectNotes) && stored.lastInjectNotes.length).toBeGreaterThan(0);
     first.unmount();
     const second = render(<WLDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
+    fireEvent.click(screen.getAllByText(/HTML/)[0]);
     await waitFor(() => expect(second.container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
       timeout: 2000,
     });
