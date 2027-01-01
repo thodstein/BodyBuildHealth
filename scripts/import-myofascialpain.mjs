@@ -281,6 +281,15 @@ function pushBlocks(el, out, opts = {}) {
       }
       continue;
     }
+    if (tag === 'DL') {
+      for (const ch of c.children) {
+        const t = clean(ch.textContent);
+        if (!t) continue;
+        if (ch.tagName === 'DT') out.push({ kind: 'h', text: t, level: 4 });
+        else out.push({ kind: 'p', text: t });
+      }
+      continue;
+    }
     if (tag === 'DETAILS') {
       const summary = clean(c.querySelector('summary')?.textContent);
       const body = [];
@@ -469,7 +478,8 @@ async function fetchHtml(url, label) {
 
 async function runFull() {
   const startedAt = Date.now();
-  await rm(DATA_DIR, { recursive: true, force: true });
+  await mkdir(path.join(DATA_DIR, 'guides'), { recursive: true });
+  await rm(path.join(DATA_DIR, 'guides'), { recursive: true, force: true });
   await mkdir(path.join(DATA_DIR, 'guides'), { recursive: true });
   if (!NO_MEDIA) await rm(PUBLIC_DIR, { recursive: true, force: true });
 
@@ -481,7 +491,7 @@ async function runFull() {
     const c = classifyUrl(loc);
     if (!c) continue;
     if (!byKind.has(c.kind)) byKind.set(c.kind, []);
-    byKind.get(c.kind).push(c);
+    byKind.get(c.kind).push({ loc, ...c });
   }
   report.notes.push(`sitemap urls: ${locs.length}`);
 
@@ -1163,12 +1173,18 @@ export function parseGuide(html, slug) {
       d.querySelector('.mp-cover-deck')?.textContent ||
       '',
   );
-  const root = d.querySelector('article.mp-article-page .article-body') || d.querySelector('.article-body');
-  if (!root) return null;
   // обложка
   const coverImg = [...d.querySelectorAll('img')].find((i) => /\/images\/covers\//.test(i.getAttribute('src') || ''));
   if (coverImg) mediaRel(coverImg.getAttribute('src'), 'covers');
-  const blocks = blocksOf(root);
+  const articleRoot = d.querySelector('article.mp-article-page .article-body') || d.querySelector('.article-body');
+  let blocks = articleRoot ? blocksOf(articleRoot) : [];
+  if (blocks.length === 0) {
+    // Хабы/справочники (glossary, conditions, red-flags, faq…) собраны иначе — общий контент страницы.
+    const fallbackRoot = d.querySelector('main div#page-content') || d.querySelector('main') || d.body;
+    blocks = sanitizeForGeneric(blocksOf(fallbackRoot));
+    // убираем первый h1 (он уже в заголовке карточки)
+    if (blocks.length > 0 && blocks[0].kind === 'h' && blocks[0].level === 1) blocks = blocks.slice(1);
+  }
   if (blocks.length === 0) return null;
   // категория из хлебных крошек или метки
   const crumb = [...d.querySelectorAll('.mp-trail a, nav.mp-trail a')].map((a) => clean(a.textContent));
@@ -1263,6 +1279,27 @@ export function parseResearchIndex(html) {
   return { topics, topicsBySlug, cards, studySlugs: [...new Set(studySlugs)] };
 }
 
+/** Канонический тип дизайна исследования (единый словарь фильтров). */
+export function normalizeStudyType(raw, cardType) {
+  const src = clean(raw || '');
+  const t = src.toLowerCase();
+  if (!t) return cardType || undefined;
+  if (/non[- ]?randomi[sz]ed/.test(t)) return 'Non-Randomized Study';
+  if (/randomi[sz]ed|randomised|\brct\b/.test(t)) return 'RCT';
+  if (/meta-?analys/.test(t)) return 'Meta-analysis';
+  if (/systematic review/.test(t)) return 'Systematic Review';
+  if (/scoping review/.test(t)) return 'Scoping Review';
+  if (/narrative review/.test(t)) return 'Narrative Review';
+  if (/case[- ]control/.test(t)) return 'Case-Control Study';
+  if (/cross[- ]sectional/.test(t)) return 'Cross-Sectional Study';
+  if (/cohort/.test(t)) return 'Cohort Study';
+  if (/case (report|series)|case series/.test(t)) return 'Case Series';
+  if (/pilot/.test(t)) return 'Pilot Study';
+  if (/consensus|guideline|expert/.test(t)) return 'Expert Consensus';
+  if (/laborator|in vitro|animal study/.test(t)) return 'Laboratory Study';
+  return cardType || src;
+}
+
 export function parseStudy(html, slug, card) {
   const d = domOf(html);
   const title = clean(d.querySelector('h1')?.textContent) || slug;
@@ -1276,11 +1313,22 @@ export function parseStudy(html, slug, card) {
       summary = clean(sec.querySelector('p')?.textContent || '');
     }
   }
-  const scTop = clean(d.querySelector('.mp-sc-top')?.textContent || '');
-  const tm = scTop.match(/([A-Z][A-Za-z &\-/]+),\s*(\d{4})\s*$/);
+  let kindText = clean(d.querySelector('.mp-sc-kind')?.textContent || '');
+  if (!kindText) {
+    const masthead = clean(d.querySelector('.mp-sc')?.textContent || '').slice(0, 500);
+    const mm = masthead.match(
+      /(Randomized Controlled Trial|Randomised Controlled Trial|Randomi[sz]ed[^,.]{0,30}trial|Systematic Review|Meta-analysis|Narrative Review|Scoping Review|Cohort Study|Cross-Sectional Study|Case[- ]Control Study|Case Report\/Series|Case Report|Case Series|Pilot Study|Expert Consensus|Laboratory Study|Non-Randomized Study)[^0-9]{0,10}(\d{4})/,
+    );
+    if (mm) kindText = `${mm[1]}, ${mm[2]}`;
+  }
+  const tm = kindText.match(/^(.*),\s*(\d{4})\s*$/);
   if (tm) {
-    studyType = clean(tm[1]);
+    studyType = normalizeStudyType(tm[1], card?.type);
     year = Number(tm[2]);
+  } else if (kindText) {
+    studyType = normalizeStudyType(kindText, card?.type);
+  } else if (card?.type) {
+    studyType = normalizeStudyType(card.type, card.type);
   }
   if (!year) {
     const dp = html.match(/"datePublished":"(\d{4})/);
