@@ -1,0 +1,433 @@
+{
+  "id": "acupuncture",
+  "slug": "acupuncture",
+  "title": "Western Medical Acupuncture",
+  "summary": "A modern needling approach interpreted through neurophysiology, anatomy, and pain science",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Western Medical Acupuncture?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/acupuncture-overview.jpg",
+      "alt": "Acupuncture Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Acupuncture Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Western medical acupuncture (WMA) uses acupuncture needles within a contemporary biomedical framework. Unlike traditional Chinese medicine (TCM) acupuncture, which is grounded in meridian theory and the concept of Qi, WMA usually selects needling points based on anatomy, segmental innervation, trigger point location, tissue sensitivity, and modern pain science."
+    },
+    {
+      "kind": "p",
+      "text": "WMA uses the same fine filiform needles as TCM acupuncture, and some of the same anatomical locations may be used. However, the rationale for point selection and the explanatory framework are different. In WMA, the emphasis is on what the needle is doing anatomically and physiologically rather than on traditional energetic concepts."
+    },
+    {
+      "kind": "p",
+      "text": "This approach developed largely through clinicians and researchers in the UK, Europe, and North America who wanted to reinterpret acupuncture through modern neurophysiology and clinical pain practice. It is now used by a range of healthcare professionals, often alongside rehabilitation and other conventional treatments."
+    },
+    {
+      "kind": "p",
+      "text": "Core principle: Western medical acupuncture uses the needle as a physical and neurophysiological stimulus. Point selection is usually based on anatomy, function, and symptom pattern rather than on meridian theory."
+    },
+    {
+      "kind": "p",
+      "text": "Western medical acupuncture uses the same needles as traditional practice, but the treatment logic is framed through anatomy, physiology, and pain science."
+    },
+    {
+      "kind": "h",
+      "text": "Safety & Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Medical acupuncture should always use sterile, single-use needles. Mild soreness, minor bruising, or brief lightheadedness (vasovagal fainting) can occur. Needling should be avoided over infected or broken skin and used with caution in patients on anticoagulants or with bleeding disorders. Rare serious complications include peripheral nerve irritation and pneumothorax when needling the neck, upper back, chest wall, or scapular region — seek urgent medical evaluation if chest pain, shortness of breath, or persistent cough develops after upper-body needling."
+    },
+    {
+      "kind": "p",
+      "text": "VariesSymptom improvementResearch suggests acupuncture can improve pain and function in some chronic pain conditions, though results vary by condition and study design"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Western medical acupuncture is commonly explained through local, spinal, and supraspinal neurophysiological mechanisms, though no single mechanism fully explains all clinical effects."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Segmental AnalgesiaNeedling may stimulate A-delta and other afferent fibers within the same spinal segment as the painful area. One proposed effect is increased inhibitory activity at the dorsal horn level, which may reduce transmission of nociceptive signals within that segment. This is a commonly cited neurophysiological explanation rather than a complete explanation of all clinical effects.",
+        "Extrasegmental AnalgesiaAcupuncture may also engage descending inhibitory pathways involving brainstem structures such as the periaqueductal gray (PAG) and related networks. These pathways are often discussed in relation to broader pain modulation across multiple spinal segments. The exact contribution likely varies by condition, technique, and patient response.",
+        "Central Regulatory EffectsSome research suggests acupuncture may influence stress-related and autonomic responses, including limbic and hypothalamic activity. Clinically, some patients report reduced arousal, improved relaxation, or better symptom tolerance during or after treatment. These effects may be relevant in chronic pain, but they vary from person to person.",
+        "Local Tissue EffectsNeedling may increase local blood flow and alter tissue sensitivity in the immediate area around the needle. These local effects are sometimes used to explain symptom changes in painful muscle or soft tissue regions, though the exact relationship between local physiological change and clinical improvement is still being studied.",
+        "NeuromodulationAcupuncture has been associated with changes in endogenous opioid, monoaminergic, and other neuromodulatory pathways. Different stimulation styles and frequencies may bias the response differently, which is one reason electroacupuncture protocols are sometimes varied by clinical goal. These mechanisms are plausible and supported in part by research, but they do not predict how any one person will respond.",
+        "Fascial and Connective Tissue SignalingNeedling also produces mechanical input into connective tissue. Needle movement and local tissue deformation may influence mechanosensitive pathways and fibroblast behavior, though the clinical importance of this remains an active area of research rather than a settled explanation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Neurophysiology of Western medical acupuncture & trigger points",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Acupuncture for MPS Meta-Analysis (2024)"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Ashi & TrP overlapTender Ashi points closely overlap myofascial trigger pointsModern medical acupuncture often combines local tender myofascial points (Ashi / trigger points) with segmental and distal points along shared nerve roots.A 2026 chronic low back pain RCT found electroacupuncture at trigger points outperformed traditional meridian points by 1.10 VAS points.",
+        "2Segmental gatingAδ fiber stimulation dampens dorsal horn pain transmissionFine needle insertion activates mechanoreceptors and Aδ afferents, engaging spinal inhibitory interneurons that reduce nociceptive gain in the affected myotome.Gentle stimulation can calm pain even when a muscle is too irritable for deep forceful needling.",
+        "3Descending analgesiaBrainstem pathways release endogenous opioids and monoaminesInput to the periaqueductal gray (PAG) and rostral ventromedial medulla (RVM) activates descending serotonergic and noradrenergic pain inhibition.This central mechanism helps explain why distal points can modulate widespread sensitivity.",
+        "4Autonomic balanceModulation of sympathetic tone and local microcirculationAcupuncture shifts autonomic balance and increases local blood flow around taut muscle fibers, supporting recovery alongside exercise and sleep hygiene.Best outcomes in clinical trials occur when acupuncture is paired with active rehabilitation rather than passive care alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Point Selection Approaches",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/acupuncture-point-selection-for-myofascial-pain.jpg",
+      "alt": "Acupuncture Point Selection for Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Acupuncture Point Selection for Myofascial Pain"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger Point AcupunctureNeedles are placed into painful myofascial points identified through palpation. These locations often overlap with classical acupuncture points, though the explanatory framework is different. In Western medical acupuncture, the rationale is anatomical and functional rather than meridian-based. Local twitch response may be sought in some styles, but it should not be treated as a universal requirement.",
+        "Segmental PointsPoints may be selected within the same dermatome, myotome, or spinal segment as the painful area. This approach aims to use segmental neurophysiology as part of the treatment rationale. It is one common bridge between acupuncture practice and modern pain mechanisms.",
+        "Paravertebral PointsNeedles are placed into paraspinal tissues near the relevant spinal level. This approach is often used in axial pain presentations and may target local muscular, fascial, and segmental contributors. Accuracy, depth, and safety considerations vary by region.",
+        "Distal PointsPoints located away from the painful area — often in the limbs — may be used when the local area is very irritable or when a broader analgesic effect is being sought. In Western medical acupuncture, distal needling is usually explained through neurophysiological pain modulation rather than traditional energetic theory."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "High-overlap myofascial & acupuncture target muscles",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TrapeziusUpper trapezius trigger points closely correspond to classic shoulder-well (GB21) tenderness zones.Referred zone: lateral neck, occipital ridge, and temporal headache.",
+        "Levator scapulaeKey cervical-scapular junction muscle often treated alongside local and distal neck-pain points.Referred zone: angle of neck and medial scapular border.",
+        "InfraspinatusCentral infraspinatus motor zone corresponds closely to SI11, a frequent target for shoulder pain.Referred zone: deep anterior shoulder and radial forearm.",
+        "SternocleidomastoidSuperficial anterior neck muscle requiring careful gentle needling away from carotid structures.Referred zone: forehead, around the eye, ear, and vertex of the skull."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Open muscle profileMap pain hereOpen 3D Atlas"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/spleen-channel.avif",
+      "alt": "Chinese drawing of a bearded man with a line of dots running from his foot to his chest."
+    },
+    {
+      "kind": "p",
+      "text": "Chinese drawing of a bearded man with a line of dots running from his foot to his chest. The dots are the points of one channel, the one named after the spleen.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What to Expect During Treatment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Session DurationA treatment session often lasts roughly 20–40 minutes, though this varies by practitioner, condition, and whether a fuller assessment is being performed.",
+        "Needle RetentionOnce inserted, needles are often retained for around 15–20 minutes, though timing varies. Some practitioners add periodic manual stimulation, while others use less manipulation.",
+        "De Qi SensationSome patients notice a dull ache, heaviness, tingling, or pressure-like sensation around the needle — often described as “de qi.” In Western terms, this is sometimes interpreted as deeper afferent and tissue engagement. It can be useful, but it should not be treated as a mandatory sign of a successful treatment.",
+        "Relaxation ResponseSome patients feel noticeably relaxed during treatment, and some even fall asleep. Others feel little during the session but notice changes later. Response is variable and should not be overinterpreted session by session."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Conditions Treated",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Chronic PainAcupuncture is commonly used as an adjunctive option in chronic musculoskeletal pain. Evidence is stronger for some chronic pain conditions than for others, and the usual benefit is fewer symptoms or better function, not a cure.",
+        "Headaches & MigrainesThere is supportive evidence for acupuncture in chronic tension-type headache and migraine prevention, and it is included as an option in some guideline-based care pathways. Effect size, durability, and fit vary by patient and by comparator treatment.",
+        "Neck & Back PainAcupuncture is widely used in chronic neck and back pain, often alongside exercise and rehabilitation. The evidence base is stronger for some chronic spine-related pain presentations than for highly specific mechanical subtypes.",
+        "OsteoarthritisAcupuncture may help some patients with osteoarthritis-related pain, particularly in knee osteoarthritis, though benefit is usually modest rather than dramatic and should be weighed against other active treatment options.",
+        "Myofascial Pain SyndromeNeedling into myofascial trigger points overlaps technically with some dry needling approaches, especially when painful taut bands or local muscle irritability are present. In practice, the terminology and explanatory model may differ more than the physical needle itself.",
+        "Fibromyalgia-Associated PainSome patients with fibromyalgia report improvement in pain, sleep, or general well-being with acupuncture, though effects are variable and should be understood as supportive rather than definitive."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence Base",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Supportive EvidenceStronger for some chronic pain conditions than others"
+    },
+    {
+      "kind": "p",
+      "text": "Western medical acupuncture is supported by a sizeable evidence base, but strength of evidence varies by condition, comparator treatment, and study design. Some guidelines include acupuncture as an option for selected chronic pain conditions such as chronic tension-type headache, migraine prevention, and some musculoskeletal pain presentations."
+    },
+    {
+      "kind": "p",
+      "text": "Large trials and systematic reviews suggest that acupuncture can provide clinically meaningful benefit for some chronic pain patients, especially when used as part of a broader management plan. However, results are not uniform across all conditions, and the usual benefit is a moderate improvement in symptoms or function."
+    },
+    {
+      "kind": "p",
+      "text": "The evidence also suggests that needling effects are not reducible to a simple placebo-versus-real binary. So-called sham needling can also produce physiological effects, which complicates interpretation. For that reason, acupuncture research often shows a gradient of effect rather than a clean all-or-nothing contrast."
+    },
+    {
+      "kind": "h",
+      "text": "Meta-analyses & 2026 RCT data on acupuncture for myofascial pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed data"
+    },
+    {
+      "kind": "h",
+      "text": "TrP vs Meridian EA (2026)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Between-group VAS pain advantage favoring trigger-point electroacupuncture over traditional meridian electroacupuncture across 10 sessions (2026 RCT)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Session 3 advantage (TrP vs meridian)+0.80 pts (SE 0.14)",
+        "Session 5 advantage (TrP vs meridian)+0.93 pts (SE 0.14)",
+        "Session 7 advantage (TrP vs meridian)+1.03 pts (SE 0.14)",
+        "Session 10 advantage (TrP vs meridian)+1.43 pts (p < 0.0001)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Overall 4-week between-group VAS difference was 1.10 points (95% CI 0.67–1.53; p < 0.0001) favoring trigger-point targeting."
+    },
+    {
+      "kind": "p",
+      "text": "TrP Electroacupuncture RCT (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Meta-analysis (8 RCTs)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Pooled add-on acupuncture VAS pain reduction across 8 RCTs (n = 694) plus neck-back network comparisons."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Add-on acupuncture vs control (8 RCTs, n = 694)MD −1.29 (95% CI −1.65 to −0.94)",
+        "Internal heat acupuncture vs conventional (NMA)MD −2.18 (95% CI −3.37 to −0.99)",
+        "Control baseline (comparator)0.00 reference"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Pooled evidence supports clinically meaningful short-term pain relief, though heterogeneity and blinding limitations remain common across acupuncture trials."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Neurology SR/MA (2024)"
+    },
+    {
+      "kind": "p",
+      "text": "Finding a Qualified PractitionerLook for a professional with clear anatomical training, sterile single-use needle standards, and experience treating musculoskeletal pain — especially when needling higher-risk cervical, thoracic, or scapular areas. Ask how they choose points, manage safety precautions, and integrate needling with active rehabilitation."
+    },
+    {
+      "kind": "h",
+      "text": "Electroacupuncture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture (EA) involves adding low-level electrical stimulation through needles already inserted into tissue. The goal is to provide more consistent and sustained afferent stimulation than manual needling alone."
+    },
+    {
+      "kind": "p",
+      "text": "Different stimulation frequencies are associated with different neurochemical patterns in research models, which is one reason low- and high-frequency protocols are sometimes discussed differently. In clinical practice, however, protocol choice depends on patient tolerance, treatment goals, and practitioner preference as much as on mechanistic theory."
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture is commonly used in chronic pain settings, but it should be considered one variation of acupuncture rather than inherently superior in every case."
+    },
+    {
+      "kind": "h",
+      "text": "Low Frequency (2–4 Hz)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Often discussed in relation to endorphin- and enkephalin-related mechanisms",
+        "May suit some chronic pain contexts",
+        "Sometimes used when a slower, accumulating effect is desired",
+        "Clinical response remains patient-specific"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "High Frequency (80–100 Hz)",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Often discussed in relation to dynorphin-related mechanisms",
+        "May produce a different sensory and analgesic profile",
+        "Sometimes used when a faster or different style of stimulation is desired",
+        "Not inherently better — just different in emphasis"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How It Differs From TCM Acupuncture",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Western Medical Acupuncture",
+        "TCM Acupuncture"
+      ],
+      "rows": [
+        [
+          "Theoretical Basis",
+          "Neuroanatomy, neurophysiology, and contemporary pain science",
+          "Meridian theory, Qi flow, and Yin-Yang balance"
+        ],
+        [
+          "Point Selection",
+          "Based on anatomy, segmental innervation, painful tissues, and functional reasoning",
+          "Based on meridian pathways, pulse diagnosis, tongue findings, and pattern differentiation"
+        ],
+        [
+          "Diagnostic Framework",
+          "Conventional clinical diagnosis (for example myofascial pain, osteoarthritis, headache)",
+          "TCM pattern diagnosis (for example Liver Qi stagnation, Blood stasis)"
+        ],
+        [
+          "Mechanism Explanation",
+          "Pain modulation, neuromodulation, local tissue effects, and segmental mechanisms",
+          "Restoring Qi flow, unblocking meridians, and harmonizing organ systems"
+        ],
+        [
+          "Integration",
+          "Often used alongside conventional medicine and rehabilitation",
+          "A broader traditional medical system with its own diagnosis and treatment logic"
+        ],
+        [
+          "Evidence Approach",
+          "RCTs, systematic reviews, mechanistic research, and guideline-based interpretation",
+          "Classical texts, empirical tradition, and a growing but methodologically mixed clinical literature"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Typical Treatment Course",
+      "level": 4
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Sessions 1-2Initial assessment, first treatments, and early evaluation of tolerance",
+        "Sessions 3-4Early reassessment to see whether the treatment seems to be helping",
+        "Sessions 5-8Continued treatment if there is a meaningful response",
+        "Later SessionsSpacing may increase if benefit is sustained and ongoing treatment is still justified",
+        "MaintenanceUsed selectively in some chronic cases rather than assumed for everyone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Session Protocol & Treatment Course",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "6–10Typical Treatment CourseMany musculoskeletal treatment plans involve a short initial course followed by reassessment rather than indefinite treatment from the outset.",
+        "1–2×Weekly or BiweeklySessions are often scheduled weekly or biweekly early on, though timing varies by condition and access.",
+        "3–4Reassessment PointClinicians often reassess after several sessions to decide whether treatment seems worthwhile to continue."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Treatment approach: Many clinicians begin conservatively and adjust needle number, stimulation intensity, and frequency based on tolerance and response. Maintenance treatment may be considered for some chronic conditions, but it should be justified by actual benefit rather than routine habit."
+    },
+    {
+      "kind": "p",
+      "text": "Both groups improved over 4 weeks with only minor needle-site spotting; outcomes were not tracked after session 10, so pairing needling with trunk rehabilitation remains key.Randomized clinical trialSource: Pham Bui MM, Pham HM, Le NC, Trinh DTT · Integrative Medicine Research (2026) · 60 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCat-cow View steps & dosage",
+        "Play demoChin-to-chest stretch View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compare treatmentsBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "9 recent full-text studies · 65 comparisons (42 favored active care · 20 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 1–3 months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Efficacy of Acupuncture in Treating Nape Back Myofascial Pain Syndrome: a Comprehensive Systematic Review and Meta-AnalysisMeta-analysis · Journal of Pain Research",
+        "2026Correlation Analyses between Functional and Clinical Outcomes after Low-Level Laser Acupuncture and Dry Needling in Chronic Cervical Myofascial Pain Syndrome: A secondary exploratory analysis of RCTRandomized trial · Journal of Bodywork & Movement Therapies",
+        "2017Manual acupuncture for myofascial pain syndrome: a systematic review and meta-analysisMeta-analysis · Acupuncture in Medicine",
+        "2013Effectiveness of Dry Needling for Upper-Quarter Myofascial Pain: A Systematic Review and Meta-analysisMeta-analysis · Journal of Orthopaedic & Sports Physical Therapy"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/acupuncture/"
+}

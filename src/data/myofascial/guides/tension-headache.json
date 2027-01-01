@@ -1,0 +1,607 @@
+{
+  "id": "tension-headache",
+  "slug": "tension-headache",
+  "title": "Tension Headache & Myofascial Connections",
+  "category": "Start Here",
+  "summary": "How trigger points in neck and jaw muscles can contribute to common headache patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Tension Headaches",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tension-ha-overview.jpg",
+      "alt": "Tension Headache Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Tension Headache Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Tension-type headache is one of the most common headache presentations. It is usually described as pressing, tightening, or band-like rather than throbbing, and it is often milder than a classic migraine attack."
+    },
+    {
+      "kind": "p",
+      "text": "In practice, many patients with tension headache have a meaningful myofascial component involving cervical and cranial muscles. That does not mean the condition is purely muscular; it means the muscular system is often clinically relevant."
+    },
+    {
+      "kind": "p",
+      "text": "This helps explain why posture, jaw clenching, stress, poor sleep, and prolonged static neck loading so often influence headache frequency and severity."
+    },
+    {
+      "kind": "p",
+      "text": "The most useful model is often not “stress headache versus muscle headache,” but a combined view in which stress, nervous-system state, and specific trigger-point patterns interact."
+    },
+    {
+      "kind": "p",
+      "text": "Many tension headaches are best understood as a layered pattern involving cervical or jaw muscles plus broader nervous-system and lifestyle factors."
+    },
+    {
+      "kind": "p",
+      "text": "Key insight: Myofascial trigger points matter in tension headache, but they do not erase the role of stress physiology, sleep disruption, sensitization, and mixed headache states."
+    },
+    {
+      "kind": "h",
+      "text": "Trigeminocervical convergence: how neck muscles may contribute to forehead pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Pericranial overloadActive trigger points form in suboccipital, SCM, and trapezius musclesJaw clenching, long screen work, and holding the head in one position can overload the small stabilizers at the skull base and side of the neck.Palpating these muscle groups often reproduces the band-like headache a patient experiences.",
+        "2C1–C3 afferentsNociceptive signals travel into the upper cervical spinal cordPain fibers from the upper neck muscles enter the C1, C2, and C3 dorsal horn segments continuously during prolonged flares.",
+        "3TCC convergenceUpper cervical and trigeminal nerves converge in the brainstemInside the trigeminocervical complex (TCC), C1–C3 muscle afferents synapse onto the same second-order neurons that receive sensory input from the ophthalmic (V1) and maxillary (V2) divisions of the trigeminal nerve.This wiring may help explain why a tight suboccipital muscle can feel like pressure behind the eyes.",
+        "4Headband referralThe brain projects pain across the temples, forehead, and browPatients feel a bilateral pressing or tightening sensation across the forehead, temples, or crown—classic tension-type headache distribution.Working on cervical endurance, ergonomics, and active trigger points may reduce the input from neck muscles."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most tension-type headache is benign, but headache can also be the symptom of serious neurological, vascular, infectious, or inflammatory disease. Red flags always come first."
+    },
+    {
+      "kind": "p",
+      "text": "Thunderclap headache — sudden onset and maximal quicklyCaution Severity: 5 of 5A sudden explosive headache requires emergent evaluation before any musculoskeletal explanation is entertained."
+    },
+    {
+      "kind": "p",
+      "text": "Worst headache of lifeCaution Severity: 5 of 5An unusually severe new headache requires urgent medical assessment even if a muscular explanation seems plausible."
+    },
+    {
+      "kind": "p",
+      "text": "Focal neurological deficitsCaution Severity: 5 of 5Weakness, numbness, speech difficulty, vision loss, gait disturbance, or other neurological changes require urgent workup."
+    },
+    {
+      "kind": "p",
+      "text": "Fever with stiff neckCaution Severity: 5 of 5Headache plus fever and marked neck stiffness is not a routine tension-headache presentation and needs urgent medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "New-onset headache after age 50Caution Severity: 3 of 5A new headache pattern later in life deserves broader assessment before being labeled benign or myofascial."
+    },
+    {
+      "kind": "p",
+      "text": "Headache after head traumaCaution Severity: 3 of 5Post-traumatic headache should be interpreted in the context of possible concussion or intracranial injury rather than assumed to be muscular."
+    },
+    {
+      "kind": "p",
+      "text": "MixedClinical realityMany common headaches are mixed presentations rather than perfectly isolated tension-only or migraine-only syndromes."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several cervical and cranial muscles can refer into the head. Their overlap is one reason tension headache often feels broad, diffuse, and variable from day to day."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tension-ha-anatomy.jpg",
+      "alt": "Tension Headache"
+    },
+    {
+      "kind": "p",
+      "text": "Tension Headache"
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder elevator and neck lateral flexor"
+    },
+    {
+      "kind": "p",
+      "text": "Upper trapezius trigger points may refer pain from the posterolateral neck toward the temple and sometimes behind the eye. This is one of the most common myofascial headache referral patterns."
+    },
+    {
+      "kind": "h",
+      "text": "Sternocleidomastoid (SCM)",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sternocleidomastoid.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Cervical rotator and flexor"
+    },
+    {
+      "kind": "p",
+      "text": "SCM trigger points can contribute to frontal headache, supraorbital pain, facial symptoms, ear symptoms, and sometimes dizziness-like complaints. These patterns may overlap with migraine, vestibular complaints, or jaw-related pain."
+    },
+    {
+      "kind": "h",
+      "text": "Suboccipital Muscles",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/suboccipitals.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Fine control of head-on-neck movement"
+    },
+    {
+      "kind": "p",
+      "text": "The suboccipitals often contribute to occipital pain that wraps forward over the skull or toward the eye region. They are especially relevant in posture-related and cervicogenic headache patterns."
+    },
+    {
+      "kind": "h",
+      "text": "Temporalis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/temporalis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Jaw elevator and clenching muscle"
+    },
+    {
+      "kind": "p",
+      "text": "Temporalis trigger points commonly contribute to temple pain, supraorbital ache, and sometimes upper-tooth referral. They often coexist with bruxism and stress-related clenching."
+    },
+    {
+      "kind": "h",
+      "text": "Masseter",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/masseter.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Primary jaw elevator"
+    },
+    {
+      "kind": "p",
+      "text": "Masseter trigger points may refer into the jaw, temple, ear region, and sometimes create a sense of jaw heaviness or restricted opening. They commonly overlap with headache patterns when clenching is part of the problem."
+    },
+    {
+      "kind": "h",
+      "text": "Splenius Capitis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/splenius-capitis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Head extensor and rotator"
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute to pain toward the top of the head and upper posterior skull, sometimes in a pressure-like or cap-like pattern."
+    },
+    {
+      "kind": "h",
+      "text": "Semispinalis Capitis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/semispinalis-capitis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep posterior cervical extensor"
+    },
+    {
+      "kind": "p",
+      "text": "Often contributes to a band-like pattern around the head and is a common cervical myofascial contributor in patients with chronic bilateral tension-type headache."
+    },
+    {
+      "kind": "h",
+      "text": "Levator Scapulae",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/levator-scapulae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Scapular elevator and cervical lateral flexor"
+    },
+    {
+      "kind": "p",
+      "text": "Commonly contributes to neck stiffness, pain at the angle of the neck, and upper-cervical tension that may feed into headache patterns."
+    },
+    {
+      "kind": "h",
+      "text": "Four primary cranio-cervical headache muscles in 3D",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SuboccipitalsDeep skull-base stabilizers heavily taxed by forward-head posture and prolonged screen viewing.Classic referral: deep band-like ache sweeping from the base of the skull to behind the eyes.",
+        "SternocleidomastoidAnterior neck flexor and rotator; frequently harbors silent trigger points that project pain to the head.Classic referral: supraorbital brow pain, temple ache, ear fullness, and vertex pressure.",
+        "TrapeziusUpper fibers carry shoulder girdle weight and tighten rapidly under stress or unsupported arms.Classic referral: question-mark curve up the side of the neck into the temple and behind the eye.",
+        "TemporalisBroad fan-shaped jaw closer activated by daytime clenching and nocturnal bruxism.Classic referral: ache in one or both temples, and upper tooth sensitivity."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Open muscle profileMap pain hereOpen 3D Atlas"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/headache-1835.avif",
+      "alt": "Small devils hammer, drill and screw into the head of a man in an armchair."
+    },
+    {
+      "kind": "p",
+      "text": "Small devils hammer, drill and screw into the head of a man in an armchair. This is how headache was drawn in 1835.George Cruikshank, 1835. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each of these muscles has its own referral pattern, but the real-world presentation often comes from several of them being active at once. This is why patients may describe the pain as “around the whole head,” “behind the eye,” “in the temple,” or “starting in the neck” all within the same flare."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper TrapeziusPosterolateral neck to temporal region and sometimes behind the eye",
+        "SCMFrontal region, supraorbital area, ear symptoms, and overlapping facial referral",
+        "SuboccipitalsOccipital pain wrapping forward across the skull or toward the eye",
+        "TemporalisTemple pain, supraorbital ridge, and possible upper-tooth referral",
+        "MasseterJaw, temple, ear, and side-of-face referral"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: A band-like headache pattern does not point to one single muscle — it usually means several cervical and cranial contributors should be assessed together."
+    },
+    {
+      "kind": "h",
+      "text": "Tension Headache vs Migraine",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Tension Headache",
+        "Migraine"
+      ],
+      "rows": [
+        [
+          "Quality",
+          "Usually pressing, tightening, or band-like",
+          "More often throbbing or pulsating"
+        ],
+        [
+          "Location",
+          "Often bilateral or broadly distributed",
+          "Often unilateral, though it can be bilateral"
+        ],
+        [
+          "Intensity",
+          "Usually mild to moderate",
+          "Often moderate to severe"
+        ],
+        [
+          "Nausea / Vomiting",
+          "Usually absent or minimal",
+          "More common and often more prominent"
+        ],
+        [
+          "Light / Sound Sensitivity",
+          "Usually absent or milder",
+          "Often more prominent"
+        ],
+        [
+          "Trigger Points",
+          "Common and often clinically relevant",
+          "May also be present, but they are not the whole explanation"
+        ],
+        [
+          "Duration",
+          "Often 30 minutes to several days",
+          "Often 4 to 72 hours untreated"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important overlap:Trigger points can be relevant in both tension-type headache and migraine. That is one reason some patients improve with myofascial treatment even when the final diagnosis is not purely “tension headache.”"
+    },
+    {
+      "kind": "p",
+      "text": "Injection in the muscles at the back of the neck, guided by ultrasound, in a person with tension-type headache. First, the path of the needle drawn over the image, with the names of the muscles; then, the real image during the injection.Kim et al., Medicine, 2022, CC BY 4.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These assessment techniques help identify likely cervical, jaw, and postural contributors. They are most useful for pattern recognition, not for making a final diagnosis in isolation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervical Muscle PalpationPalpate the upper trapezius, SCM, suboccipitals, splenius, semispinalis, and other likely contributors for taut bands and symptom reproduction. The key finding is whether pressure recreates the patient’s familiar headache or contributing pain pattern, not just whether the tissue is tender.",
+        "Jaw Clenching Awareness TestCheck through the day whether the teeth are touching or the jaw is held tense. Morning headache plus jaw soreness or temple tenderness may suggest that clenching or bruxism is contributing.",
+        "Forward Head Posture CheckAssess whether the head sits markedly forward relative to the trunk. Forward-head posture does not explain a headache by itself, and many people without pain have it; read it together with neck movement and tenderness.",
+        "Headache Diary PatternsUse a headache diary for several weeks to record location, quality, intensity, duration, associated symptoms, triggers, and response to treatment. This often helps distinguish mixed headache patterns more reliably than memory alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The best treatment plan usually addresses both local muscular contributors and the broader factors that keep the headache pattern recurring."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tension-ha-treatment.jpg",
+      "alt": "Treatment Pathways"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Pathways Mechanism Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Self-release of upper trapezius, SCM, suboccipitals, or jaw muscles when they clearly reproduce symptoms",
+        "Gentle cervical mobility and stretching rather than forceful neck treatment",
+        "Jaw relaxation strategies such as “lips together, teeth apart” when clenching is relevant",
+        "Workstation, screen-height, and sitting-pattern review when posture is clearly a driver",
+        "Stress-reduction strategies when the pain pattern is tightly linked to tension and poor sleep"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial release of cervical and cranial muscles",
+        "Post-isometric relaxation for upper trapezius and levator scapulae when tolerated",
+        "Intraoral work only when clearly indicated and performed by trained clinicians",
+        "Cervical and thoracic manual techniques when mobility or posture are major contributors",
+        "Reassessment of headache response after treatment rather than relying on tenderness alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of cervical or cranial trigger points when clearly indicated",
+        "Trigger point injection in selected highly irritable muscular patterns",
+        "Occipital nerve block when occipital pain suggests a relevant neural contribution",
+        "Botulinum toxin is generally not recommended for tension-type headache — placebo-controlled trials have not demonstrated consistent benefit (unlike chronic migraine, which has an established preventive indication)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep neck flexor training when cervical motor control is poor",
+        "Scapular and upper-quarter support work when shoulder girdle overload is obvious",
+        "Stress-management and downregulation strategies",
+        "Sleep-position and pillow review when morning symptoms dominate",
+        "Gradual reconditioning rather than repeated rescue treatment alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Trigger point burden & clinical trial evidence in headache care",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed data"
+    },
+    {
+      "kind": "h",
+      "text": "MTrP burden vs severity",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Mean number of myofascial trigger points in severe vs moderate migraine (68 people with migraine, Head & Face Medicine, 2024)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Severe migraine (VAS ≥ 7, n = 52)3.44 ± 2.99 MTrPs",
+        "Moderate migraine comparator (n = 16)0.50 ± 0.89 MTrPs"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point count correlated positively with 0–10 migraine severity (CC = 0.576, p < 0.001)."
+    },
+    {
+      "kind": "p",
+      "text": "Head & Face Medicine Study (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Disability reduction (SR/MA)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Headache disability reduction (standardized mean difference magnitude) after trigger point dry needling (meta-analysis, 2024). The 1-month result pools 2 trials with 188 patients."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "1-month disability reduction (pooled)SMD −1.24 (95% CI −1.61 to −0.87)",
+        "1-week timepoint (pooled)SMD −0.78 (95% CI −1.9 to 0.34), not significant"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Benefits were significant at 1 and 3 months but not at 1 week."
+    },
+    {
+      "kind": "p",
+      "text": "Headache Dry Needling SR/MA (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Headache Mechanisms",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper Trapezius ReferralUpper trapezius trigger points may refer into the temple and behind the eye.",
+        "Suboccipital ContributionSuboccipital dysfunction often drives occipital-to-frontal wrapping headache patterns.",
+        "SCM ReferralSCM trigger points may create frontal, facial, or ear-related overlap that complicates diagnosis.",
+        "Jaw-Head ConnectionMasseter and temporalis overload can add temple, jaw, and facial pain to the headache picture."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Headache Relief ProtocolCheck whether neck, jaw, and shoulder muscles reproduce the familiar headache patternUse gentle self-release of the most relevant muscle regions rather than aggressive pressure everywhereReview jaw clenching and resting jaw positionTrack headache pattern, duration, and triggers in a diary over time"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tension-type headache is common, and myofascial trigger points in cervical and jaw muscles often contribute meaningfully to the symptom pattern.",
+        "The upper trapezius, SCM, suboccipitals, temporalis, masseter, semispinalis, and related muscles each have distinct but overlapping referral patterns.",
+        "Tension headache and migraine can overlap, and many patients show mixed patterns rather than a perfectly clean textbook presentation.",
+        "Treatment usually works best when it addresses both the active trigger points and the perpetuating factors that keep reactivating them — posture, clenching, stress, sleep, and workload.",
+        "Red-flag headache features must always be excluded before assuming a benign muscular explanation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-headache-trigeminal-plate.webp",
+      "alt": "Sculptural matte-alabaster head and neck bust on deep cerulean slate showing cobalt-blue suboccipital and temporalis muscle fibers with a glowing vermilion focal node"
+    },
+    {
+      "kind": "p",
+      "text": "Cranio-cervical sensitization model — sustained pericranial myofascial nociception feeding trigeminocervical gain."
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoActive cervical rotation View steps & dosage",
+        "Play demoChin-to-chest stretch View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Dry Needling for Tension-Type Headache: A Scoping Review on Intervention Procedures, Muscle Targets, and OutcomesReview · Journal of Clinical Medicine",
+        "2019A randomized trial of trigger point dry needling versus sham needling for chronic tension-type headacheRandomized trial · Medicine",
+        "2013Lidocaine injection of pericranial myofascial trigger points in the treatment of frequent episodic tension-type headacheRandomized trial · The Journal of Headache and Pain",
+        "2018Myofascial trigger points in migraine and tension-type headacheReview · The Journal of Headache and Pain"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/tension-headache/"
+}

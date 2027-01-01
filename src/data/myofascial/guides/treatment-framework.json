@@ -1,0 +1,386 @@
+{
+  "id": "treatment-framework",
+  "slug": "treatment-framework",
+  "title": "Treatment Framework",
+  "summary": "One way of organizing the different aspects of myofascial pain treatment — from symptom management through longer-term care.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why Organization Helps",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/multimodal-care-architecture.webp",
+      "alt": "Why Organization Helps"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain treatment often works better when it is organized, rather than applied as a series of disconnected interventions. Many patients experience temporary relief from a useful treatment, only to have symptoms return because the broader picture was never addressed."
+    },
+    {
+      "kind": "p",
+      "text": "One practical way to think about care is in three stages: first, reduce trigger point irritability and calm the pain; second, work on movement, strength, and functional contributors; and third, decide what longer-term maintenance — if any — is actually needed. This is a way of organizing care, not a formal clinical pathway."
+    },
+    {
+      "kind": "p",
+      "text": "Treatment is often more effective when it addresses both the immediate pain and the broader factors that may be helping it persist."
+    },
+    {
+      "kind": "p",
+      "text": "In real practice, these stages often overlap. Some patients begin movement work almost immediately. Others need more time focused on symptom reduction first. Some need substantial attention to sleep, stress, and daily habits; others do not."
+    },
+    {
+      "kind": "p",
+      "text": "The key is using the framework to guide priorities, not to force care into a rigid timetable."
+    },
+    {
+      "kind": "p",
+      "text": "A note on this framework: This framework is a practical organizing tool, not a validated treatment algorithm. Individual treatment plans should be developed with your clinician based on your symptoms, goals, and recovery pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "Signs That May Suggest Adjusting the PaceCaution Severity: 4 of 5Pain increases substantially and stays elevatedPreviously quiet trigger points become highly reactive againActivity progression feels too fast to recover fromSleep, mood, or function worsen noticeablyThe current phase emphasis no longer seems to match the patient’s response"
+    },
+    {
+      "kind": "p",
+      "text": "The physical therapist examines the kneePhysical therapist Diene Oliveira Cruz moves the hip and kneeExercise with dumbbells, guided by physical therapist Diene Oliveira CruzPhotographs of the team at Clínica Dr. Hong Jin Pai, São Paulo."
+    },
+    {
+      "kind": "p",
+      "text": "3 stagesA practical frameworkSymptom management, functional rehabilitation, and longer-term maintenance — one common way of organizing care, though the emphasis varies from person to person"
+    },
+    {
+      "kind": "h",
+      "text": "A Three-Stage Framework",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Stage 1Reduce Trigger Point ActivityVariable — often earlier in careAim: Meaningful symptom improvementManual TherapyDry NeedlingTrigger Point InjectionsShockwave (ESWT)",
+        "Stage 2Work on FunctionVariable — often overlaps with Stage 1Aim: Better movement and tolerance for activityMovement & Motor ControlIdentifying Broader ContributorsGradual Return to Activity",
+        "Stage 3Maintain and AdjustOngoing as neededAim: Fewer and less severe recurrencesOngoing Strength & MovementDaily Habit AdjustmentsAttending to Contributing Factors"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stage 1 — Reducing Trigger Point Activity",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Variable timing • Aim: Meaningful symptom improvement"
+    },
+    {
+      "kind": "p",
+      "text": "The initial focus is often reducing the pain and irritability coming from active trigger points. Several treatment approaches may be used for this, and the choice depends on the patient’s preferences, the clinician’s training, symptom irritability, and what is realistically available."
+    },
+    {
+      "kind": "p",
+      "text": "For some patients, combining direct treatment with education about pain and symptom patterns is helpful — especially when the pain has become frightening, confusing, or recurrent."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry NeedlingInsertion of thin needles into the trigger point area. Proposed mechanisms include local mechanical stimulation and changes in the local tissue environment, though the exact mechanism is still debated. It is commonly used for well-localized trigger points and may help some patients more than others depending on the muscle, irritability, and overall clinical context.Well-localized, palpable trigger pointsDry Needling Deep Dive",
+        "Shockwave Therapy (ESWT)Acoustic energy delivered to the affected region. Proposed effects include mechanical stimulation and local biological signaling changes, though the exact mechanisms remain uncertain. It may be considered in selected chronic or treatment-resistant presentations, especially when the patient prefers a non-needle option.Selected chronic trigger point patterns, non-needle preferenceShockwave Therapy Deep Dive",
+        "Manual TherapyHands-on approaches such as sustained trigger point pressure, myofascial release, and selected massage-based techniques. Manual therapy is widely used as an early treatment option because it is accessible and often well tolerated. It can be useful for symptom reduction, but the exact technique, intensity, and frequency vary between clinicians and patients.Many presentations, particularly as an initial approachManual Therapy Deep Dive",
+        "Trigger Point InjectionInjection of local anesthetic into a trigger point region. In some cases this is used when other direct approaches have not been enough, when several painful areas need treatment, or when deeper muscles are difficult to reach with simpler methods. The relative importance of the needle effect versus the medication effect is still debated.Selected deeper muscles, multiple painful areas, or when other direct treatments have been insufficientTrigger Point Injections Deep Dive"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Signs That May Suggest a Shift in Emphasis",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain is meaningfully lower than baseline",
+        "Gentle movement is more tolerable",
+        "Sleep is improving or less disrupted",
+        "The painful areas feel less reactive",
+        "There is more confidence in movement or recovery"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Note:Caution Severity: 3 of 5Some patients benefit from beginning gentle movement early; others need a slower ramp. The key is adjusting to the person’s irritability rather than forcing exercise simply because it is “time” to progress."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/three-phase-treatment-model.jpg",
+      "alt": "Three Phase Treatment Model"
+    },
+    {
+      "kind": "p",
+      "text": "Three Phase Treatment Model"
+    },
+    {
+      "kind": "h",
+      "text": "Stage 2 — Restoring Function",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Variable timing • Aim: Functional movement, better tolerance for activity"
+    },
+    {
+      "kind": "p",
+      "text": "As symptoms become more manageable, treatment often shifts toward restoring function. This may include movement retraining, strengthening, graded exposure to activity, and identifying why the painful muscles were overloaded in the first place."
+    },
+    {
+      "kind": "p",
+      "text": "This stage usually asks more active participation from the patient, but it should still be scaled to what the person can tolerate. The right pace depends on symptom behavior, confidence, and context."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Movement and Motor ControlOnce symptoms are more manageable, treatment often shifts toward how muscles and body regions coordinate during movement. The aim is not “perfect movement,” but more efficient, less threatening, and more sustainable movement patterns. This can include specific exercises, breathing strategies, and graded exposure to activity.",
+        "Identifying Broader ContributorsTrigger points are often influenced by factors beyond the painful muscle itself: stiffness in nearby joints, weakness elsewhere in the chain, repetitive load, breathing patterns, or habitual movement strategies. Looking beyond the immediate pain site can help explain why symptoms keep returning.",
+        "Gradual Return to ActivityMany patients do best with a gradual return to normal movement and activity rather than a sudden jump back to full load. The appropriate pace depends on irritability, duration of symptoms, conditioning, and confidence in movement."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Signs That May Suggest More Long-Term Focus",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Movement range is less limited by pain",
+        "Activity tolerance is improving",
+        "Movement feels more coordinated or less threatening",
+        "Daily tasks are easier to manage",
+        "Symptoms are quieter between treatment sessions"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stage 3 — Longer-Term Maintenance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ongoing as needed • Aim: Fewer and less severe recurrences"
+    },
+    {
+      "kind": "p",
+      "text": "For some people, once pain settles and movement improves, no special ongoing maintenance is needed. For others — especially if symptoms have been recurrent or tied to obvious perpetuating factors — it helps to continue some amount of exercise, self-care, or habit adjustment."
+    },
+    {
+      "kind": "p",
+      "text": "Longer-term management is not about doing everything forever. It is about keeping the few things that clearly help, and dropping the rest."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ongoing Strength and MovementMuscles and patterns that have been prone to trigger points often benefit from continued strengthening, endurance work, and general physical activity. The exact balance of targeted exercises and general conditioning varies between individuals.",
+        "Adjusting Daily HabitsWorkstation setup, sleep position, movement variety, repetitive tasks, and daily load distribution can all matter in recurrence. Not every patient needs large lifestyle changes, but these factors are often worth reviewing when symptoms keep returning.",
+        "Attending to Contributing FactorsSleep quality, stress load, physical conditioning, and nutritional status are often discussed as contributors to symptom persistence. Their relative importance varies between patients, and the evidence for each factor differs in strength and specificity. Still, they are often worth considering, especially in recurrent or stubborn cases.Sleep OptimizationCBT Strategies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Indicators of Good Longer-Term Management",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Flare-ups are less frequent or less severe",
+        "Minor setbacks feel easier to self-manage",
+        "Function remains stable or continues to improve",
+        "You have a clearer sense of what tends to trigger recurrence",
+        "The treatment plan feels sustainable rather than burdensome"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Moving Between Stages",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Moving between stages is guided by response, not by a fixed calendar. It is normal to move forward gradually, overlap stages, or temporarily shift attention back to symptom reduction if pain flares."
+    },
+    {
+      "kind": "p",
+      "text": "That does not mean the plan failed. It usually means the emphasis needs adjusting."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Phase 1",
+        "Phase 2"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stage 1 → Stage 2",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Symptoms are less reactive overall",
+        "Gentle exercise is becoming more tolerable",
+        "The patient can participate actively without major flare",
+        "Pain is no longer the only priority",
+        "There is enough stability to start building function"
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Phase 2",
+        "Phase 3"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Stage 2 → Stage 3",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Daily activity is more manageable",
+        "Progressive movement work is tolerated reasonably well",
+        "The patient has a clearer sense of recurring triggers",
+        "Symptoms are less dependent on repeated passive rescue care",
+        "The focus can shift more toward prevention and maintenance"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/treatment-transition-criteria.jpg",
+      "alt": "Treatment Transition Criteria"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Transition Criteria"
+    },
+    {
+      "kind": "h",
+      "text": "Common Patterns to Watch For",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stopping after initial reliefInitial symptom relief is important, but for some patients it is only the beginning. If symptoms were longstanding, recurrent, or clearly linked to movement and habit factors, stopping too early may increase the chance of recurrence.",
+        "Loading too aggressively too earlySome patients improve quickly with graded movement; others flare if load is increased too fast. Matching the pace to the person’s actual tolerance usually works better than following a rigid schedule.",
+        "Not considering contributing factorsWhen trigger points improve temporarily but keep coming back, it is often worth reassessing posture, sleep, stress, work demands, or movement habits rather than repeating the same local treatment indefinitely.",
+        "Relying only on passive treatments long-termPassive treatments can be very helpful, especially early on. But for many patients, lasting improvement depends at least partly on active strategies such as movement, strength, pacing, and self-management. The exact balance varies by individual."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A staged approach to myofascial pain care — symptom reduction, functional rehabilitation, and longer-term maintenance — is one practical way of organizing treatment, not a validated universal protocol.",
+        "Early care often focuses more on reducing trigger point irritability and helping the patient feel safer and more functional. The exact tools vary by clinician, patient preference, and symptom pattern.",
+        "As symptoms improve, treatment often shifts toward movement quality, tolerance, and broader rehabilitation rather than continuing only local pain-focused work.",
+        "Longer-term management may include ongoing exercise, habit adjustment, and attention to contributors such as sleep, stress, and workload — though not every patient needs the same emphasis.",
+        "The stages overlap. Patients may move forward, pause, or temporarily step back depending on symptom behavior, progress, and life context.",
+        "The best framework is one that helps organize decisions without pretending every patient follows the same sequence."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Summary",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain treatment is often easier to navigate when symptoms, function, and longer-term contributors are considered together rather than in isolation. This three-stage framework is one useful way to think about that process. It is not fixed, not universal, and not required in every case — but it can help organize priorities and expectations in a more practical way."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-eswt-acoustic-wave-plate.webp",
+      "alt": "Studio anatomical model of a focused acoustic shockwave probe directing concentric ripples toward a knotted slate-blue myofascial band inside frosted glass."
+    },
+    {
+      "kind": "p",
+      "text": "Noninvasive mechanical and optical modalities target the same taut myofascial band."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Brazilian Journal of Otorhinolaryngology (2012)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2012Efficacy of myofascial trigger point deactivation for tinnitus controlRandomized trial · Brazilian Journal of Otorhinolaryngology",
+        "2024Effect of myofascial release and muscle energy technique on patients with chronic neck pain: a scoping reviewReview · Physical Activity and Nutrition",
+        "2024Myofascial pain – A major player in musculoskeletal painReview · Best Practice & Research Clinical Rheumatology",
+        "2025Exploring fascia in myofascial pain syndrome: an integrative model of mechanismsReview · Frontiers in Pain Research"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/treatment-framework/"
+}

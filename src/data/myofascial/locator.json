@@ -1,0 +1,2441 @@
+{
+  "areas": [
+    {
+      "id": "head",
+      "label": "Head",
+      "body": {
+        "left": 50,
+        "top": 9.58,
+        "width": 20,
+        "height": 8.8,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "temporalis",
+          "pattern": "Along the eyebrow, and down to the upper front teeth",
+          "pinIds": [
+            "temporalis-1",
+            "temporalis-2",
+            "temporalis-3"
+          ]
+        },
+        {
+          "muscleId": "masseter",
+          "pattern": "Cheek, upper jaw and the back teeth",
+          "pinIds": [
+            "masseter-1",
+            "masseter-2",
+            "masseter-3"
+          ]
+        },
+        {
+          "muscleId": "frontalis",
+          "pattern": "Forehead, above the eyebrow on the same side",
+          "pinIds": [
+            "frontalis-1",
+            "frontalis-2"
+          ]
+        },
+        {
+          "muscleId": "occipitalis",
+          "pattern": "Back of the head, and deep behind the eye",
+          "pinIds": [
+            "occipitalis-1",
+            "occipitalis-2"
+          ]
+        },
+        {
+          "muscleId": "orbicularis-oculi",
+          "pattern": "Side of the nose to its tip, and around the eye",
+          "pinIds": [
+            "orbicularis-oculi-1",
+            "orbicularis-oculi-2"
+          ]
+        },
+        {
+          "muscleId": "sternocleidomastoid",
+          "pattern": "Cheek, eyebrow and deep behind the eye",
+          "pinIds": [
+            "scm-3",
+            "scm-4"
+          ]
+        },
+        {
+          "muscleId": "trapezius",
+          "pattern": "Side of the neck, up behind the ear to the temple",
+          "pinIds": [
+            "upper-trapezius-1",
+            "upper-trapezius-2",
+            "lower-trapezius-2"
+          ]
+        },
+        {
+          "muscleId": "splenius-capitis",
+          "pattern": "Top of the head, on the same side",
+          "pinIds": [
+            "splenius-capitis-1"
+          ]
+        },
+        {
+          "muscleId": "splenius-cervicis",
+          "pattern": "Behind the eye, as if shot through the head",
+          "pinIds": [
+            "splenius-cervicis-2"
+          ]
+        },
+        {
+          "muscleId": "semispinalis-capitis",
+          "pattern": "Back of the head on the same side",
+          "pinIds": [
+            "semispinalis-capitis-2",
+            "semispinalis-capitis-3"
+          ]
+        },
+        {
+          "muscleId": "suboccipitals",
+          "pattern": "Back of the head, running forward to the eye",
+          "pinIds": [
+            "suboccipitals-1",
+            "suboccipitals-2",
+            "suboccipitals-3"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Inner edge of the shoulder blade, often the front of the shoulder",
+          "pinIds": [
+            "infraspinatus-2"
+          ]
+        },
+        {
+          "muscleId": "medial-pterygoid",
+          "pattern": "Behind the jaw joint, deep in the ear and in the throat",
+          "pinIds": [
+            "medial-pterygoid-1",
+            "medial-pterygoid-2",
+            "medial-pterygoid-3"
+          ]
+        },
+        {
+          "muscleId": "lateral-pterygoid",
+          "pattern": "Deep in the jaw joint, and in the cheek",
+          "pinIds": [
+            "lateral-pterygoid-1",
+            "lateral-pterygoid-2"
+          ]
+        },
+        {
+          "muscleId": "zygomaticus",
+          "pattern": "Beside the nose and up to the middle of the forehead",
+          "pinIds": [
+            "zygomaticus-1",
+            "zygomaticus-2"
+          ]
+        },
+        {
+          "muscleId": "digastric",
+          "pattern": "Side of the neck below the ear, and the throat",
+          "pinIds": [
+            "digastric-1",
+            "digastric-2"
+          ]
+        },
+        {
+          "muscleId": "longus-colli",
+          "pattern": "Deep in the front of the neck, and the throat",
+          "pinIds": [
+            "longus-colli-1"
+          ]
+        },
+        {
+          "muscleId": "semispinalis-cervicis",
+          "pattern": "Back of the head and the base of the skull",
+          "pinIds": [
+            "semispinalis-cervicis-1",
+            "semispinalis-cervicis-2"
+          ]
+        },
+        {
+          "muscleId": "longissimus-capitis",
+          "pattern": "In the ear, or just behind and below it",
+          "pinIds": [
+            "longissimus-capitis-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neck",
+      "label": "Neck",
+      "body": {
+        "left": 50,
+        "top": 17.92,
+        "width": 19,
+        "height": 7.215999999999999,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "sternocleidomastoid",
+          "pattern": "Top of the breastbone",
+          "pinIds": [
+            "scm-2",
+            "scm-3"
+          ]
+        },
+        {
+          "muscleId": "trapezius",
+          "pattern": "Side of the neck, up behind the ear to the temple",
+          "pinIds": [
+            "upper-trapezius-1",
+            "upper-trapezius-2",
+            "middle-trapezius-2",
+            "lower-trapezius-2"
+          ]
+        },
+        {
+          "muscleId": "levator-scapulae",
+          "pattern": "Angle of the neck, where it meets the shoulder",
+          "pinIds": [
+            "levator-scapulae-2",
+            "levator-scapulae-3"
+          ]
+        },
+        {
+          "muscleId": "splenius-capitis",
+          "pattern": "Top of the head, on the same side",
+          "pinIds": [
+            "splenius-capitis-1"
+          ]
+        },
+        {
+          "muscleId": "splenius-cervicis",
+          "pattern": "The angle where the neck meets the shoulder",
+          "pinIds": [
+            "splenius-cervicis-1",
+            "splenius-cervicis-2"
+          ]
+        },
+        {
+          "muscleId": "suboccipitals",
+          "pattern": "Upper neck and back of the head, toward one eye",
+          "pinIds": [
+            "suboccipitals-2"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Inner edge of the shoulder blade, often the front of the shoulder",
+          "pinIds": [
+            "infraspinatus-2"
+          ]
+        },
+        {
+          "muscleId": "triceps-brachii",
+          "pattern": "Back of the upper arm, up to the shoulder",
+          "pinIds": [
+            "triceps-brachii-1",
+            "triceps-long-head-1",
+            "triceps-brachii-4"
+          ]
+        },
+        {
+          "muscleId": "medial-pterygoid",
+          "pattern": "Behind the jaw joint, deep in the ear and in the throat",
+          "pinIds": [
+            "medial-pterygoid-1",
+            "medial-pterygoid-2",
+            "medial-pterygoid-3"
+          ]
+        },
+        {
+          "muscleId": "digastric",
+          "pattern": "Side of the neck below the ear, and the throat",
+          "pinIds": [
+            "digastric-1"
+          ]
+        },
+        {
+          "muscleId": "diaphragm",
+          "pattern": "Front and side of the lower rib edge, like a stitch",
+          "pinIds": [
+            "diaphragm-1"
+          ]
+        },
+        {
+          "muscleId": "longus-colli",
+          "pattern": "Deep in the front of the neck, and the throat",
+          "pinIds": [
+            "longus-colli-1"
+          ]
+        },
+        {
+          "muscleId": "semispinalis-cervicis",
+          "pattern": "Back of the head and the base of the skull",
+          "pinIds": [
+            "semispinalis-cervicis-1",
+            "semispinalis-cervicis-2"
+          ]
+        },
+        {
+          "muscleId": "longissimus-capitis",
+          "pattern": "In the ear, or just behind and below it",
+          "pinIds": [
+            "longissimus-capitis-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shoulder",
+      "label": "Shoulder",
+      "body": {
+        "left": 29.46,
+        "top": 23.5,
+        "width": 19,
+        "height": 7.48,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-2",
+            "scalenes-3"
+          ]
+        },
+        {
+          "muscleId": "trapezius",
+          "pattern": "Upper back, in the strip between the spine and the shoulder blade",
+          "pinIds": [
+            "middle-trapezius-2",
+            "middle-trapezius-3",
+            "lower-trapezius-2"
+          ]
+        },
+        {
+          "muscleId": "levator-scapulae",
+          "pattern": "Angle of the neck, where it meets the shoulder",
+          "pinIds": [
+            "levator-scapulae-2",
+            "levator-scapulae-3"
+          ]
+        },
+        {
+          "muscleId": "splenius-cervicis",
+          "pattern": "The angle where the neck meets the shoulder",
+          "pinIds": [
+            "splenius-cervicis-1"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Deep in the front of the shoulder, down the arm",
+          "pinIds": [
+            "infraspinatus-1",
+            "infraspinatus-2",
+            "infraspinatus-3"
+          ]
+        },
+        {
+          "muscleId": "supraspinatus",
+          "pattern": "Outer shoulder, down the arm to the elbow",
+          "pinIds": [
+            "supraspinatus-1",
+            "supraspinatus-2",
+            "supraspinatus-3"
+          ]
+        },
+        {
+          "muscleId": "subscapularis",
+          "pattern": "Back of the shoulder",
+          "pinIds": [
+            "subscapularis-2",
+            "subscapularis-3"
+          ]
+        },
+        {
+          "muscleId": "teres-minor",
+          "pattern": "One small, deep spot at the back of the shoulder",
+          "pinIds": [
+            "teres-minor-1"
+          ]
+        },
+        {
+          "muscleId": "deltoid",
+          "pattern": "Front and outer shoulder",
+          "pinIds": [
+            "deltoid-1",
+            "deltoid-2",
+            "deltoid-3"
+          ]
+        },
+        {
+          "muscleId": "biceps-brachii",
+          "pattern": "Front of the shoulder, close to the surface",
+          "pinIds": [
+            "biceps-brachii-1",
+            "biceps-brachii-3"
+          ]
+        },
+        {
+          "muscleId": "brachialis",
+          "pattern": "Base of the thumb and front of the upper arm",
+          "pinIds": [
+            "brachialis-1"
+          ]
+        },
+        {
+          "muscleId": "triceps-brachii",
+          "pattern": "Back of the upper arm, up to the shoulder",
+          "pinIds": [
+            "triceps-brachii-1",
+            "triceps-long-head-1",
+            "triceps-brachii-4"
+          ]
+        },
+        {
+          "muscleId": "coracobrachialis",
+          "pattern": "Front of shoulder, back of arm",
+          "pinIds": [
+            "coracobrachialis-1",
+            "coracobrachialis-distal-1",
+            "coracobrachialis-2"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-major",
+          "pattern": "Front of the chest, front of the shoulder and inner arm",
+          "pinIds": [
+            "pectoralis-major-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-minor",
+          "pattern": "Front of the shoulder, spreading over the chest and inner arm",
+          "pinIds": [
+            "pectoralis-minor-1",
+            "pectoralis-minor-2",
+            "pectoralis-minor-3"
+          ]
+        },
+        {
+          "muscleId": "serratus-anterior",
+          "pattern": "Side of the ribs below the armpit, at mid-chest height",
+          "pinIds": [
+            "serratus-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "rhomboids",
+          "pattern": "Upper back, along the inner edge of the shoulder blade",
+          "pinIds": [
+            "rhomboids-1",
+            "rhomboids-2",
+            "rhomboids-3"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Mid back, along spine",
+          "pinIds": [
+            "erector-spinae-thoracic-1"
+          ]
+        },
+        {
+          "muscleId": "teres-major",
+          "pattern": "Back of the shoulder, then down the back of the upper arm",
+          "pinIds": [
+            "teres-major-1",
+            "teres-major-3"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Side of the waist and front of the shoulder",
+          "pinIds": [
+            "latissimus-dorsi-1",
+            "latissimus-dorsi-upper-1",
+            "latissimus-dorsi-2",
+            "latissimus-dorsi-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-thoracis",
+          "pattern": "Outer mid back, toward the shoulder and the side of the chest",
+          "pinIds": [
+            "iliocostalis-thoracis-1",
+            "iliocostalis-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "subclavius",
+          "pattern": "Front of the shoulder and down the arm to the thumb side",
+          "pinIds": [
+            "subclavius-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper_back",
+      "label": "Upper Back",
+      "muscles": [
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-3"
+          ]
+        },
+        {
+          "muscleId": "trapezius",
+          "pattern": "Upper back, in the strip between the spine and the shoulder blade",
+          "pinIds": [
+            "middle-trapezius-2",
+            "lower-trapezius-3"
+          ]
+        },
+        {
+          "muscleId": "levator-scapulae",
+          "pattern": "Angle of the neck, where it meets the shoulder",
+          "pinIds": [
+            "levator-scapulae-2",
+            "levator-scapulae-3"
+          ]
+        },
+        {
+          "muscleId": "splenius-cervicis",
+          "pattern": "The angle where the neck meets the shoulder",
+          "pinIds": [
+            "splenius-cervicis-1"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Deep in the front of the shoulder, down the arm",
+          "pinIds": [
+            "infraspinatus-1",
+            "infraspinatus-2"
+          ]
+        },
+        {
+          "muscleId": "rhomboids",
+          "pattern": "Upper back, along the inner edge of the shoulder blade",
+          "pinIds": [
+            "rhomboids-1",
+            "rhomboids-2",
+            "rhomboids-3"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Outer mid back, around the ribs to the chest",
+          "pinIds": [
+            "erector-spinae-thoracic-2"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Middle of the back, between the shoulder blades",
+          "pinIds": [
+            "multifidus-thoracic-2"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Around the lower tip of the shoulder blade and behind the armpit",
+          "pinIds": [
+            "latissimus-dorsi-upper-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chest",
+      "label": "Chest",
+      "body": {
+        "left": 50,
+        "top": 27.17,
+        "width": 28,
+        "height": 9.68,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "sternocleidomastoid",
+          "pattern": "Top of the breastbone",
+          "pinIds": [
+            "scm-2"
+          ]
+        },
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-2",
+            "scalenes-3"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-major",
+          "pattern": "Front of the chest, front of the shoulder and inner arm",
+          "pinIds": [
+            "pectoralis-major-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-minor",
+          "pattern": "Front of the shoulder, spreading over the chest and inner arm",
+          "pinIds": [
+            "pectoralis-minor-1",
+            "pectoralis-minor-3"
+          ]
+        },
+        {
+          "muscleId": "serratus-anterior",
+          "pattern": "Side of the ribs below the armpit, at mid-chest height",
+          "pinIds": [
+            "serratus-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Mid back, along spine",
+          "pinIds": [
+            "erector-spinae-thoracic-1",
+            "erector-spinae-thoracic-2"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Middle of the back, between the shoulder blades",
+          "pinIds": [
+            "multifidus-thoracic-2"
+          ]
+        },
+        {
+          "muscleId": "rectus-abdominis",
+          "pattern": "Middle of the abdomen, and a band straight across the back",
+          "pinIds": [
+            "rectus-abdominis-1",
+            "rectus-abdominis-3"
+          ]
+        },
+        {
+          "muscleId": "external-obliques",
+          "pattern": "Side of abdomen, groin, testicles",
+          "pinIds": [
+            "external-obliques-1",
+            "external-obliques-3"
+          ]
+        },
+        {
+          "muscleId": "internal-obliques",
+          "pattern": "Side of the abdomen, between the lower ribs and the groin",
+          "pinIds": [
+            "internal-obliques-1",
+            "internal-obliques-2"
+          ]
+        },
+        {
+          "muscleId": "intercostals",
+          "pattern": "Along the space between two ribs, on the side of the chest",
+          "pinIds": [
+            "intercostals-1",
+            "intercostals-posterior-1",
+            "intercostals-2",
+            "intercostals-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-thoracis",
+          "pattern": "Outer mid back, toward the shoulder and the side of the chest",
+          "pinIds": [
+            "iliocostalis-thoracis-1"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-inferior",
+          "pattern": "Back of the lowest ribs, out to the flank",
+          "pinIds": [
+            "serratus-posterior-inferior-1"
+          ]
+        },
+        {
+          "muscleId": "diaphragm",
+          "pattern": "Front and side of the lower rib edge, like a stitch",
+          "pinIds": [
+            "diaphragm-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper_arm",
+      "label": "Upper Arm",
+      "body": {
+        "left": 27.14,
+        "top": 31.83,
+        "width": 16,
+        "height": 9.68,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-2"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Deep in the front of the shoulder, down the arm",
+          "pinIds": [
+            "infraspinatus-1",
+            "infraspinatus-3"
+          ]
+        },
+        {
+          "muscleId": "supraspinatus",
+          "pattern": "Outer shoulder, down the arm to the elbow",
+          "pinIds": [
+            "supraspinatus-1",
+            "supraspinatus-2",
+            "supraspinatus-3"
+          ]
+        },
+        {
+          "muscleId": "subscapularis",
+          "pattern": "Back of the shoulder",
+          "pinIds": [
+            "subscapularis-2",
+            "subscapularis-3"
+          ]
+        },
+        {
+          "muscleId": "teres-minor",
+          "pattern": "One small, deep spot at the back of the shoulder",
+          "pinIds": [
+            "teres-minor-1"
+          ]
+        },
+        {
+          "muscleId": "deltoid",
+          "pattern": "Front and outer shoulder",
+          "pinIds": [
+            "deltoid-1",
+            "deltoid-2",
+            "deltoid-3"
+          ]
+        },
+        {
+          "muscleId": "biceps-brachii",
+          "pattern": "Front of the shoulder, close to the surface",
+          "pinIds": [
+            "biceps-brachii-1",
+            "biceps-brachii-2",
+            "biceps-brachii-3"
+          ]
+        },
+        {
+          "muscleId": "brachialis",
+          "pattern": "Base of the thumb and front of the upper arm",
+          "pinIds": [
+            "brachialis-1",
+            "brachialis-2"
+          ]
+        },
+        {
+          "muscleId": "triceps-brachii",
+          "pattern": "Back of the upper arm, up to the shoulder",
+          "pinIds": [
+            "triceps-brachii-1",
+            "triceps-distal-1",
+            "triceps-long-head-1",
+            "triceps-brachii-3",
+            "triceps-brachii-4"
+          ]
+        },
+        {
+          "muscleId": "coracobrachialis",
+          "pattern": "Front of shoulder, back of arm",
+          "pinIds": [
+            "coracobrachialis-1",
+            "coracobrachialis-distal-1",
+            "coracobrachialis-2"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-major",
+          "pattern": "Front of the chest, front of the shoulder and inner arm",
+          "pinIds": [
+            "pectoralis-major-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-minor",
+          "pattern": "Front of the shoulder, spreading over the chest and inner arm",
+          "pinIds": [
+            "pectoralis-minor-1",
+            "pectoralis-minor-2"
+          ]
+        },
+        {
+          "muscleId": "serratus-anterior",
+          "pattern": "Side of the ribs below the armpit, at mid-chest height",
+          "pinIds": [
+            "serratus-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "teres-major",
+          "pattern": "Back of the shoulder, then down the back of the upper arm",
+          "pinIds": [
+            "teres-major-1",
+            "teres-major-3"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Side of the waist and front of the shoulder",
+          "pinIds": [
+            "latissimus-dorsi-1",
+            "latissimus-dorsi-upper-1",
+            "latissimus-dorsi-2"
+          ]
+        },
+        {
+          "muscleId": "subclavius",
+          "pattern": "Front of the shoulder and down the arm to the thumb side",
+          "pinIds": [
+            "subclavius-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mid_back",
+      "label": "Mid Back",
+      "muscles": [
+        {
+          "muscleId": "serratus-anterior",
+          "pattern": "Side of the ribs below the armpit, at mid-chest height",
+          "pinIds": [
+            "serratus-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Mid back, along spine",
+          "pinIds": [
+            "erector-spinae-thoracic-1",
+            "erector-spinae-thoracic-2"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Mid back, right at the spine, over one or two vertebrae",
+          "pinIds": [
+            "multifidus-thoracic-1",
+            "multifidus-thoracic-2",
+            "multifidus-thoracic-3"
+          ]
+        },
+        {
+          "muscleId": "rectus-abdominis",
+          "pattern": "Middle of the abdomen, and a band straight across the back",
+          "pinIds": [
+            "rectus-abdominis-1",
+            "rectus-abdominis-3",
+            "rectus-abdominis-4"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Side of the waist and front of the shoulder",
+          "pinIds": [
+            "latissimus-dorsi-1",
+            "latissimus-dorsi-upper-1",
+            "latissimus-dorsi-2",
+            "latissimus-dorsi-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-thoracis",
+          "pattern": "Outer mid back, toward the shoulder and the side of the chest",
+          "pinIds": [
+            "iliocostalis-thoracis-1",
+            "iliocostalis-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "longissimus-thoracis",
+          "pattern": "Mid back beside the spine, down into the lower back",
+          "pinIds": [
+            "longissimus-thoracis-1",
+            "longissimus-thoracis-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abdomen",
+      "label": "Abdomen",
+      "body": {
+        "left": 50,
+        "top": 39,
+        "width": 25,
+        "height": 10.56,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Mid back, along spine",
+          "pinIds": [
+            "erector-spinae-thoracic-1",
+            "erector-spinae-thoracic-3"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Deep in the lower back, right at the spine",
+          "pinIds": [
+            "multifidus-lumbar-1",
+            "multifidus-lumbar-2"
+          ]
+        },
+        {
+          "muscleId": "quadratus-lumborum",
+          "pattern": "Top of the hip bone, lower side of the belly and groin",
+          "pinIds": [
+            "quadratus-lumborum-2"
+          ]
+        },
+        {
+          "muscleId": "rectus-abdominis",
+          "pattern": "Middle of the abdomen, and a band straight across the back",
+          "pinIds": [
+            "rectus-abdominis-1",
+            "rectus-abdominis-2",
+            "rectus-abdominis-3",
+            "rectus-abdominis-4"
+          ]
+        },
+        {
+          "muscleId": "external-obliques",
+          "pattern": "Side of abdomen, groin, testicles",
+          "pinIds": [
+            "external-obliques-1",
+            "external-obliques-2",
+            "external-obliques-3"
+          ]
+        },
+        {
+          "muscleId": "internal-obliques",
+          "pattern": "Side of the abdomen, between the lower ribs and the groin",
+          "pinIds": [
+            "internal-obliques-1",
+            "internal-obliques-2",
+            "internal-obliques-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-thoracis",
+          "pattern": "Outer mid back and lower back, up to the shoulder blade",
+          "pinIds": [
+            "iliocostalis-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "diaphragm",
+          "pattern": "Front and side of the lower rib edge, like a stitch",
+          "pinIds": [
+            "diaphragm-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forearm",
+      "label": "Forearm",
+      "body": {
+        "left": 23.57,
+        "top": 40.67,
+        "width": 16,
+        "height": 9.68,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-2"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Deep in the front of the shoulder, down the arm",
+          "pinIds": [
+            "infraspinatus-1"
+          ]
+        },
+        {
+          "muscleId": "supraspinatus",
+          "pattern": "Outer shoulder, down the arm to the elbow",
+          "pinIds": [
+            "supraspinatus-1",
+            "supraspinatus-2",
+            "supraspinatus-3"
+          ]
+        },
+        {
+          "muscleId": "subscapularis",
+          "pattern": "Back of the shoulder",
+          "pinIds": [
+            "subscapularis-2",
+            "subscapularis-3"
+          ]
+        },
+        {
+          "muscleId": "biceps-brachii",
+          "pattern": "Front of the shoulder, close to the surface",
+          "pinIds": [
+            "biceps-brachii-1",
+            "biceps-brachii-2",
+            "biceps-brachii-3"
+          ]
+        },
+        {
+          "muscleId": "brachialis",
+          "pattern": "Base of the thumb and front of the upper arm",
+          "pinIds": [
+            "brachialis-1",
+            "brachialis-distal-1",
+            "brachialis-2"
+          ]
+        },
+        {
+          "muscleId": "triceps-brachii",
+          "pattern": "Back of the upper arm, up to the shoulder",
+          "pinIds": [
+            "triceps-brachii-1",
+            "triceps-distal-1",
+            "triceps-long-head-1",
+            "triceps-brachii-2",
+            "triceps-brachii-3",
+            "triceps-brachii-4"
+          ]
+        },
+        {
+          "muscleId": "coracobrachialis",
+          "pattern": "Front of shoulder, back of arm",
+          "pinIds": [
+            "coracobrachialis-1",
+            "coracobrachialis-distal-1",
+            "coracobrachialis-2"
+          ]
+        },
+        {
+          "muscleId": "brachioradialis",
+          "pattern": "Outer elbow, down to the thumb side of the wrist",
+          "pinIds": [
+            "brachioradialis-1",
+            "brachioradialis-2"
+          ]
+        },
+        {
+          "muscleId": "supinator",
+          "pattern": "Outer elbow and the web of the thumb",
+          "pinIds": [
+            "supinator-1"
+          ]
+        },
+        {
+          "muscleId": "pronator-teres",
+          "pattern": "Palm side of the forearm, to the thumb side of the wrist",
+          "pinIds": [
+            "pronator-teres-1",
+            "pronator-teres-2"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-major",
+          "pattern": "Front of the chest, front of the shoulder and inner arm",
+          "pinIds": [
+            "pectoralis-major-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-minor",
+          "pattern": "Front of the shoulder, spreading over the chest and inner arm",
+          "pinIds": [
+            "pectoralis-minor-1",
+            "pectoralis-minor-2"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "teres-major",
+          "pattern": "Back of the shoulder, then down the back of the upper arm",
+          "pinIds": [
+            "teres-major-1",
+            "teres-major-3"
+          ]
+        },
+        {
+          "muscleId": "palmaris-longus",
+          "pattern": "Middle of the palm",
+          "pinIds": [
+            "palmaris-longus-1",
+            "palmaris-longus-2"
+          ]
+        },
+        {
+          "muscleId": "anconeus",
+          "pattern": "Outer elbow, over the bony bump and just behind it",
+          "pinIds": [
+            "anconeus-1"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Inner arm, down to the ring and little fingers",
+          "pinIds": [
+            "latissimus-dorsi-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-carpi-radialis",
+          "pattern": "Front of the wrist, below the thumb",
+          "pinIds": [
+            "flexor-carpi-radialis-1",
+            "flexor-carpi-radialis-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-carpi-ulnaris",
+          "pattern": "Inner wrist, little finger side",
+          "pinIds": [
+            "flexor-carpi-ulnaris-1",
+            "flexor-carpi-ulnaris-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-radialis-longus",
+          "pattern": "Outer elbow, and the back of the hand beside the thumb",
+          "pinIds": [
+            "extensor-carpi-radialis-longus-1",
+            "extensor-carpi-radialis-longus-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-radialis-brevis",
+          "pattern": "Back of the wrist and hand, and the outer elbow",
+          "pinIds": [
+            "extensor-carpi-radialis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-ulnaris",
+          "pattern": "Back of the wrist, on the little-finger side",
+          "pinIds": [
+            "extensor-carpi-ulnaris-1",
+            "extensor-carpi-ulnaris-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-superficialis",
+          "pattern": "Middle finger, palm side, along its whole length",
+          "pinIds": [
+            "flexor-digitorum-superficialis-1",
+            "flexor-digitorum-superficialis-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-digitorum-communis",
+          "pattern": "Back of the hand and of the middle finger",
+          "pinIds": [
+            "extensor-digitorum-communis-1",
+            "extensor-digitorum-communis-2"
+          ]
+        },
+        {
+          "muscleId": "subclavius",
+          "pattern": "Front of the shoulder and down the arm to the thumb side",
+          "pinIds": [
+            "subclavius-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-profundus",
+          "pattern": "Ring and little fingers, palm side, out to the tips",
+          "pinIds": [
+            "flexor-digitorum-profundus-1",
+            "flexor-digitorum-profundus-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-pollicis-longus",
+          "pattern": "Palm side of the thumb, out to the tip",
+          "pinIds": [
+            "flexor-pollicis-longus-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower_back",
+      "label": "Lower Back",
+      "muscles": [
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Mid back, along spine",
+          "pinIds": [
+            "erector-spinae-thoracic-1",
+            "erector-spinae-lumbar-1",
+            "erector-spinae-thoracic-3",
+            "erector-spinae-lumbar-2",
+            "erector-spinae-lumbar-3"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Deep in the lower back, right at the spine",
+          "pinIds": [
+            "multifidus-lumbar-1",
+            "multifidus-lumbar-2",
+            "multifidus-lumbar-3",
+            "multifidus-thoracic-3"
+          ]
+        },
+        {
+          "muscleId": "quadratus-lumborum",
+          "pattern": "Deep lower back, sacroiliac joint and upper buttock",
+          "pinIds": [
+            "quadratus-lumborum-1",
+            "quadratus-lumborum-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-lumborum",
+          "pattern": "Lower back, to one side of the spine, and the upper buttock",
+          "pinIds": [
+            "iliocostalis-lumborum-1",
+            "iliocostalis-lumborum-2",
+            "iliocostalis-lumborum-3"
+          ]
+        },
+        {
+          "muscleId": "rectus-abdominis",
+          "pattern": "Lower abdomen, and straight across the lower back",
+          "pinIds": [
+            "rectus-abdominis-2"
+          ]
+        },
+        {
+          "muscleId": "iliopsoas",
+          "pattern": "Lower back, groin, front of thigh",
+          "pinIds": [
+            "iliopsoas-1",
+            "iliopsoas-2",
+            "iliopsoas-3"
+          ]
+        },
+        {
+          "muscleId": "gluteus-maximus",
+          "pattern": "Beside the sacrum and along the crease between the buttocks",
+          "pinIds": [
+            "gluteus-maximus-1",
+            "gluteus-maximus-2"
+          ]
+        },
+        {
+          "muscleId": "gluteus-medius",
+          "pattern": "Over the sacrum and beside the sacroiliac joint",
+          "pinIds": [
+            "gluteus-medius-2",
+            "gluteus-medius-3"
+          ]
+        },
+        {
+          "muscleId": "piriformis",
+          "pattern": "Deep in the buttock, beside the sacrum and behind the hip",
+          "pinIds": [
+            "piriformis-1",
+            "piriformis-distal-1",
+            "piriformis-2"
+          ]
+        },
+        {
+          "muscleId": "soleus",
+          "pattern": "Sacroiliac joint on the same side, and the lower outer calf",
+          "pinIds": [
+            "soleus-lateral-1"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Lower tip of the shoulder blade and the back beside it",
+          "pinIds": [
+            "latissimus-dorsi-3"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-thoracis",
+          "pattern": "Outer mid back and lower back, up to the shoulder blade",
+          "pinIds": [
+            "iliocostalis-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "longissimus-thoracis",
+          "pattern": "Mid back beside the spine, down into the lower back",
+          "pinIds": [
+            "longissimus-thoracis-1",
+            "longissimus-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-inferior",
+          "pattern": "Back of the lowest ribs, out to the flank",
+          "pinIds": [
+            "serratus-posterior-inferior-1"
+          ]
+        },
+        {
+          "muscleId": "levator-ani",
+          "pattern": "Perineum, rectum and tailbone",
+          "pinIds": [
+            "levator-ani-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hand",
+      "label": "Hand",
+      "body": {
+        "left": 19.29,
+        "top": 51.67,
+        "width": 16,
+        "height": 7.04,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "scalenes",
+          "pattern": "Inner edge of the shoulder blade, shoulder and arm",
+          "pinIds": [
+            "scalenes-1",
+            "scalenes-2"
+          ]
+        },
+        {
+          "muscleId": "infraspinatus",
+          "pattern": "Deep in the front of the shoulder, down the arm",
+          "pinIds": [
+            "infraspinatus-1"
+          ]
+        },
+        {
+          "muscleId": "supraspinatus",
+          "pattern": "Outer shoulder, down the arm to the elbow",
+          "pinIds": [
+            "supraspinatus-1"
+          ]
+        },
+        {
+          "muscleId": "subscapularis",
+          "pattern": "Back of the shoulder",
+          "pinIds": [
+            "subscapularis-2",
+            "subscapularis-3"
+          ]
+        },
+        {
+          "muscleId": "teres-minor",
+          "pattern": "One small, deep spot at the back of the shoulder",
+          "pinIds": [
+            "teres-minor-1"
+          ]
+        },
+        {
+          "muscleId": "brachialis",
+          "pattern": "Base of the thumb and front of the upper arm",
+          "pinIds": [
+            "brachialis-1",
+            "brachialis-distal-1",
+            "brachialis-2"
+          ]
+        },
+        {
+          "muscleId": "triceps-brachii",
+          "pattern": "Back of the upper arm, up to the shoulder",
+          "pinIds": [
+            "triceps-brachii-1",
+            "triceps-brachii-2",
+            "triceps-brachii-3"
+          ]
+        },
+        {
+          "muscleId": "coracobrachialis",
+          "pattern": "Front of shoulder, back of arm",
+          "pinIds": [
+            "coracobrachialis-1",
+            "coracobrachialis-distal-1",
+            "coracobrachialis-2"
+          ]
+        },
+        {
+          "muscleId": "brachioradialis",
+          "pattern": "Outer elbow, down to the thumb side of the wrist",
+          "pinIds": [
+            "brachioradialis-1",
+            "brachioradialis-2"
+          ]
+        },
+        {
+          "muscleId": "supinator",
+          "pattern": "Outer elbow and the web of the thumb",
+          "pinIds": [
+            "supinator-1"
+          ]
+        },
+        {
+          "muscleId": "pronator-teres",
+          "pattern": "Palm side of the forearm, to the thumb side of the wrist",
+          "pinIds": [
+            "pronator-teres-1",
+            "pronator-teres-2"
+          ]
+        },
+        {
+          "muscleId": "thenar-eminence",
+          "pattern": "Palm side of the thumb and the wrist below it",
+          "pinIds": [
+            "thenar-eminence-1"
+          ]
+        },
+        {
+          "muscleId": "hypothenar-eminence",
+          "pattern": "Outer side of the little finger and the palm below it",
+          "pinIds": [
+            "hypothenar-eminence-1"
+          ]
+        },
+        {
+          "muscleId": "finger-flexors",
+          "pattern": "One side of a finger, as far as the last joint",
+          "pinIds": [
+            "finger-flexors-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-major",
+          "pattern": "Front of the chest, front of the shoulder and inner arm",
+          "pinIds": [
+            "pectoralis-major-1"
+          ]
+        },
+        {
+          "muscleId": "pectoralis-minor",
+          "pattern": "Front of the shoulder, spreading over the chest and inner arm",
+          "pinIds": [
+            "pectoralis-minor-1",
+            "pectoralis-minor-2"
+          ]
+        },
+        {
+          "muscleId": "serratus-anterior",
+          "pattern": "Side of the ribs below the armpit, at mid-chest height",
+          "pinIds": [
+            "serratus-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "serratus-posterior-superior",
+          "pattern": "Deep under the upper shoulder blade and behind the shoulder",
+          "pinIds": [
+            "serratus-posterior-superior-1"
+          ]
+        },
+        {
+          "muscleId": "palmaris-longus",
+          "pattern": "Middle of the palm",
+          "pinIds": [
+            "palmaris-longus-1",
+            "palmaris-longus-2"
+          ]
+        },
+        {
+          "muscleId": "latissimus-dorsi",
+          "pattern": "Side of the waist and front of the shoulder",
+          "pinIds": [
+            "latissimus-dorsi-1",
+            "latissimus-dorsi-upper-1",
+            "latissimus-dorsi-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-indicis",
+          "pattern": "Back of the wrist and hand, on the thumb side",
+          "pinIds": [
+            "extensor-indicis-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-carpi-radialis",
+          "pattern": "Front of the wrist, below the thumb",
+          "pinIds": [
+            "flexor-carpi-radialis-1",
+            "flexor-carpi-radialis-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-carpi-ulnaris",
+          "pattern": "Inner wrist, little finger side",
+          "pinIds": [
+            "flexor-carpi-ulnaris-1",
+            "flexor-carpi-ulnaris-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-radialis-longus",
+          "pattern": "Outer elbow, and the back of the hand beside the thumb",
+          "pinIds": [
+            "extensor-carpi-radialis-longus-1",
+            "extensor-carpi-radialis-longus-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-radialis-brevis",
+          "pattern": "Back of the wrist and hand, and the outer elbow",
+          "pinIds": [
+            "extensor-carpi-radialis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-carpi-ulnaris",
+          "pattern": "Back of the wrist, on the little-finger side",
+          "pinIds": [
+            "extensor-carpi-ulnaris-1",
+            "extensor-carpi-ulnaris-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-pollicis-brevis",
+          "pattern": "Fleshy pad at the base of the thumb",
+          "pinIds": [
+            "flexor-pollicis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-superficialis",
+          "pattern": "Middle finger, palm side, along its whole length",
+          "pinIds": [
+            "flexor-digitorum-superficialis-1",
+            "flexor-digitorum-superficialis-2"
+          ]
+        },
+        {
+          "muscleId": "extensor-digitorum-communis",
+          "pattern": "Back of the hand and of the middle finger",
+          "pinIds": [
+            "extensor-digitorum-communis-1",
+            "extensor-digitorum-communis-2"
+          ]
+        },
+        {
+          "muscleId": "first-dorsal-interosseous",
+          "pattern": "Thumb side of the index finger, and deep in the hand",
+          "pinIds": [
+            "first-dorsal-interosseous-1"
+          ]
+        },
+        {
+          "muscleId": "subclavius",
+          "pattern": "Front of the shoulder and down the arm to the thumb side",
+          "pinIds": [
+            "subclavius-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-profundus",
+          "pattern": "Ring and little fingers, palm side, out to the tips",
+          "pinIds": [
+            "flexor-digitorum-profundus-1",
+            "flexor-digitorum-profundus-2"
+          ]
+        },
+        {
+          "muscleId": "flexor-pollicis-longus",
+          "pattern": "Palm side of the thumb, out to the tip",
+          "pinIds": [
+            "flexor-pollicis-longus-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hip",
+      "label": "Hip",
+      "body": {
+        "left": 61.79,
+        "top": 48.33,
+        "width": 19,
+        "height": 8.36,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "erector-spinae",
+          "pattern": "Lower back and the middle of the buttock",
+          "pinIds": [
+            "erector-spinae-lumbar-1",
+            "erector-spinae-thoracic-3",
+            "erector-spinae-lumbar-2",
+            "erector-spinae-lumbar-3"
+          ]
+        },
+        {
+          "muscleId": "multifidus",
+          "pattern": "Midline of the lower back, down over the sacrum",
+          "pinIds": [
+            "multifidus-lumbar-2",
+            "multifidus-lumbar-3"
+          ]
+        },
+        {
+          "muscleId": "quadratus-lumborum",
+          "pattern": "Deep lower back, sacroiliac joint and upper buttock",
+          "pinIds": [
+            "quadratus-lumborum-1",
+            "quadratus-lumborum-2",
+            "quadratus-lumborum-3",
+            "quadratus-lumborum-4"
+          ]
+        },
+        {
+          "muscleId": "iliocostalis-lumborum",
+          "pattern": "Lower back, to one side of the spine, and the upper buttock",
+          "pinIds": [
+            "iliocostalis-lumborum-1",
+            "iliocostalis-lumborum-2",
+            "iliocostalis-lumborum-3"
+          ]
+        },
+        {
+          "muscleId": "rectus-abdominis",
+          "pattern": "Lower abdomen, and straight across the lower back",
+          "pinIds": [
+            "rectus-abdominis-2"
+          ]
+        },
+        {
+          "muscleId": "external-obliques",
+          "pattern": "Side of abdomen, groin, testicles",
+          "pinIds": [
+            "external-obliques-1",
+            "external-obliques-2"
+          ]
+        },
+        {
+          "muscleId": "internal-obliques",
+          "pattern": "Side of the abdomen, between the lower ribs and the groin",
+          "pinIds": [
+            "internal-obliques-1",
+            "internal-obliques-3"
+          ]
+        },
+        {
+          "muscleId": "iliopsoas",
+          "pattern": "Lower back, groin, front of thigh",
+          "pinIds": [
+            "iliopsoas-1",
+            "iliopsoas-2",
+            "iliopsoas-3"
+          ]
+        },
+        {
+          "muscleId": "gluteus-maximus",
+          "pattern": "Beside the sacrum and along the crease between the buttocks",
+          "pinIds": [
+            "gluteus-maximus-1",
+            "gluteus-maximus-2",
+            "gluteus-maximus-3",
+            "gluteus-maximus-4"
+          ]
+        },
+        {
+          "muscleId": "gluteus-medius",
+          "pattern": "Side of the hip and middle of the buttock",
+          "pinIds": [
+            "gluteus-medius-1",
+            "gluteus-medius-2",
+            "gluteus-medius-3",
+            "gluteus-medius-4"
+          ]
+        },
+        {
+          "muscleId": "gluteus-minimus",
+          "pattern": "Low buttock and down the outside or back of the leg",
+          "pinIds": [
+            "gluteus-minimus-1",
+            "gluteus-minimus-anterior-1",
+            "gluteus-minimus-posterior-1",
+            "gluteus-minimus-2",
+            "gluteus-minimus-3"
+          ]
+        },
+        {
+          "muscleId": "piriformis",
+          "pattern": "Deep in the buttock, beside the sacrum and behind the hip",
+          "pinIds": [
+            "piriformis-1",
+            "piriformis-distal-1",
+            "piriformis-2",
+            "piriformis-3"
+          ]
+        },
+        {
+          "muscleId": "tensor-fasciae-latae",
+          "pattern": "Front and outer side of the hip, and the outer front of the thigh",
+          "pinIds": [
+            "tensor-fasciae-latae-1",
+            "tensor-fasciae-latae-distal-1",
+            "tensor-fasciae-latae-2",
+            "tensor-fasciae-latae-3"
+          ]
+        },
+        {
+          "muscleId": "gemelli-obturator",
+          "pattern": "Deep buttock, back of the hip and back of the thigh",
+          "pinIds": [
+            "gemelli-obturator-1",
+            "gemelli-obturator-2"
+          ]
+        },
+        {
+          "muscleId": "vastus-lateralis",
+          "pattern": "The whole outer thigh, from the hip to the kneecap",
+          "pinIds": [
+            "vastus-lateralis-1",
+            "vastus-lateralis-proximal-1",
+            "vastus-lateralis-2",
+            "vastus-lateralis-3"
+          ]
+        },
+        {
+          "muscleId": "hamstrings",
+          "pattern": "Outer back of the knee and outer back of the thigh",
+          "pinIds": [
+            "hamstrings-1",
+            "hamstrings-4",
+            "hamstrings-5"
+          ]
+        },
+        {
+          "muscleId": "adductor-magnus",
+          "pattern": "Deep in the groin and down the inner front of the thigh",
+          "pinIds": [
+            "adductor-magnus-1",
+            "adductor-magnus-posterior-1",
+            "adductor-magnus-2"
+          ]
+        },
+        {
+          "muscleId": "adductor-longus",
+          "pattern": "Deep in the groin and the upper inner thigh",
+          "pinIds": [
+            "adductor-longus-1",
+            "adductor-longus-2",
+            "adductor-longus-3"
+          ]
+        },
+        {
+          "muscleId": "pectineus",
+          "pattern": "Groin, upper inner thigh",
+          "pinIds": [
+            "pectineus-1"
+          ]
+        },
+        {
+          "muscleId": "longissimus-thoracis",
+          "pattern": "Mid back beside the spine, down into the lower back",
+          "pinIds": [
+            "longissimus-thoracis-1",
+            "longissimus-thoracis-2"
+          ]
+        },
+        {
+          "muscleId": "adductor-brevis",
+          "pattern": "Deep in the groin, at the top of the inner thigh",
+          "pinIds": [
+            "adductor-brevis-1",
+            "adductor-brevis-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thigh",
+      "label": "Thigh",
+      "body": {
+        "left": 40.54,
+        "top": 60,
+        "width": 17,
+        "height": 11.44,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "multifidus",
+          "pattern": "Base of the spine, over the sacrum and tailbone",
+          "pinIds": [
+            "multifidus-lumbar-3"
+          ]
+        },
+        {
+          "muscleId": "quadratus-lumborum",
+          "pattern": "Sacroiliac joint and the lower buttock",
+          "pinIds": [
+            "quadratus-lumborum-3",
+            "quadratus-lumborum-4"
+          ]
+        },
+        {
+          "muscleId": "iliopsoas",
+          "pattern": "Lower back, groin, front of thigh",
+          "pinIds": [
+            "iliopsoas-1",
+            "iliopsoas-2",
+            "iliopsoas-3"
+          ]
+        },
+        {
+          "muscleId": "gluteus-maximus",
+          "pattern": "Beside the sacrum and along the crease between the buttocks",
+          "pinIds": [
+            "gluteus-maximus-1",
+            "gluteus-maximus-3",
+            "gluteus-maximus-4"
+          ]
+        },
+        {
+          "muscleId": "gluteus-medius",
+          "pattern": "Side of the hip and middle of the buttock",
+          "pinIds": [
+            "gluteus-medius-1",
+            "gluteus-medius-4"
+          ]
+        },
+        {
+          "muscleId": "gluteus-minimus",
+          "pattern": "Low buttock and down the outside or back of the leg",
+          "pinIds": [
+            "gluteus-minimus-1",
+            "gluteus-minimus-anterior-1",
+            "gluteus-minimus-posterior-1",
+            "gluteus-minimus-2",
+            "gluteus-minimus-3"
+          ]
+        },
+        {
+          "muscleId": "piriformis",
+          "pattern": "Deep in the buttock, beside the sacrum and behind the hip",
+          "pinIds": [
+            "piriformis-1",
+            "piriformis-distal-1",
+            "piriformis-2",
+            "piriformis-3"
+          ]
+        },
+        {
+          "muscleId": "tensor-fasciae-latae",
+          "pattern": "Front and outer side of the hip, and the outer front of the thigh",
+          "pinIds": [
+            "tensor-fasciae-latae-1",
+            "tensor-fasciae-latae-distal-1",
+            "tensor-fasciae-latae-2",
+            "tensor-fasciae-latae-3"
+          ]
+        },
+        {
+          "muscleId": "gemelli-obturator",
+          "pattern": "Deep buttock, back of the hip and back of the thigh",
+          "pinIds": [
+            "gemelli-obturator-1",
+            "gemelli-obturator-2"
+          ]
+        },
+        {
+          "muscleId": "rectus-femoris",
+          "pattern": "Around the kneecap and over the lower front of the thigh",
+          "pinIds": [
+            "rectus-femoris-1",
+            "rectus-femoris-proximal-1",
+            "rectus-femoris-distal-1",
+            "rectus-femoris-2",
+            "rectus-femoris-3"
+          ]
+        },
+        {
+          "muscleId": "vastus-lateralis",
+          "pattern": "The whole outer thigh, from the hip to the kneecap",
+          "pinIds": [
+            "vastus-lateralis-1",
+            "vastus-lateralis-distal-1",
+            "vastus-lateralis-proximal-1",
+            "vastus-lateralis-2",
+            "vastus-lateralis-3"
+          ]
+        },
+        {
+          "muscleId": "vastus-medialis",
+          "pattern": "Inner front of the knee and lower inner thigh",
+          "pinIds": [
+            "vastus-medialis-1",
+            "vastus-medialis-2"
+          ]
+        },
+        {
+          "muscleId": "vastus-intermedius",
+          "pattern": "Deep in the middle of the front of the thigh",
+          "pinIds": [
+            "vastus-intermedius-1",
+            "vastus-intermedius-proximal-1",
+            "vastus-intermedius-2",
+            "vastus-intermedius-3"
+          ]
+        },
+        {
+          "muscleId": "hamstrings",
+          "pattern": "Outer back of the knee and outer back of the thigh",
+          "pinIds": [
+            "hamstrings-1",
+            "hamstrings-4",
+            "hamstrings-5"
+          ]
+        },
+        {
+          "muscleId": "adductor-magnus",
+          "pattern": "Deep in the groin and down the inner front of the thigh",
+          "pinIds": [
+            "adductor-magnus-1",
+            "adductor-magnus-posterior-1",
+            "adductor-magnus-2"
+          ]
+        },
+        {
+          "muscleId": "adductor-longus",
+          "pattern": "Deep in the groin and the upper inner thigh",
+          "pinIds": [
+            "adductor-longus-1",
+            "adductor-longus-2",
+            "adductor-longus-3"
+          ]
+        },
+        {
+          "muscleId": "gracilis",
+          "pattern": "Inner side of the thigh, close to the skin",
+          "pinIds": [
+            "gracilis-1"
+          ]
+        },
+        {
+          "muscleId": "sartorius",
+          "pattern": "Front of the upper thigh, slanting to the inner thigh",
+          "pinIds": [
+            "sartorius-1",
+            "sartorius-2",
+            "sartorius-3"
+          ]
+        },
+        {
+          "muscleId": "pectineus",
+          "pattern": "Groin, upper inner thigh",
+          "pinIds": [
+            "pectineus-1"
+          ]
+        },
+        {
+          "muscleId": "adductor-brevis",
+          "pattern": "Deep in the groin, at the top of the inner thigh",
+          "pinIds": [
+            "adductor-brevis-1",
+            "adductor-brevis-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "knee",
+      "label": "Knee",
+      "body": {
+        "left": 41.96,
+        "top": 70.42,
+        "width": 16,
+        "height": 7.48,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "gluteus-minimus",
+          "pattern": "Low buttock and down the outside or back of the leg",
+          "pinIds": [
+            "gluteus-minimus-1",
+            "gluteus-minimus-anterior-1",
+            "gluteus-minimus-posterior-1",
+            "gluteus-minimus-2",
+            "gluteus-minimus-3"
+          ]
+        },
+        {
+          "muscleId": "tensor-fasciae-latae",
+          "pattern": "Front and outer side of the hip, and the outer front of the thigh",
+          "pinIds": [
+            "tensor-fasciae-latae-1",
+            "tensor-fasciae-latae-distal-1",
+            "tensor-fasciae-latae-2"
+          ]
+        },
+        {
+          "muscleId": "rectus-femoris",
+          "pattern": "Around the kneecap and over the lower front of the thigh",
+          "pinIds": [
+            "rectus-femoris-1",
+            "rectus-femoris-proximal-1",
+            "rectus-femoris-distal-1",
+            "rectus-femoris-2",
+            "rectus-femoris-3"
+          ]
+        },
+        {
+          "muscleId": "vastus-lateralis",
+          "pattern": "The whole outer thigh, from the hip to the kneecap",
+          "pinIds": [
+            "vastus-lateralis-1",
+            "vastus-lateralis-distal-1",
+            "vastus-lateralis-2"
+          ]
+        },
+        {
+          "muscleId": "vastus-medialis",
+          "pattern": "Inner front of the knee and lower inner thigh",
+          "pinIds": [
+            "vastus-medialis-1",
+            "vastus-medialis-2"
+          ]
+        },
+        {
+          "muscleId": "vastus-intermedius",
+          "pattern": "Deep in the middle of the front of the thigh",
+          "pinIds": [
+            "vastus-intermedius-1",
+            "vastus-intermedius-proximal-1",
+            "vastus-intermedius-2",
+            "vastus-intermedius-3"
+          ]
+        },
+        {
+          "muscleId": "hamstrings",
+          "pattern": "Outer back of the knee and outer back of the thigh",
+          "pinIds": [
+            "hamstrings-1",
+            "hamstrings-4",
+            "hamstrings-5"
+          ]
+        },
+        {
+          "muscleId": "adductor-magnus",
+          "pattern": "Deep in the groin and down the inner front of the thigh",
+          "pinIds": [
+            "adductor-magnus-1",
+            "adductor-magnus-2"
+          ]
+        },
+        {
+          "muscleId": "adductor-longus",
+          "pattern": "Deep in the groin and the upper inner thigh",
+          "pinIds": [
+            "adductor-longus-1",
+            "adductor-longus-2",
+            "adductor-longus-3"
+          ]
+        },
+        {
+          "muscleId": "sartorius",
+          "pattern": "Front of the upper thigh, slanting to the inner thigh",
+          "pinIds": [
+            "sartorius-1",
+            "sartorius-2",
+            "sartorius-3"
+          ]
+        },
+        {
+          "muscleId": "popliteus",
+          "pattern": "Back of the knee, deep in the joint",
+          "pinIds": [
+            "popliteus-1",
+            "popliteus-2",
+            "popliteus-3"
+          ]
+        },
+        {
+          "muscleId": "gastrocnemius",
+          "pattern": "Inner arch of the foot, the calf and the back of the knee",
+          "pinIds": [
+            "gastrocnemius-1"
+          ]
+        },
+        {
+          "muscleId": "tibialis-anterior",
+          "pattern": "Top of the foot, inner side, and the front of the ankle",
+          "pinIds": [
+            "tibialis-anterior-3"
+          ]
+        },
+        {
+          "muscleId": "adductor-brevis",
+          "pattern": "Deep in the groin, at the top of the inner thigh",
+          "pinIds": [
+            "adductor-brevis-1",
+            "adductor-brevis-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower_leg",
+      "label": "Lower Leg",
+      "body": {
+        "left": 41.79,
+        "top": 80,
+        "width": 16,
+        "height": 10.56,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "gluteus-minimus",
+          "pattern": "Low buttock and down the outside or back of the leg",
+          "pinIds": [
+            "gluteus-minimus-1",
+            "gluteus-minimus-anterior-1",
+            "gluteus-minimus-posterior-1",
+            "gluteus-minimus-2",
+            "gluteus-minimus-3"
+          ]
+        },
+        {
+          "muscleId": "tensor-fasciae-latae",
+          "pattern": "Outer thigh, at times down to the outer knee",
+          "pinIds": [
+            "tensor-fasciae-latae-distal-1"
+          ]
+        },
+        {
+          "muscleId": "vastus-lateralis",
+          "pattern": "Outer edge of the kneecap and outer side of the knee",
+          "pinIds": [
+            "vastus-lateralis-distal-1"
+          ]
+        },
+        {
+          "muscleId": "hamstrings",
+          "pattern": "Outer back of the knee and outer back of the thigh",
+          "pinIds": [
+            "hamstrings-1",
+            "hamstrings-4"
+          ]
+        },
+        {
+          "muscleId": "adductor-longus",
+          "pattern": "Inner side of the knee, sometimes down the inner shin",
+          "pinIds": [
+            "adductor-longus-2"
+          ]
+        },
+        {
+          "muscleId": "popliteus",
+          "pattern": "Back of the knee, deep in the joint",
+          "pinIds": [
+            "popliteus-1",
+            "popliteus-2",
+            "popliteus-3"
+          ]
+        },
+        {
+          "muscleId": "gastrocnemius",
+          "pattern": "Inner arch of the foot, the calf and the back of the knee",
+          "pinIds": [
+            "gastrocnemius-1"
+          ]
+        },
+        {
+          "muscleId": "soleus",
+          "pattern": "Middle of the calf, deep inside",
+          "pinIds": [
+            "soleus-1",
+            "soleus-lateral-1"
+          ]
+        },
+        {
+          "muscleId": "tibialis-anterior",
+          "pattern": "Front and inner side of the ankle, and the big toe",
+          "pinIds": [
+            "tibialis-anterior-1"
+          ]
+        },
+        {
+          "muscleId": "tibialis-posterior",
+          "pattern": "Achilles tendon above the heel, and the sole of the foot",
+          "pinIds": [
+            "tibialis-posterior-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-digitorum-longus",
+          "pattern": "Top of the foot and the front of the ankle",
+          "pinIds": [
+            "extensor-digitorum-longus-1",
+            "extensor-digitorum-longus-3"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-longus",
+          "pattern": "Ball of the foot, behind the four small toes",
+          "pinIds": [
+            "flexor-digitorum-longus-1",
+            "flexor-digitorum-longus-3"
+          ]
+        },
+        {
+          "muscleId": "extensor-hallucis-longus",
+          "pattern": "Top of the foot, at the base of the big toe",
+          "pinIds": [
+            "extensor-hallucis-longus-1"
+          ]
+        },
+        {
+          "muscleId": "adductor-brevis",
+          "pattern": "Upper inner thigh and groin, sometimes the inner knee",
+          "pinIds": [
+            "adductor-brevis-2"
+          ]
+        },
+        {
+          "muscleId": "fibularis-longus",
+          "pattern": "Over and around the outer ankle bone",
+          "pinIds": [
+            "fibularis-longus-1",
+            "fibularis-longus-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foot",
+      "label": "Foot",
+      "body": {
+        "left": 40.18,
+        "top": 93.17,
+        "width": 16,
+        "height": 6.8,
+        "side": "front"
+      },
+      "muscles": [
+        {
+          "muscleId": "gluteus-minimus",
+          "pattern": "Low buttock and down the outside or back of the leg",
+          "pinIds": [
+            "gluteus-minimus-1",
+            "gluteus-minimus-anterior-1",
+            "gluteus-minimus-3"
+          ]
+        },
+        {
+          "muscleId": "gastrocnemius",
+          "pattern": "Inner arch of the foot, the calf and the back of the knee",
+          "pinIds": [
+            "gastrocnemius-1"
+          ]
+        },
+        {
+          "muscleId": "soleus",
+          "pattern": "Under and behind the heel, and along the Achilles tendon",
+          "pinIds": [
+            "soleus-medial-1",
+            "soleus-lateral-1"
+          ]
+        },
+        {
+          "muscleId": "tibialis-anterior",
+          "pattern": "Front and inner side of the ankle, and the big toe",
+          "pinIds": [
+            "tibialis-anterior-1",
+            "tibialis-anterior-2",
+            "tibialis-anterior-3"
+          ]
+        },
+        {
+          "muscleId": "tibialis-posterior",
+          "pattern": "Achilles tendon above the heel, and the sole of the foot",
+          "pinIds": [
+            "tibialis-posterior-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-digitorum-longus",
+          "pattern": "Top of the foot and the front of the ankle",
+          "pinIds": [
+            "extensor-digitorum-longus-1",
+            "extensor-digitorum-longus-2",
+            "extensor-digitorum-longus-3"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-longus",
+          "pattern": "Ball of the foot, behind the four small toes",
+          "pinIds": [
+            "flexor-digitorum-longus-1",
+            "flexor-digitorum-longus-foot-1",
+            "flexor-digitorum-longus-2",
+            "flexor-digitorum-longus-3"
+          ]
+        },
+        {
+          "muscleId": "abductor-hallucis",
+          "pattern": "Inner side of the heel, and along the inner arch",
+          "pinIds": [
+            "abductor-hallucis-1"
+          ]
+        },
+        {
+          "muscleId": "abductor-digiti-minimi",
+          "pattern": "Ball of the foot, right behind the little toe",
+          "pinIds": [
+            "abductor-digiti-minimi-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-hallucis-brevis",
+          "pattern": "Ball of the foot, under and beside the base of the big toe",
+          "pinIds": [
+            "flexor-hallucis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-hallucis-longus",
+          "pattern": "Top of the foot, at the base of the big toe",
+          "pinIds": [
+            "extensor-hallucis-longus-1",
+            "extensor-hallucis-longus-2"
+          ]
+        },
+        {
+          "muscleId": "fibularis-tertius",
+          "pattern": "Front and outer side of the ankle",
+          "pinIds": [
+            "fibularis-tertius-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-digitorum-brevis",
+          "pattern": "Top of the middle of the foot",
+          "pinIds": [
+            "extensor-digitorum-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "extensor-hallucis-brevis",
+          "pattern": "Top of the middle of the foot",
+          "pinIds": [
+            "extensor-hallucis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-hallucis-longus",
+          "pattern": "Underside of the big toe and the ball of the foot",
+          "pinIds": [
+            "flexor-hallucis-longus-foot-1"
+          ]
+        },
+        {
+          "muscleId": "fibularis-longus",
+          "pattern": "Over and around the outer ankle bone",
+          "pinIds": [
+            "fibularis-longus-1",
+            "fibularis-longus-2"
+          ]
+        },
+        {
+          "muscleId": "fibularis-brevis",
+          "pattern": "Behind and below the outer ankle bone, to the outer foot",
+          "pinIds": [
+            "fibularis-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "flexor-digitorum-brevis",
+          "pattern": "Ball of the foot behind the three middle toes",
+          "pinIds": [
+            "flexor-digitorum-brevis-1"
+          ]
+        },
+        {
+          "muscleId": "quadratus-plantae",
+          "pattern": "Underside of the heel",
+          "pinIds": [
+            "quadratus-plantae-1"
+          ]
+        }
+      ]
+    }
+  ]
+}

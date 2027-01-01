@@ -1,0 +1,448 @@
+{
+  "id": "post-viral-mps",
+  "slug": "post-viral-mps",
+  "title": "Post-Viral & Post-COVID Myofascial Pain",
+  "summary": "How viral illness may trigger widespread trigger points, fatigue-related guarding, and prolonged pain — and how recovery often depends on pacing",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Post-Viral Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral myofascial pain refers to the persistence of trigger point–like pain, muscle guarding, and widespread tissue irritability after an acute viral illness has resolved."
+    },
+    {
+      "kind": "p",
+      "text": "The mechanisms are usually layered: illness-related inflammation, bed rest or low activity, disrupted sleep, altered breathing patterns, and stress all push the system toward muscular overprotection and reduced recovery capacity."
+    },
+    {
+      "kind": "p",
+      "text": "Post-COVID presentations can be especially complex because breathing muscles, autonomic symptoms, chest-wall pain, fatigue, and central sensitization may all overlap."
+    },
+    {
+      "kind": "p",
+      "text": "A key clinical challenge is distinguishing post-viral MPS from broader Long COVID or ME-CFS overlap. Some patients mainly need graded rehabilitation; others mainly need strict pacing and delayed progression."
+    },
+    {
+      "kind": "p",
+      "text": "Critical distinction: A patient with post-viral myofascial pain may improve with gradual treatment progression, but a patient with strong post-exertional malaise may worsen if progression happens too soon."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Some post-viral symptoms reflect cardiopulmonary, neurological, or autonomic complications rather than straightforward myofascial pain. Those features need medical review first."
+    },
+    {
+      "kind": "p",
+      "text": "Chest pain or shortness of breath at restRed Flag Severity: 5 of 5Cardiac and pulmonary causes need to be excluded before this is treated as a musculoskeletal or myofascial problem."
+    },
+    {
+      "kind": "p",
+      "text": "New neurological symptoms after viral illnessRed Flag Severity: 5 of 5New weakness, sensory loss, gait change, or rapidly changing neurological symptoms require medical evaluation rather than routine myofascial treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Severe post-exertional worsening lasting more than expectedCaution Severity: 3 of 5This may suggest a significant post-exertional malaise pattern and requires a more cautious approach before progressive rehab continues."
+    },
+    {
+      "kind": "p",
+      "text": "Marked orthostatic intolerance or POTS-type symptomsCaution Severity: 3 of 5Dizziness, racing heart, or significant positional intolerance should shape how the patient is evaluated and treated."
+    },
+    {
+      "kind": "p",
+      "text": "Persistent fever or abnormal inflammatory markersCaution Severity: 3 of 5Ongoing infection or active inflammation should be evaluated by a clinician before hands-on treatment is assumed to be appropriate."
+    },
+    {
+      "kind": "p",
+      "text": "Pacingmain treatment principlePacing and delayed-response monitoring are often more important than intensity in the early treatment phase"
+    },
+    {
+      "kind": "h",
+      "text": "How Viral Illness Can Trigger Myofascial Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "InflammationIllness-related inflammation can increase tissue sensitivity and reduce recovery capacity.",
+        "Bed Rest & DeconditioningProlonged rest changes load distribution and leaves common postural muscles vulnerable.",
+        "Sleep DisruptionPoor sleep makes trigger points and pain amplification more likely to persist.",
+        "Central & Autonomic AmplificationNeuroinflammation and dysautonomia can widen and intensify the pain experience."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Affected Muscle Groups",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral myofascial pain often affects the muscle groups most stressed by rest, poor sleep, altered breathing, and deconditioning."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/post-viral-anatomy.jpg",
+      "alt": "Post-Viral MPS"
+    },
+    {
+      "kind": "p",
+      "text": "Post-Viral MPS Key Affected Muscle Groups"
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius & Cervical Paraspinals",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral guarding and posture"
+    },
+    {
+      "kind": "p",
+      "text": "Neck, shoulder, occipital, and interscapular pain are common after prolonged bed rest, prolonged sitting, and fatigue-related forward-head posture during or after illness."
+    },
+    {
+      "kind": "h",
+      "text": "Iliopsoas & Hip Flexors",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/iliopsoas.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deconditioning and prolonged resting positions"
+    },
+    {
+      "kind": "p",
+      "text": "Extended time in bed or prolonged sitting can leave the hip flexors shortened and irritable, contributing to low-back, groin, and upright-standing discomfort during recovery."
+    },
+    {
+      "kind": "h",
+      "text": "Intercostals & Respiratory Muscles",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/intercostals.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral breathing pattern changes"
+    },
+    {
+      "kind": "p",
+      "text": "After respiratory illness, chest-wall muscles may remain guarded or overworked, contributing to chest tightness, rib discomfort, or a sense of breathing effort even when major cardiopulmonary pathology has been excluded."
+    },
+    {
+      "kind": "h",
+      "text": "Masseter & Temporalis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/masseter.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Sleep disruption and jaw tension"
+    },
+    {
+      "kind": "p",
+      "text": "Poor sleep, jaw clenching, and post-illness stress may contribute to temporal headaches, jaw pain, and facial tension during recovery."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Medius & Piriformis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-medius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral deconditioning"
+    },
+    {
+      "kind": "p",
+      "text": "Reduced walking, bed rest, and lower activity tolerance can contribute to lateral hip, buttock, and pseudo-sciatic pain patterns in the recovery phase."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral pain often feels more diffuse, variable, and whole-body than classic single-region trigger point pain. This does not make it less real — it reflects the broader systemic context."
+    },
+    {
+      "kind": "p",
+      "text": "Respiratory muscles, jaw muscles, cervical muscles, and hip stabilizers are especially common contributors during recovery because they are strongly affected by illness behavior and deconditioning."
+    },
+    {
+      "kind": "p",
+      "text": "Post-viral myofascial pain often becomes chronic not because it is untreatable, but because it is progressed too quickly or misread as “just fatigue.”"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Breathing Musclesoften overlooked after viral illness",
+        "Delayed Worseningimportant part of post-viral assessment",
+        "Pacingoften the decisive recovery skill"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Why symptoms can feel alarming: Chest tightness, dyspnea, jaw pain, and diffuse body pain may all arise from post-viral muscle and autonomic dysfunction — but medical causes still need to be excluded first."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tired-gleaner.avif",
+      "alt": "A field worker stretches at the end of the day."
+    },
+    {
+      "kind": "p",
+      "text": "A field worker stretches at the end of the day. After a virus, tiredness can last long after the infection is gone.Jules Breton, 1880. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Assessment should prioritize delayed-response patterns, autonomic symptoms, and cognitive fatigue before making assumptions about how fast the patient can progress."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Post-Exertional Malaise ScreenScreen for PEM / ME-CFS overlapA key question is whether activity causes a delayed symptom worsening that lasts far beyond normal fatigue. If that pattern is present, treatment progression must be far more conservative and may need a different framework from standard rehabilitation.",
+        "Autonomic Symptom ReviewOrthostatic and autonomic featuresAsk about dizziness, palpitations, exercise intolerance, heat intolerance, and positional worsening. Autonomic symptoms are common after viral illness and can strongly affect how well patients tolerate movement or treatment sessions.",
+        "Trigger Point Distribution MappingLocal vs widespread pattern analysisDetermine whether the presentation is mostly focal, regionally clustered, or broadly widespread. Post-viral myofascial pain often becomes more diffuse when sleep, stress, or central sensitization increase the pain load.",
+        "Cognitive Load AssessmentBrain fog and neurocognitive strainAssess whether concentration, reading, multitasking, or social interaction markedly worsen symptoms. This helps set session length and the amount of information or exercise the patient can handle at one time."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Pacing PrincipleDo less than you feel tempted to do when symptoms are unstable. The delayed response to activity matters more than the “good hour” during which the activity felt possible."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment works best when it begins conservatively and is guided by what happens later — not just by how the patient feels during the session itself."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/post-viral-treatment.jpg",
+      "alt": "Post-Viral MPS"
+    },
+    {
+      "kind": "p",
+      "text": "Post-Viral MPS Treatment Pathway Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "Pacing & Energy Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pacing is often the single most important principle in post-viral recovery. The goal is to avoid repeated crashes while slowly rebuilding a stable baseline."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use symptom-guided pacing rather than pushing through fatigue",
+        "Track how you feel later the same day and the day after activity",
+        "Avoid boom-bust cycles where one good day leads to several bad days",
+        "Build consistency before trying to build intensity",
+        "Progress only after a stable baseline is present"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gentle Myofascial Release",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Manual treatment often needs to be gentler in post-viral patients than in standard myofascial presentations. The aim is symptom calming, not aggressive tissue challenge."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use lower-intensity manual treatment in high-irritability phases",
+        "Avoid techniques that leave the patient markedly more fatigued afterward",
+        "Prefer warmth, comfort, and gradual release over forceful treatment",
+        "Treat breathing muscles and postural muscles thoughtfully when relevant",
+        "Use post-treatment response to guide the next session’s dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Autonomic & Sleep Support",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Sleep disruption and autonomic instability can keep post-viral myofascial pain active. Recovery often depends as much on these factors as on the trigger points themselves."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prioritize sleep quality and regular sleep schedule",
+        "Use breathing work and downregulation strategies to reduce hyperarousal",
+        "Address orthostatic symptoms and hydration issues with appropriate medical guidance",
+        "Reduce cognitive overload when brain fog is significant",
+        "Consider broader medical review when autonomic symptoms are prominent"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Progressive Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Rehabilitation should begin only from a stable enough baseline. The mistake is not “doing too little” — it is usually progressing before the system is ready."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start with very low-load movement and short sessions",
+        "Use range of motion and gentle activation before formal conditioning",
+        "Increase activity only when recovery between sessions is acceptable",
+        "Reduce or pause progression if delayed worsening becomes clear",
+        "Use water-based or gravity-reduced exercise when standard loading is poorly tolerated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Post-viral myofascial pain is a real and clinically useful concept, especially when inflammation, bed rest, sleep disruption, and stress interact to keep muscles irritable.",
+        "The biggest mistake is pushing recovery faster than the system can tolerate.",
+        "Breathing muscles, postural muscles, hip flexors, and deconditioned gluteal muscles are common post-viral targets.",
+        "The overlap with autonomic dysfunction, Long COVID, and ME-CFS features makes pacing and staging essential.",
+        "Recovery often improves when treatment is gentle, consistent, and guided by delayed response rather than by motivation alone."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Pain Physician (2017)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2017Acupuncture for Myofascial Pain Syndrome: A Network Meta-Analysis of 33 Randomized Controlled TrialsMeta-analysis · Pain Physician",
+        "2011Effect of Different Transcutaneous Electrical Stimulation Modalities on Cervical Myofascial Pain SyndromeRandomized trial · Journal of Musculoskeletal Pain",
+        "2023Pain neuroscience education in patients with chronic musculoskeletal pain: an umbrella reviewSystematic review · Frontiers in Neuroscience",
+        "2022The effectiveness of non-pharmacological sleep interventions for people with chronic pain: a systematic review and meta-analysisSystematic review · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/post-viral-mps/"
+}

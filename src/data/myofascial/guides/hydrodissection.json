@@ -1,0 +1,512 @@
+{
+  "id": "hydrodissection",
+  "slug": "hydrodissection",
+  "title": "Hydrodissection",
+  "summary": "How liquid placed around a nerve or between muscle layers opens space, what trials found in the wrist and the trapezius, and what to expect.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it is",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Nerves and muscles slide when you move. A nerve travels inside a bed of soft tissue, and each muscle glides against its neighbor through thin sheets called fascia. Swelling, an injury, surgery or long pressure can hold a nerve at one spot, or make two layers slide less."
+    },
+    {
+      "kind": "p",
+      "text": "In hydrodissection the liquid does the separating. The needle is brought beside the nerve, or into the layer between two muscles. On the screen a dark ring forms around the nerve, or a dark band opens between the layers [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The same technique has two uses. Around a nerve, the aim is to free it from what squeezes it. Between muscles, the aim is to loosen a painful layer and reach the small nerves that cross it."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPiriformisPiriformis 4 trigger points mappedScalenesScalenes 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedSubscapularisSubscapularis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/fascia-opened.avif",
+      "alt": "Two ultrasound images of the upper trapezius, before and after the fluid"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound of the upper trapezius before (left) and after (right) hydrodissection. The fluid has separated the layers at the deep fascia (arrows).Suarez-Ramos et al., Front Rehabil Sci, 2023, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nerve-hydrodissection.avif",
+      "alt": "Ultrasound with the needle as a bright line reaching a nerve inside a red circle"
+    },
+    {
+      "kind": "p",
+      "text": "Hydrodissection of the ulnar nerve at the elbow, on ultrasound. The needle, the bright line, places fluid around the nerve to separate it from scar tissue.Farooq et al., Cureus, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "p",
+      "text": "Hydrodissection at the lower end of the thoracolumbar fascia, near the buttock. The colors show the layers. The needle, the bright line on the left, places fluid between the gluteus maximus (GMx) and the fascia (TLF).Lam et al., Cureus, 2026, CC BY 4.0, edited excerpt"
+    },
+    {
+      "kind": "p",
+      "text": "Hydrodissection of the median nerve at the wrist, at twice the real speed. The fluid, dark on the screen, opens a space around the nerve, which in this person has two branches, and the flattened nerve becomes rounder.Lam et al., Front Med, 2022, CC BY 4.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "How it may ease pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "There are three explanations, and they may add up:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "More room for the nerve. A squeezed nerve swells. In one carpal tunnel trial, the nerve was slimmer on ultrasound at every check for six months after the liquid was placed around it [2].",
+        "The liquid itself. Dextrose, a sugar solution, may quiet the fibers that carry pain. A 2026 review found the idea plausible, although none of the studies it gathered had measured it before and after the injection [3].",
+        "A sensitive layer. In 12 healthy volunteers, an irritating injection into the fascia of the lower back hurt for longer and spread farther than the same injection into the muscle [4]. That makes the fascia a reasonable place to treat."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Layers that stick together are well known after surgery or a serious injury. In everyday muscle pain, how much they really stick is still being studied."
+    },
+    {
+      "kind": "h",
+      "text": "Which liquid is used",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Liquid",
+        "What it adds",
+        "What the trials found"
+      ],
+      "rows": [
+        [
+          "Salt water (saline)",
+          "Volume, and no medication",
+          "In the carpal tunnel, it did better around the nerve than under the skin [2]."
+        ],
+        [
+          "5% dextrose",
+          "Volume, and perhaps a calming effect on the nerve",
+          "It did better than saline in two carpal tunnel trials, in one of them with 10 mL [5, 6]."
+        ],
+        [
+          "Corticosteroid",
+          "Less inflammation",
+          "Added to saline in the carpal tunnel, it brought no further gain [7]."
+        ],
+        [
+          "Local anesthetic",
+          "Comfort during the injection and in the first hours",
+          "It is usually mixed with one of the others."
+        ],
+        [
+          "Platelet-rich plasma",
+          "Substances from the person's own blood",
+          "It came first for symptoms at 12 and 24 weeks when nine carpal tunnel studies were compared [8]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where muscle pain comes in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain, the liquid usually goes into the layer under the painful muscle, and the point itself is left alone. Below the upper trapezius, that layer lies against the levator scapulae and the supraspinatus [9]."
+    },
+    {
+      "kind": "p",
+      "text": "What has been studied:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Study",
+        "What was compared",
+        "What it found"
+      ],
+      "rows": [
+        [
+          "80 people, upper trapezius, assigned by lot [9]",
+          "Saline between the layers, or lidocaine into the trigger point",
+          "Lidocaine eased more after ten minutes. At two and four weeks the groups were alike."
+        ],
+        [
+          "41 people, upper trapezius, assigned by lot [10]",
+          "Saline into the point and the layers around it, or lidocaine into the point",
+          "After 12 weeks, pain had gone from 5.3 to 2.7 with saline and from 5.7 to 2.8 with lidocaine."
+        ],
+        [
+          "46 people, upper trapezius, assigned by lot [11]",
+          "Hydrodissection or dry needling, with daily stretches in both groups",
+          "Both groups improved for six months. The change was larger with hydrodissection right after it and at three and six months, and larger with needling from the first to the fourth week."
+        ],
+        [
+          "50 young women, upper trapezius, not assigned by lot [12]",
+          "Anesthetic between the layers or into the trigger point, once a week for three weeks",
+          "The relief was the same for 12 weeks. Soreness or bruising followed 1 of 75 sessions between the layers and 8 of 75 into the point."
+        ],
+        [
+          "16 people with pain around the shoulder blade [13]",
+          "Before and after an injection into three muscles and around two nerves",
+          "From 7.1 to 3.3 after three months."
+        ],
+        [
+          "40 people with lower back pain [14]",
+          "Before and after three sessions, two weeks apart",
+          "From 7.6 to 3.3 after three months."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "In the trapezius, then, separating the layers works about as well as treating the point, and it may bother less. It is a good alternative for someone who found the point injection too sore. The last two studies had no comparison group, and none of the six used a simulated injection, so part of the relief may have other causes."
+    },
+    {
+      "kind": "p",
+      "text": "Pain between the shoulder blades sometimes has a nerve in it. The dorsal scapular nerve passes through the middle scalene, in the neck, and runs down under the levator scapulae and the rhomboids [15]. When it is irritated, it hurts in the same place as trigger points in the rhomboids. In 60 people with this nerve trapped, liquid with a corticosteroid eased the pain more when it was placed in the neck than beside the shoulder blade, at one and three months [16]. The place where a nerve is held can be far from the place that hurts."
+    },
+    {
+      "kind": "h",
+      "text": "Trapped nerves",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Carpal tunnel",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This is the best studied use. In one trial, 34 people received the same amount of saline around the median nerve or just under the skin. Two and three months later, symptoms were milder in those whose nerve had been separated [2]."
+    },
+    {
+      "kind": "p",
+      "text": "In a 2026 trial, 39 people who had not improved with other care received saline around the nerve, a corticosteroid, or both. Six months later, almost nine in ten wrists treated with saline had clearly fewer symptoms, with or without the corticosteroid. With the corticosteroid alone, the symptoms had returned [7]."
+    },
+    {
+      "kind": "p",
+      "text": "The results do not all agree. In 66 wrists, saline with anesthetic, the same mixture with a corticosteroid, and the corticosteroid alone gave the same relief at three months [17]. The gain also fades in many people. In 57 people treated in both hands with dextrose or a corticosteroid, about half of the hands were clearly better in the first three months, and 25% to 29% at one year [18]."
+    },
+    {
+      "kind": "p",
+      "text": "Most of these trials were in mild to moderate cases. Constant numbness, a weak thumb or a thinner muscle at its base mean that the nerve is suffering more, and surgery enters the conversation. Beyond three months, it probably brings improvement more often than a splint [19]. Trigger points in the neck and forearm can also imitate carpal tunnel syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Elbow",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In 33 people with the ulnar nerve squeezed at the elbow, dextrose and a corticosteroid gave similar relief at most checks. From the third month on, symptoms fell more with dextrose [20]. A 2025 Cochrane review cites a trial in which dextrose may have eased pain more than a placebo for up to a year [21]."
+    },
+    {
+      "kind": "h",
+      "text": "Side of the thigh",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A burning or numb patch on the outer thigh, called meralgia paresthetica, comes from a skin nerve that passes near the front of the hip bone. In 56 people, dextrose and a corticosteroid both helped. Dextrose helped more at four and six months [22]."
+    },
+    {
+      "kind": "h",
+      "text": "Buttock and lower back",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When the sciatic nerve is held under the muscles of the buttock, the problem is called deep gluteal syndrome. In 53 people treated around the nerve, 62% had lost at least half of their pain at the last check, 3 to 19 months later. There was no comparison group [23]."
+    },
+    {
+      "kind": "p",
+      "text": "Small nerves that cross the rim of the pelvis, the superior cluneal nerves, can also be held there and cause pain in the lower back and buttock. Hydrodissection is one of the treatments described for them [24]. The article on nerve and plane blocks explains how they are recognized."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Trigger points that imitate a trapped nerve",
+          "Pressing a muscle in the neck, forearm or buttock brings back the pain or tingling",
+          "An examination by hand, with normal strength and feeling"
+        ],
+        [
+          "A nerve pinched in the neck",
+          "Arm pain that changes when you move your neck",
+          "A neurological examination, and a scan when it would change the treatment"
+        ],
+        [
+          "A nerve pinched in the lower back",
+          "Pain that runs below the knee, worse with coughing or bending",
+          "A neurological examination, and a scan when it would change the treatment"
+        ],
+        [
+          "A thumb tendon problem",
+          "Pain at the wrist when you grip or lift, without numbness",
+          "Examination of the tendon, and ultrasound"
+        ],
+        [
+          "A nerve problem of the whole body, as in diabetes",
+          "Tingling in both feet, later in the hands",
+          "Blood tests and nerve tests"
+        ],
+        [
+          "A sensitized nervous system",
+          "Pain in many places, poor sleep, tenderness out of proportion",
+          "The whole picture; treating one nerve changes little"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What to expect",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The ultrasound examination comes first. It follows the nerve along its path and looks for the spot where it is flattened or swollen. Then the skin is cleaned and a thin needle goes in, seen on the screen."
+    },
+    {
+      "kind": "p",
+      "text": "Most people feel pressure and fullness while the liquid enters, sometimes with a few seconds of the usual tingling. In the trials, the volume was about 5 mL at the wrist [2] and 10 mL at the thigh [22]. If an anesthetic is in the mixture, the area can stay numb for some hours, so do not drive with a numb hand or leg."
+    },
+    {
+      "kind": "p",
+      "text": "Relief can take time to show. In two trials the advantage appeared only in the second or third month [2, 20]. A quiet first week does not mean that it failed."
+    },
+    {
+      "kind": "p",
+      "text": "Many trials used a single injection. In 185 people with carpal tunnel syndrome followed for one to three years, the average was 2.2, and severe cases needed more than mild ones [25]. In the sciatic nerve study, the authors recommend three, with three weeks between them [23]."
+    },
+    {
+      "kind": "h",
+      "text": "Safety",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In a 2024 review of carpal tunnel studies, 11 of 923 people had a side effect [26]. The usual ones are soreness and a bruise. In the sciatic nerve study, 3 of 53 people felt dizzy and vomited, and it passed without treatment [23]. Side effects were more frequent when a corticosteroid was used at the thigh: 6 people, against none with dextrose [22]."
+    },
+    {
+      "kind": "p",
+      "text": "Before the procedure, mention blood thinners, allergy to anesthetics, pregnancy, diabetes if a corticosteroid is planned, and any skin infection in the area."
+    },
+    {
+      "kind": "h",
+      "text": "Post-Procedure Precautions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Mild soreness and swelling at the injection site are expected for 24 to 48 hours. Avoid vigorous exercise for 48 hours post-procedure. Seek urgent medical care for chest pain or shortness of breath (after neck/thoracic procedures), systemic anesthetic symptoms (metallic taste, ringing in the ears, perioral numbness, dizziness), worsening pain, fever, spreading redness, or new neurological weakness/numbness."
+    },
+    {
+      "kind": "h",
+      "text": "Where it fits in a plan",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For a trapped nerve, the first steps are to change the position or the pressure that squeezes it, and to use a splint at night when the problem is at the wrist. In one trial, more people felt better with the night splint than without it, although symptom scores changed little in the other studies [27]. Hydrodissection comes in when that is not enough and the nerve still works well."
+    },
+    {
+      "kind": "p",
+      "text": "For muscle pain, it is one more way of treating a layer that keeps hurting, beside dry needling and the trigger point injection. In two of the trapezius trials, everyone also stretched [9, 11]."
+    },
+    {
+      "kind": "p",
+      "text": "What you do afterward helps the layers keep sliding. For the trapezius, the neck side bend is close to what the trials used. For the wrist, median nerve glides move the nerve gently through the tunnel, without forcing the tingling."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "If it is only salt water, how can it work?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In the carpal tunnel, saline around the nerve did better than the same saline under the skin, so the place matters [2]. In back pain after spinal surgery, saline did as well as an anesthetic in the same layer [28]. The liquid may have an effect of its own. Attention, time and the natural course of pain also count, and the studies cannot yet separate them."
+    },
+    {
+      "kind": "h",
+      "text": "Does it dissolve a scar?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "It opens space between layers. The scar stays, with more room for the nerve beside it. When a firm scar holds the nerve and the symptoms return, freeing it by surgery is another option."
+    },
+    {
+      "kind": "h",
+      "text": "Is ultrasound always needed?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "At the wrist, 74 people had similar results with ultrasound and with an injection guided only by the anatomy [29]. Where the nerve is deep, or close to a large vessel or the lung, the image shows where the needle is. The article on ultrasound for muscle pain shows what can be seen."
+    },
+    {
+      "kind": "h",
+      "text": "Is it the same as a nerve block?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A block puts an anesthetic beside the nerve to silence it for some hours. Hydrodissection uses liquid to give it room. With an anesthetic in the mixture, one injection can do both."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Liquid opens space around a nerve or between two muscle layers.",
+        "In mild to moderate carpal tunnel syndrome, small trials measured relief for three to six months.",
+        "In the upper trapezius, it eased pain as much as a trigger point injection.",
+        "The benefit can take weeks to appear, and movement helps to keep it."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Nerve and plane blocks, Ultrasound for muscle pain, Trigger point injections, Erector spinae plane block"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Both groups improved significantly over 12 weeks (p < 0.001) with no between-group difference (p = 0.478) and zero reported adverse events; NDI change (3–4 points) remained below the 5-point MCID.Randomized clinical trialSource: Chen Y, Liu S, Sun Y, Wang Q · Scientific Reports (2025) · 41 adults (20 UMHT, 21 TPI)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Targeted needling, focal washout & tissue environment reset",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Anatomical guidancePalpation or ultrasound pinpoints the active focus safelyImage guidance helps avoid neurovascular and pleural structures when treating deep gluteal, cervical, or lumbar targets.Precision improves both safety and diagnostic clarity.",
+        "2Mechanical disruptionNeedle placement interrupts focal sarcomere contracturePhysical engagement of the taut band breaks the local spasm cycle, often producing a brief twitch.Active control trials show mechanical needling itself accounts for part of the analgesia.",
+        "3Local modulationInjectate calms nociceptors or frees tethered fascial planesDepending on indication, local anesthetic, hydrodissection fluid, or biologic agents reduce peripheral irritation.Agent selection should weigh short-term relief against tissue safety and evidence strength.",
+        "4Rehabilitation windowReduced pain opens a structured window for loadingScheduled stretching and progressive strengthening during the post-procedure window prevent rapid recurrence.Procedures serve best as catalysts inside a comprehensive care plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Scientific Reports (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trialRandomized trial · Scientific Reports",
+        "2026Comparison of interfascial plane injection and trigger point injection for upper trapezius myofascial pain syndrome in young women: a prospective cohort studyClinical study · Frontiers in Medicine",
+        "2017Comparison between ultrasound-guided interfascial pulsed radiofrequency and ultrasound-guided interfascial block with local anesthetic in myofascial pain syndrome of trapezius muscleRandomized trial · Medicine",
+        "2023Effectiveness of ultrasound guided interfascial hydrodissection with the use of saline anesthetic solution for myofascial pain syndrome of the upper trapezius: a single blind randomized controlled trialRandomized trial · Frontiers in Rehabilitation Sciences"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Buntragulpoontawee M et al. The Effectiveness and Safety of Commonly Used Injectates for Ultrasound-Guided Hydrodissection Treatment of Peripheral Nerve Entrapment Syndromes: A Systematic Review. Front Pharmacol. 2020.",
+        "2Wu YT et al. Nerve hydrodissection for carpal tunnel syndrome: A prospective, randomized, double-blind, controlled trial. Muscle Nerve. 2019.",
+        "3McGrath H et al. Biochemical markers in chronic pain and peripheral nerve entrapment: potential mechanistic links to ultrasound-guided nerve hydrodissection: a structured narrative review. Front Pain Res (Lausanne). 2026.",
+        "4Schilder A et al. Sensory findings after stimulation of the thoracolumbar fascia with hypertonic saline suggest its contribution to low back pain. Pain. 2014.",
+        "5Wu YT et al. Six-month Efficacy of Perineural Dextrose for Carpal Tunnel Syndrome: A Prospective, Randomized, Double-Blind, Controlled Trial. Mayo Clin Proc. 2017.",
+        "6Eyvaz N et al. Comparison of Ultrasound-Guided Hydrodissection With Various Volumes of 5% Dextrose for Carpal Tunnel Syndrome: A Prospective Randomized Controlled Double-Blind Trial. Am J Phys Med Rehabil. 2025.",
+        "7Bose A et al. Efficacy of US-guided Hydrodissection for Carpal Tunnel Syndrome: A Prospective Randomized Controlled Trial. Radiology. 2026.",
+        "8Lee K et al. Ultrasound-Guided Nerve Hydrodissection for the Management of Carpal Tunnel Syndrome: A Systematic Review and Network Meta-Analysis. Yonsei Med J. 2025.",
+        "9Tantanatip A et al. Comparison of the Effects of Physiologic Saline Interfascial and Lidocaine Trigger Point Injections in Treatment of Myofascial Pain Syndrome: A Double-Blind Randomized Controlled Trial. Arch Rehabil Res Clin Transl. 2021.",
+        "10Chen Y et al. Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trial. Sci Rep. 2025.",
+        "11Suarez-Ramos C et al. Effectiveness of ultrasound guided interfascial hydrodissection with the use of saline anesthetic solution for myofascial pain syndrome of the upper trapezius: a single blind randomized controlled trial. Front Rehabil Sci. 2023.",
+        "12Jiang R et al. Comparison of interfascial plane injection and trigger point injection for upper trapezius myofascial pain syndrome in young women: a prospective cohort study. Front Med (Lausanne). 2026.",
+        "13Yadav A et al. The Effect of 5-in-1 Dextrose Neural Prolotherapy for Periscapular Myofascial Pain Syndrome: A Retrospective Study. Cureus. 2025.",
+        "14Pirrotta G et al. Ultrasound-Guided Erector Spine Muscle Hydrodissection With 10% Dextrose for Treating Chronic Low Back Pain: A Retrospective Observational Study. Pain Pract. 2026.",
+        "15Lam KHS et al. Ultrasound-Guided Hydrodissection for Dorsal Scapular Nerve Entrapment: A Technical Report on the Scalene and Scapular Approaches. Cureus. 2025.",
+        "16Elawamy AM et al. Comparative Efficacy of Scalene versus Scapular Approach for Ultrasound-Guided Corticosteroid Hydrodissection in Dorsal Scapular Nerve Entrapment: A Randomized Controlled Trial. J Pain Res. 2026.",
+        "17Ghorbanpour S et al. Hydrodissection With or Without Corticosteroid Versus Corticosteroid-Only Injection for Carpal Tunnel Syndrome: Double-Blind Randomized Controlled Trial. Muscle Nerve. 2025.",
+        "18Omejec G et al. Efficacy of Perineural Dextrose Versus Corticosteroid Injection for Carpal Tunnel Syndrome: A Randomized, Double-Blind Clinical Trial. Muscle Nerve. 2026.",
+        "19Lusa V et al. Surgical versus non-surgical treatment for carpal tunnel syndrome. Cochrane Database Syst Rev. 2024.",
+        "20Chen LC et al. Perineural Dextrose and Corticosteroid Injections for Ulnar Neuropathy at the Elbow: A Randomized Double-blind Trial. Arch Phys Med Rehabil. 2020.",
+        "21Caliandro P et al. Treatment for ulnar neuropathy at the elbow. Cochrane Database Syst Rev. 2025.",
+        "22Shi X et al. A Randomized Double-blind Trial of 5% Dextrose Versus Corticosteroid Hydrodissection for Meralgia Paresthetica. Pain Physician. 2024.",
+        "23Yen YS et al. Ultrasound-Guided Sciatic Nerve Hydrodissection Can Improve the Clinical Outcomes of Patients with Deep Gluteal Syndrome: A Case-Series Study. Diagnostics (Basel). 2024.",
+        "24Ihm JH et al. Superior Cluneal Nerve Entrapment in Low Back Pain: A Narrative Review of the Anatomy, Diagnosis, and Clinical Implications. Pain Physician. 2026.",
+        "25Li TY et al. Long-term outcome after perineural injection with 5% dextrose for carpal tunnel syndrome: a retrospective follow-up study. Rheumatology (Oxford). 2021.",
+        "26Sveva V et al. Safety and Efficacy of Ultrasound-Guided Perineural Hydrodissection as a Minimally Invasive Treatment in Carpal Tunnel Syndrome: A Systematic Review. J Pers Med. 2024.",
+        "27Karjalainen TV et al. Splinting for carpal tunnel syndrome. Cochrane Database Syst Rev. 2023.",
+        "28Kim CS et al. Real-time ultrasound-guided bilateral erector spinae plane block for chronic low back pain after lumbar spinal surgery: a double-blind randomized controlled trial. Korean J Anesthesiol. 2026.",
+        "29Orhan B et al. Comparison of Hydrodissection Methods Using 5% Dextrose in the Treatment of Carpal Tunnel Syndrome. Muscle Nerve. 2027."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/hydrodissection/"
+}

@@ -1,0 +1,468 @@
+{
+  "id": "fibromyalgia-vs-mps",
+  "slug": "fibromyalgia-vs-mps",
+  "title": "Fibromyalgia and Myofascial Pain Syndrome",
+  "summary": "How these two conditions differ, where they overlap, and why careful assessment matters.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "About Fibromyalgia",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/fibro-mps-overview.jpg",
+      "alt": "Fibromyalgia vs. MPS"
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia vs. MPS Overview of Key Differences"
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia is a chronic pain condition characterized by widespread pain, fatigue, non-restorative sleep, and cognitive difficulties. It is diagnosed clinically using standardized criteria that assess pain distribution and symptom severity. It is relatively common, with estimates suggesting it affects a few percent of the population and is diagnosed more often in women."
+    },
+    {
+      "kind": "p",
+      "text": "Current understanding focuses on altered central pain processing — the way the nervous system handles pain signals appears to be amplified. Research using functional neuroimaging has identified differences in how the brain processes sensory input in affected individuals. Reduced descending pain inhibition and altered neurotransmitter signaling are among the mechanisms discussed in the literature."
+    },
+    {
+      "kind": "p",
+      "text": "Beyond pain, fibromyalgia is associated with a broader cluster of symptoms including fatigue, cognitive difficulties, irritable bowel symptoms, and mood disturbance. This wider symptom profile helps distinguish it from conditions that are primarily regional and musculoskeletal."
+    },
+    {
+      "kind": "p",
+      "text": "A note on diagnosis: The 2016 revised ACR criteria for fibromyalgia moved away from tender point counting and toward assessing pain distribution and symptom severity. This helped reduce confusion between fibromyalgia tender points and myofascial trigger points — two different clinical findings that were sometimes conflated."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "About Myofascial Pain Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome is a regional pain condition associated with trigger points — tender areas within taut bands of skeletal muscle that may produce local and referred pain. It is commonly identified in musculoskeletal pain evaluations, though prevalence estimates vary depending on the clinical setting and assessment methods used."
+    },
+    {
+      "kind": "p",
+      "text": "The trigger point is the central clinical finding associated with MPS. It typically presents as a palpable area within a taut band of muscle that is tender to pressure and may reproduce a recognizable pain pattern. The underlying mechanisms are discussed in the literature but not fully established — proposed models involve sustained muscle contraction, local metabolic changes, and sensitization of nearby nerve endings."
+    },
+    {
+      "kind": "p",
+      "text": "Contributing factors — including sustained postures, repetitive strain, sleep quality, stress, and nutritional status — are commonly discussed as influences on trigger point persistence. When these factors are not addressed, trigger points may recur after treatment. The relative importance of individual contributing factors varies between patients."
+    },
+    {
+      "kind": "p",
+      "text": "A note on contributing factors: Contributing factors are commonly discussed as part of MPS management. Their relevance varies between patients. Addressing them may help reduce recurrence in some cases, though the evidence for each individual factor varies in strength."
+    },
+    {
+      "kind": "p",
+      "text": "CommonActive Trigger Points Alongside FibromyalgiaMany people with fibromyalgia also have active myofascial trigger points. They may add a peripheral pain source to central sensitization, and they can be a treatable part of the overall pain burden."
+    },
+    {
+      "kind": "h",
+      "text": "How They Compare",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Fibromyalgia",
+        "Myofascial Pain Syndrome"
+      ],
+      "rows": [
+        [
+          "Pain Type",
+          "Widespread, diffuse pain — often described as deep aching, burning, or generalized soreness. Pain is not confined to any single muscle or region and often fluctuates over time.",
+          "More regional, often localized to specific muscles or muscle groups. Pain is commonly described as a deep, steady ache associated with tender muscular areas, though the pattern can broaden in more complex cases."
+        ],
+        [
+          "Pain Location",
+          "Typically bilateral, above and below the waist, with axial involvement. The 2016 revised criteria use a Widespread Pain Index capturing pain across multiple body regions.",
+          "Usually confined to one or several muscle groups and may be asymmetric. Pain distribution often resembles recognized muscular referral patterns, though not every patient follows textbook maps exactly."
+        ],
+        [
+          "Tender Points vs. Trigger Points",
+          "Tender points are areas of generalized tenderness without palpable nodules or taut bands. The original 1990 criteria used a tender point count; the 2010/2016 criteria replaced this with the Widespread Pain Index and Symptom Severity Scale.",
+          "Trigger points are hyperirritable spots within a taut band of skeletal muscle that may produce referred pain and sometimes local twitch responses when compressed or needled. Their clinical significance and reliability as diagnostic markers remain debated."
+        ],
+        [
+          "Taut Bands",
+          "Typically not a defining finding. Muscles may feel generally tender or stiff, but palpation does not usually reveal clear discrete taut bands in the classic trigger-point sense.",
+          "May be present. Taut bands are palpable, rope-like areas within the muscle associated with trigger points. Their detection depends on examiner skill and remains subject to inter-rater variability."
+        ],
+        [
+          "Referred Pain",
+          "Not a primary defining feature. Pain tends to be more diffuse and widespread than regionally referred from one specific muscle.",
+          "A commonly described feature. Trigger points are associated with referral patterns documented in clinical literature. Reproducing a patient’s familiar pain by pressing on a trigger point may support the assessment, but is not fully definitive on its own."
+        ],
+        [
+          "Central Sensitization",
+          "Widely considered a major part of the condition. Research suggests augmented central pain processing with reduced descending inhibition and broader sensory amplification.",
+          "Can be present, especially in chronic or widespread cases. MPS is often conceptualized as more regionally or peripherally dominant, but central sensitization may also contribute in some patients."
+        ],
+        [
+          "Fatigue & Sleep",
+          "Prominent features. Non-restorative sleep, fatigue, and disrupted sleep are core parts of the clinical picture.",
+          "Not usually the primary defining features, though pain commonly disrupts sleep and can secondarily contribute to fatigue, especially in persistent or multi-region cases."
+        ],
+        [
+          "Cognitive Symptoms",
+          "Cognitive difficulties (often called \"fibro fog\") — including problems with concentration and word retrieval — are commonly reported and included in diagnostic criteria.",
+          "Cognitive symptoms are not usually considered a primary feature, though poor sleep, chronic pain burden, and comorbid conditions can still affect concentration."
+        ],
+        [
+          "Response to Local Treatment",
+          "Local treatments (injection, needling, manual work) may provide limited, partial, or variable relief. Because the pain-processing burden is broader, peripheral-targeted treatments may not address the full picture.",
+          "Local treatment (manual therapy, needling, injection) often produces meaningful improvement, though responses vary between individuals and lasting benefit usually depends on addressing contributing factors as well."
+        ],
+        [
+          "Primary Treatment Approaches",
+          "Typically multimodal: medications that modulate pain processing, graduated exercise, psychological approaches, sleep management, and patient education.",
+          "Typically involves direct treatment of painful muscular areas (manual therapy, needling, injection) combined with attention to contributing factors (posture, movement, sleep, stress) and progressive rehabilitation."
+        ],
+        [
+          "Course",
+          "Tends to be a chronic condition requiring ongoing management. Symptom reduction is achievable for many patients, though the course is variable and fluctuating.",
+          "Variable. Individual trigger points may settle with treatment, but recurrence is common when contributing factors remain active. Chronic cases may require sustained management."
+        ],
+        [
+          "Coexistence",
+          "The two conditions can coexist. Fibromyalgia patients may also develop trigger points related to deconditioning, postural guarding, or regional overload. When present, addressing the muscular component may help some patients.",
+          "The two conditions can coexist. In some patients with longstanding myofascial pain, broader sensitization features may emerge over time, though this is not inevitable and should not be assumed automatically."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Assessment Considerations",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain DistributionOne of the more helpful initial observations.FibromyalgiaWidespread: bilateral, above and below waist, involving multiple regions.Myofascial Pain SyndromeMore regional: confined to one or several muscle groups, often with identifiable tender muscular areas.",
+        "Palpation FindingsWhat the clinician finds on hands-on examination — though examiner reliability varies.FibromyalgiaGeneralized tenderness without clear discrete taut bands or nodules. Allodynia or diffuse pressure sensitivity may be present.Myofascial Pain SyndromeDiscrete taut bands may be found, with tender areas that may reproduce a familiar pain pattern when pressed.",
+        "Systemic SymptomsWhether symptoms extend beyond the musculoskeletal system.FibromyalgiaFatigue, cognitive difficulties, non-restorative sleep, and other systemic symptoms are typical.Myofascial Pain SyndromeSymptoms are more often regionally musculoskeletal, unless comorbid conditions are present.",
+        "Response to Local TreatmentHow symptoms respond to treatment directed at specific muscles — though responses vary.FibromyalgiaOften variable, partial, or limited response to treatments targeting specific muscles alone.Myofascial Pain SyndromeOften meaningful improvement with treatments targeting identified trigger points or muscular dysfunction, though not universally.",
+        "Onset PatternHow the condition developed.FibromyalgiaOften gradual onset without a single clear inciting event. Flares may be triggered by stress, weather, poor sleep, or exertion.Myofascial Pain SyndromeMay sometimes be traceable to an inciting event (injury, overuse, postural strain), though not in every case."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Overlap and Coexistence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia and myofascial pain syndrome involve different clinical patterns, but they can coexist and interact. Careful assessment helps determine a more appropriate approach for each individual."
+    },
+    {
+      "kind": "p",
+      "text": "Fibromyalgia and MPS can coexist. Some patients with fibromyalgia also have identifiable trigger points that may be contributing to their overall pain burden. Conversely, some patients with longstanding myofascial pain may develop broader sensitization features over time. The two conditions are not mutually exclusive."
+    },
+    {
+      "kind": "p",
+      "text": "When both conditions appear to be present, treatment may need to address both the broader pain-processing burden and the regional muscular component. The optimal approach depends on the individual clinical picture and is best determined through careful assessment."
+    },
+    {
+      "kind": "p",
+      "text": "A note on overlap: When both conditions appear to be present, some clinicians find that addressing identifiable trigger points can reduce part of the overall pain burden. The degree to which this helps varies between individuals, and it does not replace treatment directed at the broader sensitization component."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Approaches",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/fibro-mps-treatment.jpg",
+      "alt": "Treatment Approaches"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Approaches Fibromyalgia and MPS"
+    },
+    {
+      "kind": "h",
+      "text": "Fibromyalgia Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Typically multimodal"
+    },
+    {
+      "kind": "h",
+      "text": "Medications",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Medications that modulate pain processing (e.g., duloxetine, pregabalin, amitriptyline) are commonly used",
+        "Medication choices are individualized based on symptom profile and tolerability",
+        "No single medication is sufficient on its own for most patients"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercise & Physical Activity",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Graduated aerobic exercise is among the more strongly supported interventions",
+        "Starting gently and increasing gradually is usually recommended, as some patients experience symptom worsening with too-rapid escalation",
+        "Aquatic exercise, tai chi, and yoga have shown benefit in some studies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Psychological & Behavioral Approaches",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cognitive behavioral therapy and related approaches have evidence for fibromyalgia",
+        "Sleep quality is an important treatment target",
+        "Stress management and pacing strategies are commonly recommended"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "MPS Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Typically involves local treatment plus contributing factor management"
+    },
+    {
+      "kind": "h",
+      "text": "Direct Treatment",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual therapy, dry needling, and trigger point injection are commonly used approaches",
+        "The choice depends on availability, clinician training, and patient preference",
+        "Responses vary — some patients improve quickly, others require more sustained treatment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Contributing Factors",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Posture, ergonomics, movement habits, sleep position, and stress are commonly discussed as contributing factors",
+        "Nutritional factors (iron, vitamin D, B12) may be worth screening for when clinically relevant",
+        "Addressing these factors may help reduce recurrence, though the evidence for each individual factor varies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercise & Rehabilitation",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stretching and progressive strengthening of affected muscles are commonly recommended",
+        "Motor control and movement quality work may help in some cases",
+        "Self-care techniques (foam rolling, heat, self-massage) are widely used for ongoing management"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/bending-exercise-1513.avif",
+      "alt": "Seated on a bench, a man bends forward and lets his arms hang toward the floor."
+    },
+    {
+      "kind": "p",
+      "text": "Seated on a bench, a man bends forward and lets his arms hang toward the floor. The Chinese book of exercises gave this movement for pain throughout the body.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Common Questions",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Can I have both fibromyalgia and myofascial pain syndrome?Yes, the two conditions can coexist. Some patients with fibromyalgia also have identifiable trigger points that may be contributing to their pain. When both are present, addressing the myofascial component may help some patients — though the degree of benefit varies. Treatment in these cases typically needs to address both the broader pain-processing burden and the regional muscular component.",
+        "How is fibromyalgia diagnosed?Fibromyalgia is diagnosed clinically using the 2016 revised ACR criteria, which assess the distribution of pain across body regions (Widespread Pain Index) and the severity of associated symptoms like fatigue, non-restorative sleep, and cognitive difficulties (Symptom Severity Scale). There is no blood test or imaging study that identifies fibromyalgia. Other conditions that can produce similar symptoms should be considered and excluded as appropriate.",
+        "Can myofascial pain evolve into fibromyalgia?Some researchers have proposed that chronic peripheral pain input, including from trigger points, may contribute to the development of broader sensitization in predisposed individuals. This is a plausible hypothesis, but it is not established as a predictable progression. Many people with chronic myofascial pain do not develop fibromyalgia. The relationship between the two conditions is complex and not fully understood.",
+        "What kind of clinician should I see?This depends on your specific symptoms and what has been evaluated so far. Physiatrists (physical medicine and rehabilitation specialists) are trained in both central and peripheral pain mechanisms. Rheumatologists often have expertise in fibromyalgia. Physiotherapists with musculoskeletal training can assess for trigger points. When both conditions are suspected, a clinician comfortable with both diagnoses is helpful.",
+        "Why might local treatment help for MPS but not fibromyalgia?The common explanation is that in MPS, the trigger point or regional muscular dysfunction is an important contributor to pain, so treating it directly may reduce symptoms. In fibromyalgia, the pain-processing burden is broader, so peripheral treatments may have less complete impact. However, this distinction is not absolute — some fibromyalgia patients do benefit from local treatment, and some MPS patients have less clear-cut responses than expected.",
+        "Is fibromyalgia a real condition?Yes. Fibromyalgia is a recognized condition with evidence of altered pain processing in the central nervous system. Research has identified measurable differences in how the brain processes pain signals in affected individuals. While psychological factors can influence symptom severity, fibromyalgia is not considered a purely psychological condition. Dismissing it as such is not supported by current evidence."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Assessment ConsiderationsWhen trying to distinguish between these conditions, clinicians typically consider: pain distribution (widespread vs. regional), presence of taut bands and trigger points, systemic symptoms (fatigue, cognitive difficulties, sleep disturbance), and response to local treatment. No single finding is decisive in every case — the overall clinical picture guides the assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Questions to ConsiderAsk your clinician whether your pain pattern is more widespread or more regional.If you have a fibromyalgia diagnosis, ask whether trigger points could be contributing as well.If you have an MPS diagnosis, mention any systemic symptoms like fatigue, cognitive difficulties, or widespread tenderness.Keep notes on your pain distribution and any patterns you notice — this information helps your clinician assess what may be involved."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fibromyalgia and myofascial pain syndrome are distinct conditions that can overlap. Fibromyalgia is associated with widespread pain and broader pain-processing changes; MPS is associated with more regional pain and trigger-point-related muscular findings.",
+        "The distinction between them is clinically useful but not as clean as a table suggests. In practice, many patients present with features of both.",
+        "Assessment involves careful clinical evaluation. No single finding — taut bands, pain reproduction, treatment response, or symptom distribution — is individually decisive in every case.",
+        "Treatment approaches differ: fibromyalgia typically requires multimodal broader management; MPS typically involves local treatment plus attention to contributing factors. When both are present, both aspects may need attention.",
+        "The relationship between the two conditions is an area of ongoing clinical discussion. Some clinicians view them as more distinct, while others emphasize overlap. The evidence does not fully resolve this question.",
+        "Neither condition has a definitive diagnostic blood test or routine imaging study. Both remain clinical diagnoses that depend on careful history-taking and examination."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-central-sensitization-plate.webp",
+      "alt": "Frosted-glass brainstem ascending into a matte-alabaster cerebral silhouette on dark obsidian stone with cobalt pathways converging on a glowing vermilion central gain node"
+    },
+    {
+      "kind": "p",
+      "text": "Central sensitization & nociplastic gain — clinical mechanism clustering across 350 chronic-pain patients."
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 9 recent full-text peer-reviewed studies (77 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care50 / 77",
+        "Similar to comparator (no clear difference)18 / 77",
+        "Favors the comparator or unclear9 / 77"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Pain Research (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Pain Research (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "tDCS, rTMS & taVNS evidenceBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "9 recent full-text studies · 77 comparisons (50 favored active care · 18 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · Immediate · 1–4 weeks"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Clinical, neurophysiological and neurochemical effects of non-invasive electrical brain stimulation in fibromyalgia syndrome—a systematic review and meta-analysisSystematic review · Frontiers in Pain Research",
+        "2020Efficacy of manual lymph drainage and myofascial therapy in patients with fibromyalgia. A systematic reviewSystematic review · Der Schmerz",
+        "2011Effects of myofascial release techniques on pain, physical function, and postural stability in patients with fibromyalgia: a randomized controlled trialRandomized trial · Clinical Rehabilitation",
+        "2010Benefits of Massage-Myofascial Release Therapy on Pain, Anxiety, Quality of Sleep, Depression, and Quality of Life in Patients with FibromyalgiaRandomized trial · Evidence-Based Complementary and Alternative Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/fibromyalgia-vs-mps/"
+}

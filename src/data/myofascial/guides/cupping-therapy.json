@@ -1,0 +1,304 @@
+{
+  "id": "cupping-therapy",
+  "slug": "cupping-therapy",
+  "title": "Cupping Therapy for Trigger Points: Evidence & Application",
+  "summary": "How suction-based decompression therapy may help, what the research suggests, and how to apply it more safely for myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Cupping Therapy?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cupping-overview.jpg",
+      "alt": "Cupping Therapy Application Back Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Cupping Therapy Application Back Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Cupping is a manual therapy that uses suction cups to create negative pressure on the skin and underlying soft tissue. Unlike techniques that mainly compress tissue, cupping applies a decompressive load to the surface and may alter how the skin, fascia, and superficial muscle layers move relative to one another."
+    },
+    {
+      "kind": "p",
+      "text": "Proposed mechanisms include temporary increases in superficial blood flow, changes in local tissue glide, mechanoreceptor stimulation, and short-term pain modulation. These mechanisms are plausible, but no single explanation fully accounts for every clinical response."
+    },
+    {
+      "kind": "p",
+      "text": "Cupping has a long history across several traditional medicine systems. In modern musculoskeletal care, it is usually framed as an adjunctive soft-tissue technique rather than a stand-alone treatment philosophy."
+    },
+    {
+      "kind": "p",
+      "text": "Its visibility increased in sports medicine after high-profile athletes were seen with cupping marks. Since then, research activity has increased, although study quality remains mixed and protocols vary substantially."
+    },
+    {
+      "kind": "p",
+      "text": "Those Marks Need Context Cupping marks are usually superficial petechial or ecchymotic skin changes caused by suction-related capillary stress and local tissue response. They are often temporary and usually fade within days, but patients should still be told clearly what to expect rather than reassured with overly absolute language."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Safety Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cupping is generally low risk when used appropriately, but contraindications and patient-specific cautions should always be reviewed before treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Active skin infection, rash, or open wounds at treatment siteCaution Severity: 5 of 5Cupping should not be applied over broken or infected skin because suction can worsen local tissue irritation and complicate infection management."
+    },
+    {
+      "kind": "p",
+      "text": "Known malignancy in the treatment areaCaution Severity: 5 of 5Avoid direct cupping over areas of known active malignancy unless the treating oncology or medical team has specifically cleared it. This is a precautionary principle rather than a routine sports-medicine indication."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulant medications (Warfarin, high-dose Aspirin, others)Caution Severity: 3 of 5Bruising and skin marking may be more pronounced. Use extra caution, lighter suction, and avoid wet cupping unless appropriately trained and medically justified."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy (abdominal area)Caution Severity: 3 of 5Avoid cupping over the abdomen during pregnancy. Other regions may sometimes be treated cautiously depending on gestational stage, symptoms, and practitioner judgment."
+    },
+    {
+      "kind": "p",
+      "text": "Osteoporosis or fragile skin (elderly patients)Caution Severity: 3 of 5Use lighter suction and shorter duration. Monitor closely for excessive skin reaction, discomfort, blistering, or delayed recovery of the skin."
+    },
+    {
+      "kind": "p",
+      "text": "ContraindicationsDo not apply cupping over broken skin, active skin infection, major rash, or areas of poor skin integrity. Use caution in anticoagulated patients, in fragile skin, and during pregnancy depending on body region. Patients should be informed in advance that temporary skin marks and soreness are common."
+    },
+    {
+      "kind": "p",
+      "text": "ModestShort-term adjunctive pain reliefReviews of cupping for musculoskeletal pain generally suggest short-term benefit in some patients, but study quality and effect sizes vary."
+    },
+    {
+      "kind": "h",
+      "text": "Types of Cupping",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each cupping modality creates a somewhat different clinical effect. Choice depends on region, treatment goal, skin tolerance, and patient preference."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cupping-types.jpg",
+      "alt": "Cupping Cup Types Comparison"
+    },
+    {
+      "kind": "p",
+      "text": "Cupping Cup Types Comparison"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry Cupping (Static)Traditional placement of cups over tissue for several minutes. Creates sustained negative pressure that may alter local tissue mechanics, increase superficial blood flow, and reduce pain sensitivity in some patients.Best forDense trigger point clusters, upper trapezius, thoracic paraspinals, and selected gluteal regions.The classic technique. It often leaves circular marks that usually fade over several days.",
+        "Massage Cupping (Sliding)Oil is applied to the skin and the cups are moved in gliding strokes along the muscle or fascial line. This combines decompression with movement and is often used when treating broader tissue regions.Best forIT band region, hamstrings, quadriceps, and broad back muscles.Often better tolerated than longer static cupping and commonly used for initial sessions or more sensitive patients.",
+        "Flash CuppingRapid application and removal of cups in quick succession over an area. This creates a brief repetitive suction stimulus without prolonged local loading.Best forSuperficial fascial restrictions, more sensitive skin areas, and patients who do not tolerate prolonged suction well.Usually less likely to leave strong marks than static cupping.",
+        "Wet Cupping (Hijama)Controlled superficial skin puncture followed by cupping to draw a small amount of blood. This belongs to specific traditional medical systems and requires appropriate medical training, hygiene standards, and indication review.Best forIncluded mainly for completeness; not a routine treatment for general myofascial pain syndrome.Requires trained practitioners and stricter infection-control precautions. It is not a standard first-line MPS treatment."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Session Preparation TipsHydration, skin preparation, and suction intensity all matter. Use more oil for sliding cupping, begin with lighter suction in first-time patients, and adjust session length based on actual tolerance rather than a preset routine."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cupping-1568.avif",
+      "alt": "In a bath house, an attendant applies cupping glasses to a customer’s back."
+    },
+    {
+      "kind": "p",
+      "text": "In a bath house, an attendant applies cupping glasses to a customer’s back.Jost Amman, 1568. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence Base for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cupping has been studied in neck pain, back pain, shoulder pain, and broader musculoskeletal pain populations. The overall picture is supportive but methodologically mixed."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Neck Pain and Myofascial Pain ReviewsSystematic reviews suggest cupping may provide short-term pain and disability improvement in neck pain and some myofascial pain populations, though study quality is variable and effect sizes should be interpreted cautiously.",
+        "Trigger Point Sensitivity StudiesSome controlled trials suggest static cupping over active trigger points may increase pressure pain threshold and reduce tenderness after treatment, although sample sizes are often small and sham control is methodologically challenging.",
+        "Shoulder and Upper Back Pain TrialsTrials in chronic shoulder and upper-back pain suggest some patients improve in pain scores over a short course of cupping-based treatment, especially when cupping is combined with broader rehabilitation rather than used alone.",
+        "Meta-analytic FindingsMeta-analyses generally support cupping as a potentially useful adjunct for short-term pain relief in musculoskeletal pain, but heterogeneity across techniques, control groups, and study quality means conclusions should remain moderate rather than absolute."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Application Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are example protocols for trained practitioners. Session duration, suction strength, and frequency should be individualized rather than fixed for every patient."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius & Cervical Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patient prone or seated, neck relaxed rather than forcefully flexed",
+        "Apply 2–4 medium cups bilaterally over the upper trapezius region",
+        "Typical hold is often shorter in first sessions, then adjusted based on tolerance",
+        "Follow with gentle range-of-motion or scapular exercises if symptoms allow"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Lumbar & Paraspinal Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patient prone, sometimes with abdominal support for comfort",
+        "Apply several cups paravertebrally while avoiding direct placement over the spine itself",
+        "Static duration is individualized rather than fixed for every patient",
+        "Sliding variation may be used from thoracic to sacral regions with adequate oil"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Hip & Gluteal Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patient side-lying or prone",
+        "Apply 2–3 larger cups over the gluteal region depending on body habitus and tolerance",
+        "Static duration is usually kept shorter in more reactive patients",
+        "Can be combined with gentle piriformis or hip-rotation stretching when tolerated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Shoulder & Rotator Cuff Protocol",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Patient seated or side-lying with the shoulder positioned to expose the posterior cuff comfortably",
+        "Apply 1–2 medium cups over the infraspinatus / teres minor region as indicated",
+        "Use shorter static holds in highly reactive shoulder pain cases",
+        "Follow with light external-rotation or scapular-control exercises when appropriate"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cupping is best understood as a decompression-based manual therapy that may influence local tissue mechanics, pain sensitivity, and short-term symptom relief.",
+        "The marks left by cupping are usually superficial suction-related skin changes rather than the kind of blunt-trauma bruise patients often imagine, but they still represent a real tissue response and should not be minimized.",
+        "Sliding cupping is often a well-tolerated starting variation for broader myofascial pain regions, especially in first sessions or more reactive patients.",
+        "Evidence certainty is low to very low across systematic reviews — cupping is best used as an optional short-term adjunct to active exercise, load management, and rehabilitation rather than as a standalone cure.",
+        "When performed by trained practitioners on appropriate patients, cupping is generally low risk, with temporary marks and mild soreness among the most common side effects."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanical shear, fascial glide & tone down-regulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Palpation mappingHands-on exam locates taut bands and symptom reproductionGradual compression identifies hyperirritable nodules whose referred pain matches the patient’s complaint.Clear symptom reproduction guides targeted treatment over broad nonspecific massage.",
+        "2Tissue glideSustained pressure or decompression restores fascial mobilityControlled mechanical load improves relative glide between muscle layers and lowers protective guarding.Excessive bruising or high pain provocation is unnecessary for effective release.",
+        "3Reflex relaxationMechanoreceptor input quiets local motor neuron driveSlow graded pressure stimulates Ruffini and interstitial receptors, easing resting muscle tone.Combining gentle breathwork enhances parasympathetic down-regulation.",
+        "4Movement integrationImmediate range-of-motion drills lock in new lengthFollowing manual release with active end-range control and strengthening improves medium-term outcomes.Self-release tools work best as brief warm-ups before exercise."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 2 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 2",
+        "Randomized clinical trials1 / 2",
+        "Observational & mechanistic studies0 / 2"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "The Journal of Alternative and Complementary Medicine (2020)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Dry Cupping, Ischemic Compression, or Their Combination for the Treatment of Trigger Points: A Pilot Randomized TrialRandomized trial · The Journal of Alternative and Complementary Medicine",
+        "2019A systematic review of manual therapy techniques, dry cupping and dry needling in the reduction of myofascial pain and myofascial trigger pointsSystematic review · Journal of Bodywork & Movement Therapies"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cupping-therapy/"
+}

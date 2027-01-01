@@ -1,0 +1,357 @@
+{
+  "id": "differential-diagnosis",
+  "slug": "differential-diagnosis",
+  "title": "Differential Diagnosis — Conditions That Mimic MPS",
+  "summary": "By pain region: shoulder, low back, head, and pelvic — distinguishing myofascial pain from structural, inflammatory, neurological, and visceral pain…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "When Pain Is Not Only MPS",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diff-diag-overview.jpg",
+      "alt": "Differential Diagnosis"
+    },
+    {
+      "kind": "p",
+      "text": "Differential Diagnosis MPS vs. Other Regional Pain Generators"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome can be both overused and underused as a diagnosis. It is overused when applied without enough differential thinking. It is underused when muscle examination and referred pain are ignored in favor of imaging alone. Both errors can mislead patients."
+    },
+    {
+      "kind": "p",
+      "text": "The most important real-world issue is coexistence. A patient may have both a structural lesion and a meaningful myofascial pain layer. Treating only one side of that picture may leave the patient feeling partially improved, confused, or recurrently symptomatic."
+    },
+    {
+      "kind": "p",
+      "text": "Good diagnosis therefore requires more than naming a structure or finding a trigger point. It requires triage, red-flag screening, region-specific examination, interpretation of what the findings actually mean, and reassessment over time."
+    },
+    {
+      "kind": "p",
+      "text": "Patients can help this process by asking whether muscular referral, trigger points, posture, or load patterns were examined — but also by remaining open to the fact that myofascial pain is often only one part of a larger pain picture."
+    },
+    {
+      "kind": "p",
+      "text": "The central diagnostic question: Not “What abnormality can I find?” but “Which abnormality — muscular, structural, inflammatory, neurological, visceral, or mixed — best explains this patient’s pattern right now?”"
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MinimusGluteus Minimus 5 trigger points mappedPiriformisPiriformis 4 trigger points mappedScalenesScalenes 3 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "MixedClinical realityThe most difficult cases are often the mixed ones, where myofascial pain overlaps with another pain generator rather than existing in isolation"
+    },
+    {
+      "kind": "h",
+      "text": "Differential Diagnosis by Region",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Each body region has its own common mimics and coexisting conditions. The lists below are not meant to reduce diagnosis to checkboxes, but to help clinicians and patients think more systematically about what else could be contributing."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diff-diag-anatomy.jpg",
+      "alt": "Regional Differential Diagnosis"
+    },
+    {
+      "kind": "p",
+      "text": "Regional Differential Diagnosis Anatomical Map"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shoulder RegionMPS vs. structural shoulder pathologyCommon shoulder-region mimics include rotator cuff tear, subacromial pain / impingement patterns, AC joint pain, cervical radiculopathy, adhesive capsulitis, and biceps tendon pathology. Myofascial pain becomes more likely when there is a clear muscular pain pattern, local or referred pain reproduction with palpation, and the structural tests do not fully explain the symptom picture.",
+        "Low Back & Lumbar RegionMPS vs. lumbar and pelvic pathologyCommon lumbar mimics include disc-related radicular pain, facet-mediated pain, sacroiliac dysfunction, spinal stenosis, inflammatory back pain, and hip-driven pain. Quadratus lumborum, iliocostalis, and multifidus trigger points often overlap with these patterns rather than replacing them.",
+        "Head, Neck & Facial RegionMPS vs. headache disorders and TMDHead and face symptoms may overlap with migraine, tension-type headache, cluster headache, cervicogenic headache, TMD, and important vascular or inflammatory causes. Trigger points in the suboccipitals, SCM, upper trapezius, temporalis, and jaw muscles can contribute strongly, but they must be interpreted in context.",
+        "Pelvic & Groin RegionMPS vs. pelvic, urologic, and gynecologic pathologyPelvic myofascial pain may overlap with endometriosis, bladder pain syndromes, pelvic floor dysfunction, prostatitis, pudendal neuralgia, and hip flexor or abdominal-wall pain. In this region, internal pelvic floor assessment often requires a clinician with specific pelvic-health training."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Reasoning & Test Interpretation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Regional tests can help identify whether structural pathology is plausible, but no single provocation test should be treated as the whole diagnosis. The same is true for myofascial findings: familiar pain reproduction and taut bands can be clinically meaningful, but they must be interpreted alongside the wider presentation."
+    },
+    {
+      "kind": "p",
+      "text": "The best diagnosis usually comes from pattern matching across multiple layers — history, behavior of pain, palpation, range of motion, neurological signs, provocative testing, and response to treatment — rather than from one “positive” finding in isolation."
+    },
+    {
+      "kind": "p",
+      "text": "The goal is not to choose sides between muscle and structure — it is to understand which layer matters most and what else is riding along with it."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "ShoulderFrequently mixed with structural findings",
+        "Low BackOften overlaps with spinal and pelvic drivers",
+        "Pelvic / HeadRequire broader differential thinking"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical rule: A positive structural test does not rule out a myofascial component, and a familiar trigger point referral pattern does not rule out a structural or inflammatory diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical NoteA helpful myofascial finding is one that reproduces the patient’s familiar pain pattern and fits the rest of the clinical story. A structural finding is helpful only if it also fits the story. Neither should be interpreted in isolation."
+    },
+    {
+      "kind": "h",
+      "text": "Regional Red-Flag Screening",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The safest differential-diagnosis workflow begins with red-flag screening. If urgent features are present, they take priority over any myofascial explanation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shoulder Red FlagsWhen Shoulder Pain Requires Imaging or Urgent ReferralProgressive weakness, major traumatic loss of function, systemic illness, unexplained severe night pain, fever, or a concerning cancer history should lower the threshold for imaging or urgent referral before the pain is treated as myofascial.",
+        "Low Back Red FlagsWhen Low Back Pain Requires Urgent AssessmentCauda equina symptoms, progressive neurological deficit, suspicion of infection, known cancer history, unexplained weight loss, or severe unremitting non-mechanical back pain require prompt medical assessment before an MPS diagnosis is assumed.",
+        "Head / Neck Red FlagsWhen Headache or Neck Pain Requires Urgent ReferralThunderclap headache, first or worst headache, fever with meningismus, papilledema or acute visual change, temporal arteritis features, or progressive neurological symptoms require immediate or urgent escalation depending on the presentation.",
+        "Pelvic Red FlagsWhen Pelvic Pain Requires Gynecologic / Urologic WorkupPost-menopausal bleeding, rapidly escalating pelvic pain, fever with urinary or pelvic symptoms, pelvic mass, rectal bleeding, or an acute first severe pelvic-pain episode should be medically evaluated before an MPS label is used."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These situations should lower the threshold for urgent reassessment, broader workup, or specialty referral rather than repeat routine trigger point treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Any major regional red-flag symptom from the screening lists aboveCaution Severity: 5 of 5MPS should not be the first or only explanation when urgent features are present. These symptoms require the appropriate referral or investigation pathway before myofascial treatment is pursued."
+    },
+    {
+      "kind": "p",
+      "text": "New neurological symptoms in someone with known chronic painCaution Severity: 5 of 5New weakness, dermatomal numbness, saddle symptoms, gait change, or bowel / bladder change should be treated as a new diagnostic event rather than automatically attributed to existing MPS."
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic pain with infectious, bleeding, or acute abdominal / pelvic featuresCaution Severity: 3 of 5These presentations need gynecologic, urologic, or emergency assessment before the pain is reduced to a pelvic myofascial explanation."
+    },
+    {
+      "kind": "p",
+      "text": "No meaningful improvement after an appropriate trial of MPS treatmentCaution Severity: 3 of 5Lack of progress should prompt diagnostic reconsideration. It may reflect an incorrect diagnosis, an incomplete mixed diagnosis, or an untreated driver rather than a simple “treatment failure.”"
+    },
+    {
+      "kind": "h",
+      "text": "Navigating Mixed Diagnoses",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When diagnoses overlap, management also overlaps. The clinician’s task is to decide what needs urgent exclusion, what is most likely driving the pain, and what can be treated in parallel."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diff-diag-treatment.jpg",
+      "alt": "Diagnostic Triage Algorithm"
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic Triage Algorithm Decision Flowchart"
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Triage Approach",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When MPS is suspected, the first job is not to prove trigger points at all costs — it is to triage the presentation safely and decide whether the pain is more likely structural, inflammatory, neurological, visceral, myofascial, or mixed."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Characterize pain quality, distribution, irritability, and behavior",
+        "Screen for regional red flags before relying on a myofascial explanation",
+        "Use regional provocative testing to identify whether structural pathology is plausible",
+        "Palpate for taut bands, tenderness, and familiar pain reproduction where relevant",
+        "Order imaging when red flags, trauma, progressive deficit, or a structural intervention pathway make it appropriate",
+        "Reassess the working diagnosis if treatment response does not fit the model"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When MPS Coexists with Structural Pathology",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain and structural pathology frequently coexist. The question is often not “which one is it?” but “how much is each one contributing, and what needs treatment first?”"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A rotator cuff lesion may coexist with infraspinatus or subscapularis trigger points",
+        "Disc-related lumbar pain may coexist with paraspinal and gluteal trigger points",
+        "Treating only the structural finding may leave an important pain generator active",
+        "Treating only the myofascial layer may lead to relapse if the structural driver remains unaddressed",
+        "Mixed presentations require clear communication so the patient understands why more than one treatment layer may be needed"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Imaging Interpretation in Context",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Imaging is useful when the question being asked is appropriate. The problem is not imaging itself — it is using imaging as though it were a complete explanation of pain behavior."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Some structural findings are common even in people without pain",
+        "Imaging must be matched to symptoms, examination, and progression over time",
+        "A normal scan does not rule out myofascial pain",
+        "An abnormal scan does not automatically explain the whole pain pattern",
+        "Imaging reports should be interpreted in a way that helps rather than frightens the patient"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interdisciplinary Coordination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Complex regional pain often needs the right clinician more than one perfect label. Some presentations need musculoskeletal care first; others need rheumatology, neurology, gynecology, urology, orthopedics, or emergency evaluation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Physiotherapy is often first-line when a musculoskeletal pattern is dominant",
+        "Rheumatology may be needed when inflammatory disease is plausible",
+        "Gynecology or urology may be central in pelvic pain patterns",
+        "Neurology may be needed for headache, radicular, or cord-related concerns",
+        "Orthopedics may be relevant when structural injury or progressive mechanical failure is present",
+        "Patients benefit when the MPS component is documented clearly even if another diagnosis is also confirmed"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic Pitfalls to AvoidDo not assume every imaging abnormality explains pain, and do not assume every normal scan proves the pain is only myofascial. The differential diagnosis is built by combining history, examination, red-flag screening, and response to treatment over time."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MPS is one important item in the differential diagnosis of regional pain, but it should not be treated as the default answer to every unexplained musculoskeletal complaint.",
+        "Structural pathology and MPS often coexist. Good diagnosis requires attention to both rather than a forced either-or choice.",
+        "Regional provocative tests, red-flag screening, palpation findings, symptom behavior, and — when appropriate — imaging all contribute to the diagnostic picture.",
+        "Imaging should be interpreted in clinical context. It is useful, but it is not the whole diagnosis.",
+        "Persistent non-response to appropriate MPS care is often a diagnostic clue that should trigger reassessment rather than repetition of the same plan."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Biosensors (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Ultrasonographic and Electromyographic Evaluation of the Effects of Deep Versus Superficial Dry Needling on Myofascial Trigger Points in Patients with Neck Pain: A Triple-Blind Randomized Clinical TrialRandomized trial · Biosensors",
+        "2024Pictorial Essay on Ultrasound and Magnetic Resonance Imaging of Paraspinal Muscles for Myofascial Pain SyndromeReview · Life",
+        "2026Diagnostic Utility of Surface Electromyography for Identifying Muscles Affected by Myofascial Trigger Points: A Scoping ReviewReview · Biomedicines",
+        "2026Unveiling dysfunction of the innervation zone in myofascial pain syndrome: high-density surface electromyography evidence of muscle activation heterogeneityClinical study · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/differential-diagnosis/"
+}

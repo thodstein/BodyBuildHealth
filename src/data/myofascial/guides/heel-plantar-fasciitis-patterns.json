@@ -1,0 +1,569 @@
+{
+  "id": "heel-plantar-fasciitis-patterns",
+  "slug": "heel-plantar-fasciitis-patterns",
+  "title": "Heel Pain & Plantar Fasciitis Mimics — Myofascial Trigger Points",
+  "summary": "When stubborn bottom-of-foot pain may not be the fascia alone — how the gastrocnemius, soleus, and small foot muscles can refer pain to the heel",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Myofascial Heel Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/heel-pain-overview.jpg",
+      "alt": "Heel Pain & Plantar Fasciitis Mimics"
+    },
+    {
+      "kind": "p",
+      "text": "Heel Pain & Plantar Fasciitis Mimics Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Plantar fasciitis is the most commonly diagnosed cause of heel pain, affecting roughly a tenth of the general population over a lifetime. Standard treatment — stretching, orthotics, night splints, and corticosteroid injections — leads to resolution in the majority of patients within 12 months, with a substantial proportion improving regardless of specific management strategy. But what about the meaningful subset who fail to improve? An emerging body of evidence points to myofascial trigger points in the calf muscles and intrinsic foot muscles as important unrecognized pain generators in treatment-resistant heel pain."
+    },
+    {
+      "kind": "p",
+      "text": "The soleus, gastrocnemius, quadratus plantae, and flexor digitorum brevis can refer pain to the heel and sole of the foot in patterns that are hard to tell apart from plantar fasciitis by pain location alone. Clinical examination often finds myofascial trigger points in the soleus and surrounding muscles in patients with stubborn plantar heel pain, and targeted treatment of them may help when fascial therapy alone has not."
+    },
+    {
+      "kind": "p",
+      "text": "A meaningful proportion of patients with treatment-resistant plantar fasciitis have soleus trigger points contributing to their pain — a treatable condition that often responds well to targeted intervention."
+    },
+    {
+      "kind": "p",
+      "text": "The distinction between fascial and myofascial heel pain is more than academic — it determines the treatment approach. True plantar fasciitis responds to fascial stretching, orthotics, and load modification. Myofascial heel pain responds to trigger point release in the calf and intrinsic foot muscles, eccentric calf strengthening, and addressing perpetuating factors like footwear and gait mechanics. When both sources are present, both must be addressed for complete resolution."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Dorsiflexing the great toe tensions the plantar fascia via the windlass mechanism, so familiar heel pain on this test points to the fascia. The test misses many cases: standing, 7 of 22 people with plantar fasciitis tested positive [1]. Trigger points in the calf (soleus, gastrocnemius) and sole (quadratus plantae) are judged on their own findings: pressure that reproduces the familiar pain."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGastrocnemiusGastrocnemius 1 trigger point mappedSoleusSoleus 3 trigger points mappedQuadratus PlantaeQuadratus Plantae 1 trigger point mappedAbductor HallucisAbductor Hallucis 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Before attributing heel pain to a myofascial source, always screen for the following red flags indicating potentially serious underlying pathology requiring urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Calcaneal Stress FractureUrgent Severity: 4 of 5Heel pain that worsens with weight-bearing and does not improve with rest, particularly in runners, military recruits, or patients with osteoporosis, requires imaging to exclude calcaneal stress fracture. A positive calcaneal squeeze test (pain with medial-lateral compression of the calcaneus) is suggestive."
+    },
+    {
+      "kind": "p",
+      "text": "Peripheral NeuropathyInvestigate Severity: 3 of 5Burning, tingling, or numbness in the heel or sole of the foot — particularly in patients with diabetes, alcohol use disorder, or chemotherapy history — suggests peripheral neuropathy rather than myofascial or fascial pathology. Nerve conduction studies may be indicated."
+    },
+    {
+      "kind": "p",
+      "text": "Tarsal Tunnel SyndromeInvestigate Severity: 3 of 5Burning pain, tingling, and numbness along the medial heel and sole of the foot with a positive Tinel sign behind the medial malleolus suggests compression of the posterior tibial nerve in the tarsal tunnel. This requires electrodiagnostic evaluation and potentially surgical decompression."
+    },
+    {
+      "kind": "p",
+      "text": "Deep Vein ThrombosisEmergency Severity: 5 of 5Unilateral calf pain and swelling, particularly after prolonged immobility, surgery, or in patients with known risk factors, requires urgent evaluation for deep vein thrombosis. A swollen, tender calf should not be attributed to trigger points without excluding DVT first."
+    },
+    {
+      "kind": "p",
+      "text": "Compartment SyndromeEmergency Severity: 5 of 5Severe, progressive calf pain that worsens with passive toe dorsiflexion, particularly after trauma or excessive exercise, suggests acute compartment syndrome — a surgical emergency requiring fasciotomy within 6 hours to prevent permanent muscle damage."
+    },
+    {
+      "kind": "p",
+      "text": "Achilles Tendon RuptureEmergency Severity: 5 of 5Sudden onset of severe posterior ankle pain with a palpable gap in the Achilles tendon and inability to perform a single-leg heel raise suggests Achilles rupture requiring urgent orthopedic evaluation. A positive Thompson test (no plantar flexion when the calf is squeezed) confirms the diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Worth checkingIn treatment-resistant heel painA substantial proportion of patients with recalcitrant heel pain have soleus trigger points as an unrecognized contributor to their pain"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Key Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The heel and sole of the foot receive referred pain from multiple muscles in the posterior leg compartment and the intrinsic foot muscles. Understanding which muscles refer to which specific location is essential for identifying the true pain generator when standard plantar fasciitis treatment fails."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "GastrocnemiusThe gastrocnemius is the large, superficial calf muscle with two heads originating from the posterior femoral condyles. Trigger points in the medial head refer pain directly to the medial longitudinal arch of the foot and the instep, while lateral head TrPs refer to the posterior knee and lateral calf. The medial gastrocnemius is one of the most common myofascial mimics of plantar fasciitis, producing pain in the sole of the foot that is frequently attributed to the plantar fascia itself.Medial arch of foot, instep, and posterior knee",
+        "SoleusThe soleus lies deep to the gastrocnemius and is a powerful plantar flexor active during standing and walking. Trigger points in the soleus refer pain to the posterior heel, Achilles tendon region, and plantar surface of the heel — the exact location attributed to plantar fasciitis. Soleus trigger points are widely described in the myofascial pain literature as a frequent contributor to heel pain that mimics or coexists with plantar fasciitis, particularly in patients who do not respond to standard fascial treatment.Posterior heel, Achilles region, and plantar heel surface",
+        "Quadratus Plantae (Flexor Accessorius)A small intrinsic foot muscle that originates from the calcaneus and inserts into the flexor digitorum longus tendons. Trigger points in the quadratus plantae have been described as referring pain to the plantar heel, close to where classic plantar fasciitis hurts. Because this muscle lies deep in the sole of the foot, it is hard to examine directly, and heel pain should not be pinned on it from tenderness alone. It is one possible contributor when heel pain persists despite fascial stretching and orthotics.Plantar heel near the calcaneal insertion — overlaps the plantar fasciitis site",
+        "Abductor HallucisThe abductor hallucis runs along the medial border of the foot from the calcaneus to the great toe. Trigger points refer pain to the medial heel and medial midfoot, overlapping with the pattern of plantar fasciitis and posterior tibial tendon dysfunction. Abductor hallucis TrPs are commonly activated by pronated foot mechanics, prolonged barefoot walking on hard surfaces, and inadequate arch support.Medial heel and medial midfoot pain",
+        "Tibialis PosteriorThe tibialis posterior is the deepest muscle in the posterior leg compartment and the primary dynamic support for the medial longitudinal arch. Trigger points refer pain to the Achilles tendon region, posterior heel, and sole of the foot. Tibialis posterior TrPs can also contribute to medial ankle pain mimicking posterior tibial tendinopathy. This muscle is particularly vulnerable to overload in patients with flat feet, posterior tibial tendon insufficiency, and excessive pronation.Achilles region, posterior and plantar heel, and sole of foot",
+        "Flexor Digitorum LongusThe flexor digitorum longus runs from the posterior tibia through the tarsal tunnel to the distal phalanges of the lesser toes. Trigger points refer pain to the metatarsal region of the forefoot and the plantar surface of the toes. In the context of heel pain presentations, FDL TrPs contribute to a broader pattern of plantar foot pain that extends beyond the classic heel-only distribution of plantar fasciitis, suggesting a myofascial rather than fascial etiology.Plantar forefoot, metatarsal heads, and plantar toes",
+        "Flexor Hallucis LongusThe flexor hallucis longus originates from the posterior fibula and crosses behind the medial malleolus to insert at the great toe. Trigger points refer pain to the plantar surface of the great toe and first metatarsal head, with potential extension to the medial heel. FHL TrPs are commonly activated by push-off activities (running, jumping, ballet) and can contribute to medial heel pain that is attributed to plantar fasciitis.Plantar great toe, first metatarsal head, and medial heel",
+        "Flexor Digitorum BrevisAn intrinsic foot muscle originating from the medial calcaneal tuberosity — the same bony attachment as the plantar fascia. Trigger points in the flexor digitorum brevis refer pain directly to the plantar heel and midfoot, in a pattern identical to plantar fasciitis. Because this muscle shares the calcaneal origin with the plantar fascia, distinguishing between fascial and muscular pain at this location requires careful palpation of the muscle belly rather than the insertion alone.Plantar heel and midfoot — identical to plantar fasciitis"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/foot-muscles-anatomy-poster.jpg",
+      "alt": "Poster “FOOT MUSCLES”: 3D anatomy with the muscles in colour and their names: flexor digitorum brevis, abductor hallucis, abductor digiti minimi, quadratus plantae, flexor hallucis brevis, adductor hallucis, plantar interossei."
+    },
+    {
+      "kind": "h",
+      "text": "Foot Muscles Anatomy: The Sole, Layer by Layer",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The sole of the right foot: the surface on the left, the deeper layers on the right. They help to hold up the arch."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Flexor digitorum brevisSee flexor digitorum brevis",
+        "Abductor hallucisSee abductor hallucis",
+        "Abductor digiti minimiSee abductor digiti minimi",
+        "Quadratus plantaeSee quadratus plantae",
+        "Flexor hallucis brevisSee flexor hallucis brevis",
+        "Adductor hallucisSee adductor hallucis",
+        "Plantar interossei"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thorn-in-foot.avif",
+      "alt": "A barefoot peasant picks something out of his foot, with his dog beside him."
+    },
+    {
+      "kind": "p",
+      "text": "A barefoot peasant picks something out of his foot, with his dog beside him. Not every pain in the sole comes from the muscle.Jan Miel. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Heel & Plantar Pain Generators",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SoleusThe most common myofascial mimic of plantar fasciitis — refers pain to the posterior and plantar heel, often missed because the source is in the calf.",
+        "GastrocnemiusSuperficial calf muscle referring pain to the medial arch and instep — extends the pain zone beyond the classic heel-only pattern of fasciitis.",
+        "Quadratus PlantaeDeep intrinsic foot muscle described as referring pain near the heel — location alone cannot tell it apart from plantar fasciitis.",
+        "Tibialis PosteriorDeep posterior leg muscle referring pain to the Achilles region, heel, and arch — creates a broad pattern overlapping both fasciitis and tendinopathy."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/foot-pain-chart.jpg",
+      "alt": "Poster “FOOT PAIN”: 3D figure with red areas where it hurts, and the muscles beside each place. Big toe: flexor hallucis longus, tibialis anterior. Little toe side: abductor digiti minimi, flexor digitorum longus. Ball of the foot: flexor digitorum brevis, flexor digitorum longus. Arch: tibialis posterior, gastrocnemius. Heel: soleus, quadratus plantae."
+    },
+    {
+      "kind": "h",
+      "text": "Where It Hurts and Which Muscles It May Be",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Big toeFlexor hallucis longus, Tibialis anterior",
+        "Little toe sideAbductor digiti minimi, Flexor digitorum longus",
+        "Ball of the footFlexor digitorum brevis, Flexor digitorum longus",
+        "ArchTibialis posterior, Gastrocnemius",
+        "HeelSoleus, Quadratus plantae"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Other causes exist."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The referral patterns of the calf and intrinsic foot muscles create a complex overlap with plantar fasciitis pain. The key diagnostic principle is that myofascial heel pain is reproduced by palpating trigger points in the muscle bellies (in the calf or sole of the foot), not at the fascial insertion on the calcaneus."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SoleusRefers pain to the posterior and plantar surface of the heel, and along the Achilles tendon. The soleus referral to the plantar heel is virtually indistinguishable from plantar fasciitis based on pain location alone. The key differentiator is that soleus TrP pain is reproduced by deep palpation of the soleus muscle belly in the mid-calf, not by palpating the plantar fascia at the calcaneal insertion.",
+        "Gastrocnemius (Medial Head)Refers pain to the instep and medial longitudinal arch of the foot, the posterior knee, and the posterior calf. The arch referral pattern is important because it extends the pain zone beyond the heel to the midfoot — a distribution not typical of isolated plantar fasciitis. When patients report arch pain in addition to heel pain, gastrocnemius TrPs should be suspected.",
+        "Quadratus PlantaeDescribed as referring pain to the plantar heel near the calcaneal tuberosity — close to the site of pain in classic plantar fasciitis, so location alone cannot tell the two apart. If heel pain persists despite adequate fascial stretching, night splinting, and orthotics, the deep foot muscles are one possible unaddressed source worth assessing.",
+        "Tibialis PosteriorRefers pain to the Achilles tendon region, posterior heel, plantar midfoot, and sole of the foot. The broad distribution of tibialis posterior referral — encompassing the Achilles, heel, and arch — creates a pain pattern that overlaps with both plantar fasciitis and Achilles tendinopathy. Tibialis posterior TrPs should be suspected when heel pain is accompanied by medial ankle soreness.",
+        "Abductor HallucisRefers pain to the medial heel and medial midfoot, with potential extension to the medial malleolus region. This pattern overlaps with the medial component of plantar fasciitis and can mimic tarsal tunnel syndrome when the medial ankle is involved. Abductor hallucis TrPs are palpated along the medial border of the foot."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The following tests can help identify myofascial trigger point contributors to heel pain and differentiate them from true plantar fasciitis. The hallmark of myofascial heel pain is reproduction of the heel symptoms by palpating trigger points in the calf muscles — demonstrating that the pain source is proximal, not at the foot."
+    },
+    {
+      "kind": "h",
+      "text": "Soleus Deep Palpation Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with the ankle in a relaxed position (knee bent to relax the gastrocnemius). Palpate the mid-calf region deep to the gastrocnemius, pressing firmly into the soleus muscle belly. Search for taut bands and exquisitely tender nodules. Sustain pressure for 10-15 seconds on any tender point. A positive finding is reproduction of the familiar heel or plantar foot pain from a trigger point located in the calf — far from the foot itself.PositiveReproduction of heel or plantar pain from soleus palpation in the calf"
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius Squeeze Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with the leg extended and ankle relaxed. Squeeze the medial head of the gastrocnemius firmly between the thumb and fingers, systematically moving from the knee to mid-calf. A positive finding is reproduction of arch or instep pain when compressing trigger points in the medial gastrocnemius — demonstrating that the foot pain originates from the calf muscle, not the plantar fascia.PositiveReproduction of arch or instep pain from medial gastrocnemius compression"
+    },
+    {
+      "kind": "h",
+      "text": "Plantar Intrinsic Muscle Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePress firmly into the sole of the foot using the thumb, exploring the quadratus plantae (deep central sole), abductor hallucis (medial border), and flexor digitorum brevis (central heel to midfoot). Compare the quality of tenderness: plantar fasciitis produces maximal tenderness at the calcaneal insertion with the fascia on stretch, while intrinsic muscle TrPs produce tenderness in the muscle belly itself that may increase with direct compression and decrease with muscle stretch.PositiveMuscle belly tenderness that differs from fascial insertion tenderness on stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Windlass Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient stands and the examiner dorsiflexes the great toe, tensioning the plantar fascia via the windlass mechanism. Pain at the heel insertion supports plantar fasciitis. A negative test does not rule it out: in one study, 7 of 22 people with plantar fasciitis tested positive standing, and 3 of 22 with no weight on the foot [1].PositiveFamiliar heel pain when the great toe is bent upward"
+    },
+    {
+      "kind": "h",
+      "text": "First-Step Pain Characterization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueClassic plantar fasciitis produces intense pain with the first steps in the morning that gradually improves over 10-15 minutes as the fascia warms and stretches. Myofascial heel pain may also worsen with initial weight-bearing but tends to have a different temporal pattern: the pain either does not follow the classic first-step improvement or worsens throughout the day with prolonged standing, unlike fasciitis which tends to reach a plateau.PositiveHeel pain that worsens with activity rather than improving after initial steps"
+    },
+    {
+      "kind": "p",
+      "text": "Important:Myofascial assessment complements but does not replace evaluation for other causes of heel pain. Calcaneal stress fracture, tarsal tunnel syndrome, and peripheral neuropathy can all present with heel pain and require specific diagnostic evaluation. Seek professional assessment if symptoms are severe, progressive, or accompanied by numbness, tingling, or swelling."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment of myofascial heel pain focuses on releasing trigger points in the calf muscles and intrinsic foot muscles, followed by eccentric calf strengthening and gradual return to weight-bearing activities. The key insight is that treating calf tightness often improves the heel pain — a concept counterintuitive to patients accustomed to treating the foot itself."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/heel-pain-treatment.jpg",
+      "alt": "Treatment Pathways"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Pathways Mechanism Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Calf stretching — sustained wall stretch with the knee straight (gastrocnemius) and bent (soleus), hold 30 seconds, 3 repetitions each, 3 times daily",
+        "Tennis ball or frozen water bottle rolling under the sole of the foot — 5 minutes of slow, sustained pressure targeting the muscle bellies, not just the fascia",
+        "Self-release of the soleus using a foam roller or lacrosse ball — sit with the calf on the roller, cross the opposite leg on top for added pressure, roll slowly",
+        "Night splint or Strassburg sock to maintain ankle dorsiflexion during sleep — stretches both the calf muscles and plantar structures",
+        "Evaluate footwear — transition from flat shoes or flip-flops to shoes with moderate heel elevation and arch support to reduce calf and plantar muscle loading"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep tissue release of the soleus and gastrocnemius trigger points — ischemic compression with pressure for 15-30 seconds per TrP, up to five times",
+        "Plantar intrinsic muscle release — sustained pressure to the quadratus plantae, abductor hallucis, and flexor digitorum brevis through the sole of the foot",
+        "Myofascial release of the posterior fascial chain from the calf through the plantar fascia to the toe flexors",
+        "Ankle and subtalar joint mobilization when restricted dorsiflexion contributes to calf overload",
+        "Instrument-assisted soft tissue mobilization (IASTM) along the Achilles tendon, plantar fascia, and intrinsic foot muscles"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of the soleus trigger points — supported by emerging evidence as an effective interventional option for myofascial heel pain, with many patients reporting meaningful symptom relief",
+        "Dry needling of the gastrocnemius and tibialis posterior TrPs for comprehensive posterior chain treatment",
+        "Trigger point injection with local anesthetic into accessible calf and intrinsic foot muscle TrPs",
+        "Extracorporeal shockwave therapy (ESWT) — evidence supports efficacy for both plantar fasciitis and myofascial trigger points in the calf and plantar muscles"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Eccentric calf strengthening — Alfredson protocol (heel drops off a step) for both straight-knee (gastrocnemius) and bent-knee (soleus) positions",
+        "Intrinsic foot muscle strengthening — towel curls, marble pickups, and short foot exercise to restore dynamic arch support",
+        "Progressive weight-bearing activity — graduated walking program with appropriate footwear, increasing duration by 10 to 20% per week",
+        "Balance and proprioceptive training on unstable surfaces to improve ankle stability and reduce compensatory muscle overload",
+        "Gait analysis and correction of overpronation, overstriding, or forefoot strike patterns that perpetuate calf and plantar muscle overload"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Heel Pain Self-Care ProtocolStretch the calf muscles 3 times daily — straight-knee wall stretch for gastrocnemius, bent-knee for soleus, hold 30 seconds eachRoll the sole of the foot on a tennis ball or frozen water bottle for 5 minutes — focus on muscle bellies, not just the fascial insertionSelf-release the soleus — sit with a lacrosse ball under the mid-calf, cross the opposite leg for pressure, press 15-30 seconds per spot, up to five timesWear supportive shoes with moderate heel elevation — avoid flat shoes, flip-flops, and going barefoot on hard surfacesIf it feels good, try brief moist heat on the calf before stretching"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The soleus is widely considered the most common myofascial mimic of plantar fasciitis, referring pain directly to the plantar and posterior heel. A meaningful proportion of patients diagnosed with plantar fasciitis who fail standard treatment have unrecognized soleus trigger points contributing to their pain.",
+        "The quadratus plantae — a small, deep intrinsic foot muscle — has been described as referring pain near the heel site attributed to plantar fasciitis. It is rarely examined in standard evaluations, so it may be overlooked, though tenderness alone does not show it is the source.",
+        "A positive Windlass test supports plantar fasciitis. A negative one does not point to muscle: in the study that measured it, most people with plantar fasciitis tested negative.",
+        "When heel pain does not improve with standard plantar fasciitis treatment (stretching, orthotics, night splints), the calf muscles should be the next evaluation target. Palpating the soleus and gastrocnemius for trigger points that reproduce the heel pain is the key diagnostic step.",
+        "Treatment should address the entire posterior chain — calf muscles, Achilles complex, and plantar intrinsic muscles — rather than focusing solely on the plantar fascia. Eccentric calf strengthening combined with trigger point release is a reasonable long-term approach.",
+        "Always screen for red flags before attributing heel pain to a myofascial source — calcaneal stress fracture, peripheral neuropathy, tarsal tunnel syndrome, DVT, and Achilles rupture all require specific evaluation and management."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Plantar Fasciitis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises address the calf tightness and intrinsic foot weakness that perpetuate plantar heel pain — calf stretching on a slant reduces morning tensile load on the fascia, while toe yoga and towel scrunches restore the small-muscle control that offloads the plantar structures. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/toe-yoga-174fbe22fa0f.jpg",
+      "alt": "Toe yoga"
+    },
+    {
+      "kind": "h",
+      "text": "Toe yoga",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "h",
+      "text": "Towel pull plantar fascia stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/towel-scrunches-6c2b71dc4d96.jpg",
+      "alt": "Towel scrunches"
+    },
+    {
+      "kind": "h",
+      "text": "Towel scrunches",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/wall-slant-calf-stretch-f843dceebf75.jpg",
+      "alt": "Wall slant calf stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Wall slant calf stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "First-step morning pain improved by an extra 2.2 points on a 0–10 NPRS at 3 months (95% CI 1.6 to 2.8, p < 0.001; NNT = 1.76), and more patients stopped pain medication (p = 0.023); no participants were lost to follow-up.Multi-center randomized trialSource: Dunning J, Butts R, Henry N, Mourad F, Fernández-de-las-Peñas C et al. · PLOS ONE (2018) · 111 adults (58 EDN + rehab, 53 rehab)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "How biophysical modalities modulate tissue stiffness & pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Energy deliveryMechanical or photonic energy reaches the taut muscle zoneAcoustic pressure waves, laser photons, or thermal gradients transfer calibrated energy into target myofascial tissue.Dosimetry—energy flux, wavelength, and session interval—directly shapes clinical response.",
+        "2Microvascular shiftLocal blood flow and metabolic clearance increaseProposed microvascular effects include improved local perfusion and reduced nociceptor irritability in sensitized muscle regions.Patients often notice reduced morning stiffness before peak pain scores drop.",
+        "3NeuromodulationPeripheral nociceptor excitability declinesBiophysical stimulation dampens C-fiber firing and raises pressure pain thresholds in sensitized trigger points.Short-term analgesia is best used as a window for active movement.",
+        "4Load consolidationPairing with progressive exercise sustains functional gainsRandomized trials consistently show stronger medium-term durability when modalities complement graded strengthening.Passive modalities rarely resolve perpetuating weakness on their own."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 5 recent full-text peer-reviewed studies (31 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care8 / 31",
+        "Similar to comparator (no clear difference)19 / 31",
+        "Favors the comparator or unclear4 / 31"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Neurology (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses4 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Neurology (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWall slant calf stretch View steps & dosage",
+        "Play demoToe yoga View steps & dosage",
+        "Play demoShort foot exercise View steps & dosage",
+        "Play demoTowel scrunches View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "5 recent full-text studies · 31 comparisons (8 favored active care · 19 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 1–3 months · Immediate · 6+ months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024The effectiveness of dry needling for plantar fasciitis: a systematic review and meta-analysisSystematic review · Frontiers in Neurology",
+        "2017Effectiveness of trigger point dry needling for plantar heel pain: a meta-analysis of seven randomized controlled trialsMeta-analysis · Journal of Pain Research",
+        "2026Comparison of laser therapy and extracorporeal shock wave therapy in the treatment of patients with plantar fasciitis: a systematic review and meta-analysis of prospective studiesMeta-analysis · Lasers in Medical Science",
+        "2025The efficacy of ultrasound for plantar fasciitis, a systematic review and meta-analysisMeta-analysis · Annals of Medicine"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1De Garceau D et al. The association between diagnosis of plantar fasciitis and Windlass test results. Foot Ankle Int. 2003."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/heel-plantar-fasciitis-patterns/"
+}

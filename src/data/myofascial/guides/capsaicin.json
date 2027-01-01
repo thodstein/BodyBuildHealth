@@ -1,0 +1,471 @@
+{
+  "id": "capsaicin",
+  "slug": "capsaicin",
+  "title": "Capsaicin Topical Analgesic",
+  "summary": "A naturally derived TRPV1 agonist used as a topical option for localized pain, including selected myofascial pain presentations",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Capsaicin?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Capsaicin (8-methyl-N-vanillyl-6-nonenamide) is the compound responsible for the characteristic heat of chili peppers in the Capsicum genus. It has a long history of traditional use for pain and is now understood through modern receptor pharmacology as a topical TRPV1 agonist."
+    },
+    {
+      "kind": "p",
+      "text": "When applied topically, capsaicin activates TRPV1 receptors on nociceptive fibers. Initial application often causes burning and local irritation, but repeated exposure can reduce peripheral pain signaling through nociceptor desensitization and defunctionalization. This delayed mechanism helps explain why low-concentration capsaicin is not an instant-relief treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Capsaicin works by strongly activating pain-sensitive fibers first, then reducing their ability to keep signaling over time."
+    },
+    {
+      "kind": "p",
+      "text": "Capsaicin is available in over-the-counter creams, low-concentration patches, and a prescription 8% patch applied in clinic. It is most relevant for localized pain states, including selected focal myofascial pain presentations where a topical option is desirable."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction: Unlike local anesthetics that temporarily block broad sensory transmission, capsaicin works through selective nociceptor desensitization. That is why it may reduce pain without producing the same degree of numbness."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects & Precautions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Application Warning"
+    },
+    {
+      "kind": "p",
+      "text": "Do not apply capsaicin to broken, irritated, or sunburned skin. Avoid contact with eyes, mucous membranes, and open wounds. Avoid applying direct heat over treated areas. Wear disposable gloves during application; wash hands thoroughly with soap and water after applying (or after disposing of gloves)."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Burning, Stinging, Warmth at Application SiteVery common Severity: 3 of 5The most common side effect. It is caused by initial TRPV1 activation and local nociceptor stimulation. Burning is often strongest during the first several applications and often becomes more tolerable with continued use, though not in every patient. This early burning is expected, but it does not prove that the medication will work."
+    },
+    {
+      "kind": "p",
+      "text": "Erythema (Redness) at Application SiteCommon Severity: 3 of 5Localized redness is common and usually reflects local vasodilation and neurogenic irritation rather than allergy. It typically improves after the product is removed or as adaptation occurs over time."
+    },
+    {
+      "kind": "p",
+      "text": "Coughing or Sneezing if Capsaicin is InhaledOccasional Severity: 3 of 5If capsaicin residue becomes airborne, inhalation can trigger coughing, sneezing, or airway irritation. This is more relevant with high-concentration clinical patches or sloppy handling of topical product. Good ventilation and careful handling help reduce the risk."
+    },
+    {
+      "kind": "p",
+      "text": "Accidental Mucous Membrane ExposureOccasional (user error) Severity: 3 of 5Accidental transfer to the eyes, nose, mouth, or genital area can cause intense burning because these surfaces are highly sensitive. Good hand hygiene and glove use are important practical precautions."
+    },
+    {
+      "kind": "p",
+      "text": "Allergic Contact DermatitisRare Severity: 3 of 5True allergy to capsaicin or another ingredient in the product is uncommon. Worsening rash, vesicles, marked pruritus, or dermatitis that does not follow the expected adaptation pattern should prompt discontinuation and reassessment."
+    },
+    {
+      "kind": "p",
+      "text": "Transient Blood Pressure Elevation (8% Patch)Uncommon (8% patch only) Severity: 3 of 5During high-concentration 8% patch application, some patients experience transient blood pressure elevation related to discomfort and sympathetic activation. Monitoring is part of standard in-clinic application protocols, especially in patients with cardiovascular risk."
+    },
+    {
+      "kind": "h",
+      "text": "Safety Profile",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Minimal Systemic Exposure at Standard Topical DosesTopical capsaicin has very low systemic absorption in standard outpatient use, so systemic toxicity and pharmacokinetic drug interactions are minimal.",
+        "Few Major Drug InteractionsBecause the medication acts locally, major systemic drug interactions are not usually a practical concern. The main issue is local compatibility and skin tolerance when combining it with other topicals.",
+        "Pregnancy and Breastfeeding Require Case-by-Case ReviewOlder FDA pregnancy categories are no longer used. Because systemic exposure is minimal, topical capsaicin may sometimes be considered when localized pain relief is needed, but pregnancy and breastfeeding decisions should be individualized with the treating clinician.",
+        "Do Not Use on Broken or Severely Irritated SkinApplication over open wounds, abrasions, sunburn, or active dermatitis can cause disproportionate irritation and should be avoided."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "8%High-concentration patchPrescription 8% capsaicin patch is used in clinic and may provide longer-lasting benefit in selected patients"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Capsaicin produces analgesia through a multi-step process involving initial nociceptor activation followed by reduced peripheral pain signaling over time. Understanding this helps explain why early burning is common and why repeated use matters."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/capsaicin-overview.jpg",
+      "alt": "Capsaicin"
+    },
+    {
+      "kind": "p",
+      "text": "Capsaicin Mechanism of Action on TRPV1 Receptors"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TRPV1 Receptor BindingCapsaicin is a selective agonist of the transient receptor potential vanilloid 1 (TRPV1) receptor, a non-selective cation channel expressed largely on nociceptive C-fibers and some A-delta fibers. TRPV1 is normally activated by noxious heat, acidic pH, and certain endogenous ligands. Capsaicin binds to TRPV1 and opens the channel, allowing calcium and sodium influx into the nociceptor terminal. This initial activation is the starting point for both the characteristic burning sensation and the later analgesic effect.",
+        "Initial Nociceptor Activation & Neuropeptide ReleaseUpon first application, capsaicin activates peripheral nociceptor terminals and can trigger release of neuropeptides such as substance P and calcitonin gene-related peptide (CGRP). This helps explain the early burning, warmth, erythema, and local neurogenic irritation that many patients notice during the first several applications. This early reaction is expected, but the intensity varies substantially between patients and formulations.",
+        "Progressive Reduction in Neurogenic SignalingWith repeated or prolonged exposure, capsaicin reduces the functional responsiveness of the local nociceptor terminal. Older explanations emphasized substance P depletion alone, but current understanding is broader: repeated TRPV1 activation appears to reduce neuropeptide signaling and weaken peripheral pain transmission over time. This is one reason analgesia usually develops gradually rather than immediately.",
+        "Nociceptor DefunctionalizationSustained TRPV1 activation can drive a state often described as nociceptor defunctionalization. Through repeated calcium influx and downstream intracellular changes, the peripheral nerve terminal becomes less able to generate and transmit pain signals normally. This is now considered a more complete explanation for capsaicin-mediated analgesia than substance P depletion alone.",
+        "Reversible Nerve Terminal RetractionHigh-concentration capsaicin exposure, especially with the 8% patch, has been associated with temporary reduction in epidermal nerve fiber density in the treated area. This reflects reversible retraction or loss of superficial nerve terminals rather than permanent destruction of the sensory neuron. Re-innervation generally occurs over subsequent weeks to months, which is one reason the treatment effect can last far longer than the application itself.",
+        "Reduction in Peripheral SensitizationBy reducing ongoing TRPV1-driven nociceptor activity and neuropeptide signaling, capsaicin may lessen peripheral sensitization in localized pain states. In myofascial pain, this is a plausible reason it may help selected focal trigger point regions or referred pain zones, though direct myofascial pain-specific evidence remains limited.",
+        "Selective Pain-Fiber DesensitizationCapsaicin primarily affects nociceptive fibers involved in burning, aching, and sensitized pain signaling. It does not act like a local anesthetic that blocks all sensation indiscriminately. This is why patients may experience pain relief without the same degree of numbness seen with topical anesthetics."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/liniment.avif",
+      "alt": "“Kills pain,” says the old poster for Sloan’s Liniment."
+    },
+    {
+      "kind": "p",
+      "text": "“Kills pain,” says the old poster for Sloan’s Liniment. The burn came from chili pepper, the same capsaicin as in today’s creams.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/chilli.avif",
+      "alt": "A chili pepper plant in an old watercolor."
+    },
+    {
+      "kind": "p",
+      "text": "A chili pepper plant in an old watercolor. Capsaicin, the substance that burns, is what goes into the creams.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Formulations & Dosing",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Low-Concentration OTC Creams",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Most Accessible"
+    },
+    {
+      "kind": "p",
+      "text": "Zostrix, Capzasin-P, Capsagel, generic store brands"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration0.025% – 0.075%Frequency3–4 times dailyOnsetOften 1–2 weeksDurationSustained with continued useApply a thin layer directly over the painful area 3 to 4 times daily. Many clinicians advise covering both the most tender region and the broader symptomatic zone when the pain pattern is well localized. Meaningful benefit usually requires consistent use over 1 to 2 weeks rather than sporadic application. The burning sensation often becomes less intense over the first several days, but the rate of adaptation varies."
+    },
+    {
+      "kind": "h",
+      "text": "OTC Patches (Low-Concentration)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Convenience"
+    },
+    {
+      "kind": "p",
+      "text": "Salonpas Hot Capsicum Patch, generic capsaicin patches"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration0.025% – 0.0375%FrequencyOften up to 8 hours per applicationOnsetOften 1–2 weeks of consistent useDurationSustained with continued useApply the patch directly over the painful area and leave in place according to product instructions, often for several hours. Low-concentration patches may be more convenient than repeated cream application for some patients, though adhesion and skin tolerance vary by body region and sweating level."
+    },
+    {
+      "kind": "h",
+      "text": "Prescription 8% Patch (Qutenza)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Prescription Only"
+    },
+    {
+      "kind": "p",
+      "text": "Qutenza (manufactured by Averitas Pharma / Grünenthal)"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration8% (179 mg capsaicin)FrequencySingle in-clinic applicationOnsetOften delayed over days to 2 weeksDurationCan last weeks to monthsApplied in a clinical setting by a healthcare professional. The treatment area is typically pre-treated with a topical anesthetic to reduce procedural discomfort. The 8% patch is then applied for a defined period and later removed, followed by cleansing of the area. This high-concentration approach is FDA-approved for selected neuropathic pain indications and is sometimes considered off-label in other focal pain conditions. Analgesia may last weeks to months in responders."
+    },
+    {
+      "kind": "h",
+      "text": "Compounded Formulations",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Customizable"
+    },
+    {
+      "kind": "p",
+      "text": "Available from compounding pharmacies by prescription"
+    },
+    {
+      "kind": "p",
+      "text": "Concentration0.1% – 2%+Frequency2–4 times daily (varies)OnsetVaries by concentration and formulationDurationSustained with continued useCompounding pharmacies can prepare capsaicin in a range of concentrations and vehicles not available commercially. Some preparations also combine capsaicin with other agents such as lidocaine, ketamine, gabapentin, or diclofenac. These products may be useful in selected cases, but quality, stability, and real-world tolerability vary by formulation and pharmacy."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Indirect Support — Stronger for broader localized musculoskeletal pain than for direct MPS trials"
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for topical capsaicin includes systematic reviews and randomized trials across neuropathic and musculoskeletal pain conditions. Support is generally stronger for broader localized pain states than for myofascial trigger points specifically."
+    },
+    {
+      "kind": "p",
+      "text": "The rationale for capsaicin in myofascial pain is mechanistically plausible because chronic trigger point pain often involves peripheral sensitization and nociceptor irritability. Even so, direct large randomized trials in MPS remain limited, so its use is reasonable and targeted but not definitively established."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mason et al. (2004) — Cochrane Systematic ReviewA systematic review of topical capsaicin for chronic pain found moderate support for efficacy in some musculoskeletal pain conditions. Reported benefit over placebo was modest, and trial quality was variable. The authors also noted that the characteristic burning sensation made true blinding difficult, complicating interpretation.",
+        "Derry et al. (2017) — Cochrane Review UpdateThis review found that low-concentration topical capsaicin can help some patients with chronic pain, though the overall evidence quality remained limited to moderate and effect sizes were not dramatic. High-concentration 8% patch data was stronger in selected neuropathic pain conditions than in broader musculoskeletal pain.",
+        "Anand & Bley (2011) — Topical Capsaicin for Pain ManagementA broad pharmacology and clinical review argued that nociceptor defunctionalization is a more complete explanation for capsaicin analgesia than substance P depletion alone. It also summarized supportive evidence across osteoarthritis, rheumatoid arthritis, and neuropathic pain populations.",
+        "Casanueva et al. (2013) — Capsaicin in FibromyalgiaIn 130 people with fibromyalgia, 0.075% capsaicin cream added to usual treatment for 6 weeks improved the myalgic score and the global self-rating (22.8% vs 5%) compared with usual treatment alone. There was no placebo cream, and the study did not test trigger points [1].",
+        "Broader musculoskeletal pain literatureAcross the broader topical capsaicin literature in localized musculoskeletal pain, several smaller trials and reviews have reported modest pain relief over placebo. The signal supports capsaicin as a reasonable topical option for some focal pain complaints, though effect sizes are not dramatic and the evidence base in this domain is heterogeneous.",
+        "Capsaicin 8% patch literature in neuropathic painThe published 8% capsaicin patch literature in selected peripheral neuropathic pain conditions supports its use in patients with peripheral sensitization features. The relevance to chronic myofascial pain is indirect rather than definitive, but the mechanistic overlap helps explain why some clinicians consider capsaicin in focal sensitized pain presentations."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Modest BenefitSeen in some localized pain conditions",
+        "1–2 Week OnsetOften requires consistent use",
+        "Localized UseBest suited to focal painful areas"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Common Early BurningExpected Adaptation PhaseMany patients experience early local burning that becomes more tolerable over time with continued use"
+    },
+    {
+      "kind": "h",
+      "text": "How to Use Effectively",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Identify the Target AreaLocate the painful area carefully. In focal myofascial pain, some clinicians advise applying capsaicin over the most tender area and, when practical, the broader symptomatic zone rather than a single pinpoint alone.",
+        "2Apply a Thin LayerUse a small amount and rub it in gently until absorbed. Thick application does not make the treatment work faster and usually only increases irritation risk.",
+        "3Wash Hands ImmediatelyAfter application, wash hands thoroughly with soap and water unless gloves were used and discarded. Avoid touching the eyes, nose, mouth, or other sensitive areas.",
+        "4Apply ConsistentlyWith low-concentration products, use often needs to be consistent for 1 to 2 weeks before judging benefit. Early burning is common and often decreases over several days, though this varies from person to person.",
+        "5Avoid Common MistakesDo not apply to broken, irritated, or sunburned skin. Avoid heat immediately over the treated area. Avoid tight occlusion unless specifically instructed, and be cautious around exercise or shower timing if those reliably intensify local burning.",
+        "6Combine with Broader CareCapsaicin often fits best inside a broader plan that may include stretching, exercise, manual therapy, and load modification. It is usually not the whole treatment."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Important:A common reason for failure is stopping very early because of initial burning. Patients should be warned about this in advance so that they can judge the treatment over time rather than by the first few applications."
+    },
+    {
+      "kind": "h",
+      "text": "Capsaicin vs Other Topicals",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Capsaicin",
+        "Lidocaine",
+        "Diclofenac",
+        "Menthol/Camphor",
+        "CBD Topical"
+      ],
+      "rows": [
+        [
+          "Primary Mechanism",
+          "TRPV1 agonism with progressive nociceptor desensitization / defunctionalization",
+          "Sodium channel blockade, reversible nerve conduction block",
+          "COX inhibition with reduced prostaglandin-mediated inflammation",
+          "Cooling/counterirritant sensory modulation",
+          "Multiple proposed pathways; evidence remains limited and heterogeneous"
+        ],
+        [
+          "Targets Peripheral Sensitization",
+          "Yes — one of its main theoretical strengths",
+          "Partially — mainly reduces signal transmission temporarily",
+          "Partially — more through inflammatory mechanisms",
+          "Not directly",
+          "Unclear — direct evidence is limited"
+        ],
+        [
+          "Onset of Action",
+          "Usually delayed; often 1–2 weeks with low-concentration repeated use",
+          "Often within minutes",
+          "Often over days with repeated use",
+          "Often within minutes",
+          "Variable and poorly standardized"
+        ],
+        [
+          "Duration of Effect",
+          "Can be sustained with continued use; longer with the 8% patch",
+          "Usually hours",
+          "Hours; requires repeated application",
+          "Minutes to hours",
+          "Variable"
+        ],
+        [
+          "Evidence Quality (Myofascial Pain Syndrome)",
+          "Limited to moderate indirect support — better for broader localized musculoskeletal pain than for direct MPS trials",
+          "Reasonable clinical use, but direct MPS-specific evidence is still limited",
+          "Stronger for osteoarthritis and inflammatory pain than for trigger point pain specifically",
+          "Limited rigorous evidence",
+          "Very limited direct evidence for myofascial pain"
+        ],
+        [
+          "Prescription Needed",
+          "No (OTC); yes for 8% Qutenza patch",
+          "Depends on strength and product",
+          "Depends on formulation and country",
+          "No (OTC)",
+          "Usually no, though regulation varies by jurisdiction"
+        ],
+        [
+          "Can Combine?",
+          "Sometimes — depends on skin tolerance and clinician guidance",
+          "Sometimes — often alternated rather than layered on the same area at once",
+          "Sometimes — mechanism is complementary",
+          "Use caution — may intensify local irritation",
+          "Likely compatible in many cases, but formulation evidence is limited"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Practical Tips",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use Gloves During ApplicationDisposable gloves can reduce accidental transfer to the eyes, face, or contact lenses. This is especially useful for higher-concentration products or for patients who repeatedly touch their face without noticing.",
+        "Avoid Applying Heat Over CapsaicinHeating pads, hot showers, saunas, or vigorous heating over the treated area can intensify the burning sensation. It is safer to avoid deliberate heat exposure for a period after application, especially early in treatment.",
+        "Consistency MattersLow-concentration capsaicin usually works best when applied consistently for at least 1 to 2 weeks. Sporadic use tends to preserve the early burning phase without giving enough time for later analgesic benefit to develop.",
+        "Protect Eyes and Contact LensesEven trace transfer to contact lenses or the eye can be very painful. Apply carefully, wash hands thoroughly, and consider inserting contact lenses before application rather than after.",
+        "Combine with Stretching and Self-Massage ThoughtfullyIn some patients, capsaicin may make stretching or self-massage easier to tolerate by reducing pain sensitivity over time. This combination can be reasonable, but it should not be so aggressive that it simply increases post-treatment irritation.",
+        "Allow Full Absorption Before DressingLet the cream absorb before putting on clothing, especially in areas where transfer is likely. Avoid tight occlusive coverings unless specifically instructed, because trapped heat and friction may intensify discomfort.",
+        "Start with the Lowest ConcentrationBeginning with a lower concentration often improves tolerability, especially in capsaicin-naive patients or those with sensitive skin. Some patients never need stronger formulations, while others may require escalation or a different strategy.",
+        "Track Your ProgressA simple pain diary can help separate early irritation from later therapeutic benefit. Track pain intensity, local burning, function, and tolerance over several weeks rather than judging the treatment by the first few applications."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Capsaicin is a naturally derived TRPV1 agonist that produces analgesia through progressive nociceptor desensitization and defunctionalization rather than through local anesthetic numbness.",
+        "OTC capsaicin creams are widely available and have minimal systemic absorption, making them a relatively low-risk topical option for localized pain.",
+        "Consistent use over at least 1 to 2 weeks is usually necessary before judging efficacy with low-concentration products.",
+        "The initial burning sensation is expected and often temporary. It is a common effect of the medication, not a guarantee that treatment will succeed.",
+        "Evidence supports capsaicin more strongly in broader localized musculoskeletal and neuropathic pain conditions than in direct myofascial trigger point trials.",
+        "Capsaicin is mechanistically distinct from NSAIDs, lidocaine, and counterirritants, which is one reason it can make sense as part of a multimodal topical strategy.",
+        "The prescription 8% patch offers a high-concentration in-clinic option with longer potential duration, but it is mainly established in selected neuropathic pain settings.",
+        "Capsaicin is often best used alongside stretching, manual therapy, exercise, and other efforts to address perpetuating factors rather than as a stand-alone solution.",
+        "Topical capsaicin has few systemic drug-interaction concerns because systemic absorption is minimal at standard topical doses."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "European Journal of Pain (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Structural and Functional Neuroimaging Findings in Fibromyalgia: A Systematic ReviewSystematic review · European Journal of Pain",
+        "2026The stress-fascia-pain axis in myofascial pain syndrome: a mechanistic integrative review and conceptual synthesisSystematic review · Frontiers in Pain Research",
+        "2024A nociceptive-nociplastic spectrum of myofascial orofacial pain: insights from neuronal ion channel studiesReview · Frontiers in Cellular Neuroscience",
+        "2018The Distinction of Hot Herbal Compress, Hot Compress, and Topical Diclofenac as Myofascial Pain Syndrome TreatmentRandomized trial · Journal of Evidence-Based Integrative Medicine"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Casanueva B et al. Short-term efficacy of topical capsaicin therapy in severely affected fibromyalgia patients. Rheumatol Int. 2013."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/capsaicin/"
+}

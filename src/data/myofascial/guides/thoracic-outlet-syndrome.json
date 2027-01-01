@@ -1,0 +1,409 @@
+{
+  "id": "thoracic-outlet-syndrome",
+  "slug": "thoracic-outlet-syndrome",
+  "title": "Thoracic Outlet Syndrome & Scalene / Pectoralis Minor Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing vascular and neurogenic thoracic outlet presentations from scalene, pectoralis minor, and related myofascial pain patterns",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Thoracic Outlet Syndrome & Myofascial Overlap",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Thoracic outlet syndrome (TOS) refers to a group of conditions involving compression or irritation of the neurovascular bundle as it passes from the neck into the arm. Neurogenic cases are by far the most common in general practice, while venous and arterial cases are less common but much more urgent."
+    },
+    {
+      "kind": "p",
+      "text": "A major clinical challenge is that many upper-quarter pain presentations look like TOS without being true structural thoracic outlet compression. Scalene, pectoralis minor, and related myofascial dysfunction can reproduce pain, paresthesia, heaviness, and fatigue patterns that overlap strongly with disputed neurogenic TOS."
+    },
+    {
+      "kind": "p",
+      "text": "The most important clinical question is often not “Is this TOS?” but “What combination of neurovascular, myofascial, cervical, and postural factors is creating this arm pattern?”"
+    },
+    {
+      "kind": "p",
+      "text": "The practical goal is not to force a yes/no TOS label too early, but to determine whether the presentation is primarily vascular, primarily neurological, primarily myofascial, or mixed. That distinction changes the urgency, workup, and treatment plan significantly."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Many patients with TOS-like symptoms have more than one compression or sensitization problem at once. Proximal irritation can coexist with distal entrapment, cervical referral, and myofascial trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Vascular or severe neurological presentations require urgent evaluation. The red flags below matter more than any myofascial explanation when they are present."
+    },
+    {
+      "kind": "p",
+      "text": "Unilateral Arm Edema and CyanosisEmergency Severity: 5 of 5Sudden swelling, heaviness, and discoloration of one arm raises concern for venous thoracic outlet syndrome or thrombosis and requires urgent vascular evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Absent Pulse With Pallor, Coldness, or Ischemic PainEmergency Severity: 5 of 5These features raise concern for arterial compromise and need emergent vascular assessment rather than routine musculoskeletal management."
+    },
+    {
+      "kind": "p",
+      "text": "Intrinsic Hand Muscle AtrophyUrgent Severity: 4 of 5Visible wasting of the hand muscles suggests a more advanced or alternative neurological process and warrants urgent specialist evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Horner's Syndrome or Possible Apical Chest PathologyUrgent Severity: 4 of 5Ptosis, miosis, or other signs suggesting sympathetic-chain involvement should broaden the differential immediately toward serious apical or neurological pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Hard Neurological SignsInvestigate Severity: 3 of 5Profound motor weakness, dense sensory loss, or a strongly dermatomal / myotomal pattern suggests cervical radiculopathy or another neurological lesion rather than simple myofascial referral."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic challengeBecause imaging and EMG may be normal in many nonvascular TOS-like presentations, the diagnosis often depends on careful pattern recognition, exclusion of competitors, and response to treatment over time."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Compression Sites",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The thoracic outlet is not a single space but several related anatomical regions where the brachial plexus and subclavian vessels may be stressed. Myofascial dysfunction may contribute to narrowing or traction at any of these sites without being the only explanation for symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DScalenesScalenes 3 trigger points mappedPectoralis MinorPectoralis Minor 3 trigger points mappedSubclaviusSubclavius 1 trigger point mappedTrapeziusTrapezius 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalene Group (Anterior, Middle, Posterior)The anterior and middle scalenes help form the interscalene region through which the brachial plexus and subclavian artery pass. When these muscles are shortened, overactive, or trigger-point-irritable, they may contribute to symptoms that resemble neurogenic thoracic outlet syndrome or cervical radicular pain. Their involvement is common, but they should not be treated as the sole explanation in every TOS-like presentation.Pain and altered sensation may spread into the neck, shoulder, medial scapular border, arm, radial forearm, or thumb–index region, depending on the pattern and the structures involved.",
+        "Pectoralis MinorThe pectoralis minor helps position the scapula and may contribute to neurovascular narrowing in the subcoracoid region when adaptively shortened. It is particularly relevant in protracted-shoulder postures and in patients whose symptoms worsen with arm elevation or prolonged forward shoulder posture.Pain is often felt in the anterior shoulder, upper chest, or along the ulnar side of the arm and forearm, sometimes overlapping with lower-trunk or ulnar-distribution complaints.",
+        "SubclaviusThe subclavius is a small stabilizer beneath the clavicle. Although it is less often the main clinical focus, local tension here may contribute to discomfort in the clavicular / costoclavicular region and can become relevant in patients with anterior shoulder-girdle compression complaints.Pain is usually felt under the clavicle and into the anterior shoulder, sometimes blending with upper-pectoral discomfort.",
+        "Upper TrapeziusThe upper trapezius does not directly form the thoracic outlet, but it often becomes involved secondarily through altered shoulder-girdle mechanics, protective elevation, or chronic overuse. In some patients it contributes to the overall traction or guarding pattern around the shoulder girdle.Posterolateral neck pain that may extend to the mastoid, temple, or angle of the jaw.",
+        "Levator ScapulaeLevator scapulae often becomes hyperactive when the body is trying to protect or reposition the shoulder girdle. It is a common source of neck-angle pain in patients with upper-quarter overload and may coexist with TOS-like symptoms without being the primary compression source itself.Pain at the superior medial scapular border and angle of the neck, sometimes extending into the posterior shoulder.",
+        "CoracobrachialisThe coracobrachialis can contribute to anterior shoulder and upper-arm pain and may complicate the regional picture in patients with pectoralis minor dysfunction or coracoid-region overload. It is usually a co-contributor rather than the main thoracic outlet driver.Anterior shoulder and upper-arm pain, sometimes extending toward the posterior arm or forearm in a less specific pattern."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Sites of Neurovascular Compression",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Interscalene RegionThe brachial plexus and subclavian artery pass between the scalenes and first rib; muscular and postural factors may influence this space.",
+        "Costoclavicular SpaceThe neurovascular bundle passes between the clavicle and first rib, where shoulder position and clavicular mechanics may matter.",
+        "Subcoracoid / Pectoralis Minor SpaceThe bundle may be stressed beneath pectoralis minor, especially with prolonged protraction or hyperabduction.",
+        "Double-Crush ConsiderationProximal irritation can make distal nerves less tolerant, which is why carpal or cubital tunnel symptoms may coexist with a TOS-like picture."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cervical-ribs.avif",
+      "alt": "Three-dimensional CT of the neck and upper chest seen from behind, with two extra ribs marked"
+    },
+    {
+      "kind": "p",
+      "text": "CT in three dimensions, seen from behind. The arrows point to an extra rib on each side of the last neck vertebra. A cervical rib can narrow the passage of the nerves and vessels of the arm.Nsiri et al., Cureus, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/arm-artery.avif",
+      "alt": "CT image of the arteries of the neck and arm in red over the bones in grey"
+    },
+    {
+      "kind": "p",
+      "text": "The artery of the arm on CT. The arrows mark the two places where the passage can be narrow: between the scalene muscles (scalene triangle) and between the collarbone and the first rib (costoclavicular space).Fujita & Hashimoto, Ann Vasc Dis, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Scalene and pectoralis minor trigger points can create referral patterns that look convincingly neurological. This is one reason upper-extremity symptoms are often more complex than a simple imaging label suggests."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalene GroupOften produces neck, medial-scapular, chest, arm, or radial-forearm pain that may resemble cervical radiculopathy or upper-plexus irritation. The pattern is clinically important but not specific enough to diagnose TOS by itself.",
+        "Pectoralis MinorCommonly creates anterior shoulder and chest discomfort with symptoms radiating down the ulnar side of the arm or into digits 4-5, especially when the shoulder remains chronically protracted.",
+        "SubclaviusUsually causes more focal clavicular or anterior-shoulder discomfort and may be mistaken for local joint or costoclavicular irritation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment & Provocation Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Provocation tests can be useful, but they have limited specificity. In practice, the most meaningful finding is reproduction of the patient’s familiar symptoms in a pattern that matches the history and differential diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Elevated Arm Stress Test (EAST / Roos Test)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueRaise the arms with elbows bent and repeatedly open and close the hands. This is a provocative endurance test, not a definitive diagnostic test. It is better used to reproduce the patient’s familiar pattern than to “prove TOS.”PositiveReproduction of the patient’s typical pain, heaviness, or paresthesia is more meaningful than fatigue alone. Simple tiredness is a common nonspecific response."
+    },
+    {
+      "kind": "h",
+      "text": "Adson's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueNeck extension, head turning, and breath hold are used while monitoring the upper limb. Historically this has been used to provoke scalene-related compression, but pulse changes alone are not reliable enough to diagnose TOS.PositiveThe most clinically meaningful finding is reproduction of familiar symptoms, not merely a change in pulse."
+    },
+    {
+      "kind": "h",
+      "text": "Wright's Test (Hyperabduction Test)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe arm is moved into hyperabduction to stress the subcoracoid region. This may be relevant when pectoralis minor compression is suspected.PositiveReproduction of familiar symptoms is more important than isolated pulse change, which is not sufficiently specific by itself."
+    },
+    {
+      "kind": "h",
+      "text": "Scalene Cramp / Shortening Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueActive neck positioning is used to shorten the scalenes and determine whether it reproduces the patient’s familiar arm, chest, or scapular pattern.PositiveReproduction of the patient’s familiar referred pain pattern suggests a meaningful myofascial contribution, though it still does not distinguish pure myofascial referral from true neurovascular compression on its own."
+    },
+    {
+      "kind": "p",
+      "text": "Important:No single provocation test confirms TOS. A useful diagnosis comes from the pattern as a whole: symptoms, provocative positions, neurological findings, vascular signs, myofascial contributors, and exclusion of better explanations."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For most nonvascular cases, the first-line approach is conservative and focuses on reducing compression load, improving shoulder-girdle mechanics, improving breathing and posture, and treating clearly relevant myofascial contributors."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ergonomic changes to reduce chronic shoulder protraction and depressed-girdle load",
+        "Diaphragmatic breathing when accessory-breathing overuse is clearly present",
+        "Gentle symptom-guided scalene and pectoralis minor stretching",
+        "Reducing prolonged overhead positions or carrying loads that clearly reproduce symptoms",
+        "Supportive sleep positioning to reduce sustained traction on the neck and shoulder girdle"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point treatment for scalenes, pectoralis minor, and related upper-quarter muscles when clearly relevant",
+        "First-rib and costoclavicular mobility work when supported by the exam",
+        "Myofascial release of the anterior neck and upper chest when tolerated",
+        "Scapulothoracic and shoulder-girdle mobility where movement restriction is part of the pattern",
+        "Nerve gliding exercises when clinically appropriate and not excessively provocative"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic or therapeutic muscle injections in selected specialized cases",
+        "Scalene or pectoralis minor procedures only when the diagnosis and indication are clear",
+        "Botulinum toxin only in selected refractory cases, not as a routine first step",
+        "Cervical epidural or spine-directed work only when concurrent cervical pathology is strongly supported",
+        "Surgical decompression reserved for appropriately evaluated refractory or clearly vascular cases"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep neck flexor training when cervical support is poor",
+        "Lower- and middle-trapezius strengthening for better scapular control",
+        "Serratus anterior activation when scapular positioning is clearly impaired",
+        "Postural re-education focused on reducing sustained shoulder-girdle strain",
+        "Progressive upper-quarter loading only within tolerable symptom ranges"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Management ProtocolReduce prolonged shoulder protraction and unsupported arm positionsUse diaphragmatic breathing when accessory-breathing overuse is obviousStretch scalenes and pectoralis minor gently rather than aggressivelyAvoid heavy shoulder-carried loads that clearly reproduce symptomsBuild scapular support and neck control gradually instead of forcing posture correction"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/laundry-bundle-1894.avif",
+      "alt": "A washerwoman carries a heavy bundle in one hand, with a younger woman behind her near a flight of steps."
+    },
+    {
+      "kind": "p",
+      "text": "A washerwoman carries a heavy bundle in one hand, with a younger woman behind her near a flight of steps. A load like this pulls on the shoulder.Auguste Louis Lepère, 1894. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Most thoracic outlet presentations are neurogenic rather than vascular, but true vascular cases are the ones that demand the greatest urgency.",
+        "Scalene and pectoralis minor dysfunction can strongly mimic or contribute to thoracic outlet symptoms, especially in posture-driven and myofascial presentations.",
+        "Provocation tests can support the picture, but no single test is diagnostic by itself.",
+        "Electrodiagnostic studies are often more useful for excluding competing diagnoses than for “proving” disputed neurogenic TOS.",
+        "A structured trial of conservative care is usually appropriate in nonvascular cases, especially when posture, breathing mechanics, and myofascial pain clearly contribute.",
+        "The presence of a cervical rib or anatomic variant does not confirm TOS unless the symptoms and exam fit the finding."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Thoracic Outlet Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises aim for easier breathing, gentle nerve and neck movement, and steady shoulder-blade control. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/brachial-plexus-nerve-glides-1fe8a28e8f9f.jpg",
+      "alt": "Brachial plexus nerve glides"
+    },
+    {
+      "kind": "h",
+      "text": "Brachial plexus nerve glides",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/first-rib-mobilization-with-strap-f0d9419a4710.jpg",
+      "alt": "First rib mobilization with strap"
+    },
+    {
+      "kind": "h",
+      "text": "First rib mobilization with strap",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pectoralis-corner-stretch-b3831231a4f6.jpg",
+      "alt": "Pectoralis corner stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis corner stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scalene-stretch-b108340dbed5.jpg",
+      "alt": "Scalene stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Scalene stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/deep-neck-flexor-activation-78b76bddb93a.jpg",
+      "alt": "Deep neck flexor activation"
+    },
+    {
+      "kind": "h",
+      "text": "Deep neck flexor activation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBrachial plexus nerve glides View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoPectoralis corner stretch View steps & dosage",
+        "Play demoScalene stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Comparative effects of low-level laser acupuncture and dry needling on clinical and functional outcomes in patients with chronic cervical myofascial pain syndrome: a randomized controlled trialRandomized trial · Lasers in Medical Science",
+        "2025Network meta-analysis of tuina or acupuncture in combination with adjunctive therapy for cervical spondylotic radiculopathyMeta-analysis · Frontiers in Neurology",
+        "2017Advances in the diagnosis and management of neck painReview · BMJ"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/thoracic-outlet-syndrome/"
+}

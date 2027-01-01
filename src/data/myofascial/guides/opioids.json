@@ -1,0 +1,505 @@
+{
+  "id": "opioids",
+  "slug": "opioids",
+  "title": "Opioids & Myofascial Pain",
+  "summary": "Why opioids are usually a poor fit for myofascial trigger point pain — the risks, what guidelines say, and what to try instead",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Overview: Opioids and myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/opioids-mechanism.jpg",
+      "alt": "Opioids"
+    },
+    {
+      "kind": "p",
+      "text": "Opioids Mechanism of Action Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Opioids — including morphine, oxycodone, hydrocodone, fentanyl, tramadol, and codeine — are powerful analgesic medications that bind to mu, kappa, and delta opioid receptors in the central nervous system. They activate descending pain inhibitory pathways and modulate the affective experience of pain. Opioids are highly effective for acute surgical pain, severe trauma, and cancer-related pain, and they remain indispensable medications in those specific clinical contexts."
+    },
+    {
+      "kind": "p",
+      "text": "However, for chronic myofascial pain, opioids are poorly matched to the problem. They do not resolve the mechanical overload, perpetuating factors, or proposed motor-endplate and local sensitization mechanisms linked to trigger points. Instead, they temporarily blunt pain signaling while functional limitations and risk of tolerance or dependence grow."
+    },
+    {
+      "kind": "p",
+      "text": "Opioids may mask myofascial pain without addressing the underlying trigger points, potentially delaying effective treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Major medical guidelines point the same way for chronic non-cancer pain. The CDC Clinical Practice Guideline (2022) prefers non-opioid therapies, the VA/DoD Clinical Practice Guideline (2022) recommends against starting long-term opioid therapy, and the American Academy of Pain Medicine (AAPM) and American Pain Society (APS) advise against opioids as first-line therapy."
+    },
+    {
+      "kind": "p",
+      "text": "Important:This page is for educational purposes. If you are currently taking opioids, do not stop them abruptly — see the tapering guidance section below and consult your prescribing physician."
+    },
+    {
+      "kind": "h",
+      "text": "Why Opioids Fail for Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "There are seven reasons why opioids are a poor fit for myofascial trigger point pain — and why they can work against recovery."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/opioids-why-fail.jpg",
+      "alt": "Why Opioids Fail for Trigger Points"
+    },
+    {
+      "kind": "p",
+      "text": "Why Opioids Fail for Trigger Points Mechanism Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Wrong Mechanism of ActionCritical Severity: 5 of 5Opioids act centrally on mu, kappa, and delta receptors in the brain and spinal cord to modulate descending pain pathways. They do not resolve the peripheral mechanical overload, perpetuating factors, or proposed motor-endplate and local sensitization mechanisms associated with myofascial pain. As a result, they dampen pain perception temporarily without improving underlying muscle tolerance or function."
+    },
+    {
+      "kind": "p",
+      "text": "Peripheral Drivers Remain UnchangedCritical Severity: 5 of 5In clinical practice, myofascial pain is closely tied to local muscle overload, altered movement patterns, and tender taut bands rather than a pain state that opioids resolve. Once each opioid dose wears off, the underlying mechanical and sensitization drivers persist unchanged — creating a cycle of repeated dosing without functional recovery."
+    },
+    {
+      "kind": "p",
+      "text": "No Peripheral Anti-Inflammatory ActionCaution Severity: 3 of 5Opioids act centrally on pain signaling and do not reduce peripheral tissue irritation or mechanical overload. Unlike topical or short-course oral NSAIDs when inflammatory overlap exists, opioids leave local tissue sensitivity unchanged."
+    },
+    {
+      "kind": "p",
+      "text": "Muscle Rigidity ParadoxCaution Severity: 3 of 5Potent opioids (especially fentanyl and related agents) can induce skeletal muscle rigidity via central mu-receptor pathways — counterproductive in a syndrome already marked by painful muscle guarding and stiffness."
+    },
+    {
+      "kind": "p",
+      "text": "Reduced Physical ActivityCaution Severity: 3 of 5Sedation, drowsiness, and psychomotor slowing make it harder to perform progressive exercise, mobility work, and daily activity — the core active drivers of long-term myofascial recovery."
+    },
+    {
+      "kind": "p",
+      "text": "Opioid-Induced Hyperalgesia (OIH)Critical Severity: 5 of 5Regular opioid use can paradoxically amplify pain sensitivity via NMDA upregulation, spinal glial activation, and descending facilitation. Patients may feel worsening widespread pain over time driven by the medication itself."
+    },
+    {
+      "kind": "p",
+      "text": "Masking Without Functional GainCaution Severity: 3 of 5Blunting pain signals briefly without changing load tolerance, sleep, or movement patterns can delay effective active rehabilitation while tolerance and dependence risks accumulate."
+    },
+    {
+      "kind": "p",
+      "text": "Opioids Are Not Routinely Recommended for Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Opioids do not address the underlying trigger point pathology, carry high risks of dependence, tolerance, and opioid-induced hyperalgesia, and can paradoxically worsen chronic pain. Non-opioid options (trigger point injections, dry needling, physical therapy, NSAIDs, muscle relaxants) carry fewer of these risks and are preferred by current guidelines."
+    },
+    {
+      "kind": "p",
+      "text": "Dependency and Tolerance RiskPhysical dependence can develop after as few as 5 to 7 days of continuous opioid use. Tolerance to analgesia develops within 1 to 4 weeks, requiring dose escalation that progressively increases the risk of side effects, respiratory depression, and overdose — all for a medication that does not treat the underlying trigger point pathology. Never stop opioids abruptly if you have been taking them regularly."
+    },
+    {
+      "kind": "p",
+      "text": "Lowest Effective DoseCDC 2022 prescribing principleThe 2022 CDC Clinical Practice Guideline moved away from rigid MME thresholds, instead emphasizing the lowest effective dose, individualized assessment, and avoiding dose increases above levels likely to yield diminishing returns. The earlier 90 MME/day caution figure from the 2016 guideline was widely misapplied as a hard ceiling."
+    },
+    {
+      "kind": "h",
+      "text": "The Pharmacology of Why",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Opioid analgesia comes mainly from central receptor activation — none of these mechanisms is thought to act on the motor endplate dysfunction proposed to drive trigger points."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Mu Receptor AgonismOpioids bind central mu-opioid receptors in the brainstem, spinal cord, and limbic system to blunt pain perception temporarily — without altering peripheral load intolerance, muscle guarding, or perpetuating habits.",
+        "Descending Inhibition EnhancementBy disinhibiting brainstem pain-control pathways, opioids briefly dampen spinal nociceptive traffic. Because mechanical overload and perpetuating factors remain unchanged, symptoms typically rebound once each dose wears off.",
+        "Rapid Tolerance DevelopmentAnalgesic tolerance commonly develops within 1–4 weeks through mu-receptor desensitization and downregulation, prompting dose escalation that raises side-effect, dependence, and overdose risks.",
+        "Physical DependencePhysical dependence — the development of withdrawal symptoms upon abrupt discontinuation — can begin after as few as 5 to 7 days of continuous opioid use. Withdrawal symptoms include severe myalgias, arthralgia, insomnia, diaphoresis, piloerection, abdominal cramping, diarrhea, anxiety, and irritability. Ironically, opioid withdrawal causes diffuse myalgias (muscle pain) that can worsen the perception of existing trigger point pain and is often misinterpreted as a sign that the opioids were \"working\" and need to be continued.",
+        "Endogenous Opioid DownregulationExogenous opioid administration suppresses the body's production and release of endogenous opioid peptides — beta-endorphin, enkephalins, and dynorphins. With chronic use, the hypothalamic-pituitary axis reduces beta-endorphin output, and opioid receptor density in key pain-modulating regions decreases. This means the patient loses their own natural pain-modulating capacity, becoming more dependent on exogenous opioids for baseline pain tolerance. When the exogenous opioid is removed, the patient has less natural pain modulation than they had before treatment began."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/poppy-capsule.avif",
+      "alt": "Drops of milky juice run down a poppy capsule, beside the blades and the spoon used to collect it."
+    },
+    {
+      "kind": "p",
+      "text": "Drops of milky juice run down a poppy capsule, beside the blades and the spoon used to collect it. Dried, this juice is raw opium, the source of the first opioids.Walter Stanhope Sherwill, 1851. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "The Opioid Crisis Connection",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The prescribing of opioids for chronic musculoskeletal pain — including myofascial pain syndrome — has been a significant driver of the opioid epidemic. Chronic non-cancer pain accounts for the vast majority of opioid prescriptions dispensed in the United States. Myofascial pain syndrome is one of the most prevalent chronic pain conditions, with estimates suggesting that a substantial proportion of patients presenting to specialized pain clinics have myofascial trigger points as a primary or contributing source of their pain."
+    },
+    {
+      "kind": "p",
+      "text": "The routine prescribing of opioids for these patients has contributed directly to the epidemic through multiple pathways: physical dependence in patients who intended only short-term use, dose escalation driven by tolerance, prescription diversion, and transition to illicit opioids when prescriptions are discontinued."
+    },
+    {
+      "kind": "p",
+      "text": "The human toll has been staggering. The CDC’s 2022 clinical practice guideline was developed in direct response to this crisis. Its core recommendation — that non-opioid therapy is preferred for chronic musculoskeletal pain — reflects the medical community’s recognition that the widespread use of opioids for conditions like myofascial pain has caused far more harm than benefit at a population level."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "SubstantialShare of pain clinic patients may have trigger points (estimated)",
+        "1-4 WeeksUntil tolerance requires dose escalation",
+        "5-7 DaysUntil physical dependence can develop"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What the Guidelines Say",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Major clinical practice guidelines for chronic pain point the same way: non-opioid care first, and caution with long-term opioid therapy. None of the guidelines below recommends opioids as a treatment for myofascial pain syndrome."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CDC Clinical Practice Guideline (2022)StrongNon-opioid therapies are preferred for chronic pain. When opioids are used, they should be combined with non-pharmacologic and non-opioid pharmacologic therapies. Clinicians should prescribe the lowest effective dose of immediate-release opioids. For chronic musculoskeletal pain, the guideline explicitly prioritizes physical therapy, exercise, cognitive behavioral therapy, NSAIDs, and specific antidepressants over opioids.",
+        "VA/DoD Clinical Practice Guideline (2022)Strong AgainstStrong recommendation against initiation of long-term opioid therapy for chronic non-cancer pain. For patients already on long-term opioid therapy, the guideline recommends a shared decision-making approach to tapering toward the lowest effective dose or discontinuation when risks outweigh benefits.",
+        "AAPM/APS Guidelines (2009)Moderate AgainstOpioids should not be considered first-line therapy for chronic non-cancer pain. Before initiating opioid therapy, clinicians should conduct a thorough assessment, establish treatment goals, obtain informed consent, and consider risk stratification. Opioids should be continued only if meaningful pain reduction and functional improvement are demonstrated.",
+        "International Association for the Study of Pain (IASP)Multimodal PreferredRecommends a multimodal approach for myofascial pain syndrome that prioritizes physical treatments (manual therapy, exercise, dry needling), psychological approaches (CBT, pain neuroscience education), and targeted pharmacotherapy (topical agents, muscle relaxants). Opioids are not listed among recommended treatments for myofascial pain.",
+        "Travell & Simons (Myofascial Pain and Dysfunction)Not RecommendedThe definitive textbook on myofascial trigger point diagnosis and treatment by Janet Travell and David Simons makes no recommendation for opioid use in trigger point management. The recommended treatments are specific stretching techniques, trigger point injection (with local anesthetic or dry needling), spray-and-stretch, manual pressure release, and correction of perpetuating factors. Systemic opioids are conspicuously absent from the treatment framework."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Opioids — Quick Reference",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Note:This section is provided for educational purposes only — to help patients understand medications they may have been prescribed. None of these medications are recommended for myofascial trigger point pain."
+    },
+    {
+      "kind": "h",
+      "text": "Tramadol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Weak Opioid + SNRI"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: Low"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Dual mechanism: weak mu-opioid receptor agonist combined with serotonin-norepinephrine reuptake inhibition. The O-desmethyltramadol metabolite (M1) has 200x greater affinity for mu-receptors than the parent compound."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain Often prescribed as a \"safer\" alternative, but still carries opioid risks including dependence and tolerance. The SNRI component may provide some independent benefit for chronic pain but does not address trigger point pathology. Additional risks include seizures (especially with TCAs, SSRIs, or MAOIs), serotonin syndrome, and hypoglycemia."
+    },
+    {
+      "kind": "h",
+      "text": "Codeine",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Weak Opioid (Prodrug)"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: Very Low"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Prodrug requiring hepatic CYP2D6 conversion to morphine for analgesic effect. Only 5-10% of codeine is converted to morphine in most individuals. Genetic polymorphisms in CYP2D6 cause extreme variability."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain Highly unpredictable efficacy due to CYP2D6 genetic variability. Poor metabolizers (5-10% of Caucasians) get no analgesic benefit. Ultra-rapid metabolizers (1-2% of Caucasians, up to 29% of some African populations) may experience dangerously high morphine levels. This pharmacogenomic variability makes codeine a particularly poor choice for chronic musculoskeletal conditions like Myofascial Pain Syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Hydrocodone",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Semi-Synthetic Opioid"
+    },
+    {
+      "kind": "p",
+      "text": "High Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: Moderate"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Mu-opioid receptor agonist with some kappa-receptor activity. Partially metabolized by CYP2D6 to the more potent hydromorphone. Available only in combination products (with acetaminophen or ibuprofen) in most countries."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain One of the most commonly prescribed opioids in the United States and a major contributor to the opioid epidemic. High abuse and diversion potential. The combination formulations add hepatotoxicity risk (acetaminophen) or GI bleeding risk (ibuprofen) on top of opioid risks. Inappropriate for chronic myofascial pain management."
+    },
+    {
+      "kind": "h",
+      "text": "Oxycodone",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Semi-Synthetic Opioid"
+    },
+    {
+      "kind": "p",
+      "text": "Very High Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: High"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Potent mu-opioid receptor agonist with additional kappa-receptor activity. Well-absorbed orally with 60-87% bioavailability. Extended-release formulations (OxyContin) were a major driver of the opioid epidemic."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain High abuse potential. Extended-release formulations were specifically marketed for chronic non-cancer pain — a practice now widely recognized as having contributed to the opioid crisis. There is no evidence supporting oxycodone for myofascial trigger point pain, and the risk-benefit ratio is strongly negative."
+    },
+    {
+      "kind": "h",
+      "text": "Fentanyl",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Synthetic Opioid"
+    },
+    {
+      "kind": "p",
+      "text": "Extreme Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: Extreme"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism Highly selective mu-opioid receptor agonist. 50-100 times more potent than morphine. Highly lipophilic with rapid onset of action. Available as transdermal patches, lozenges, sublingual tablets, nasal sprays, and intravenous formulations."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain Absolutely inappropriate for myofascial pain syndrome. The potency carries extreme overdose risk. Fentanyl is specifically documented to cause chest wall rigidity and generalized skeletal muscle rigidity — directly worsening the muscle tension that defines trigger point pathology. Reserved only for severe cancer pain and palliative care in opioid-tolerant patients."
+    },
+    {
+      "kind": "h",
+      "text": "Morphine",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Natural Opioid Alkaloid"
+    },
+    {
+      "kind": "p",
+      "text": "High Risk"
+    },
+    {
+      "kind": "p",
+      "text": "Potency: Moderate-High"
+    },
+    {
+      "kind": "p",
+      "text": "Mechanism The prototypical opioid against which all others are compared. Full mu-opioid receptor agonist with lower affinity for kappa and delta receptors. Glucuronidated in the liver to morphine-3-glucuronide (neuroexcitatory, no analgesia) and morphine-6-glucuronide (potent analgesic, renally cleared)."
+    },
+    {
+      "kind": "p",
+      "text": "Relevance to myofascial pain The reference standard opioid, but it has no role in the treatment of myofascial trigger point pain. Its use is appropriate for acute surgical pain, severe trauma, and cancer-related pain. Prescribing morphine for chronic myofascial pain exposes patients to all the risks of opioid therapy — tolerance, dependence, hyperalgesia, sedation, constipation, respiratory depression — without addressing the mechanical pathology."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/poppy-bouquet-1805.avif",
+      "alt": "A large red poppy stands in the middle of a bouquet with foxglove, pansies and a peony."
+    },
+    {
+      "kind": "p",
+      "text": "A large red poppy stands in the middle of a bouquet with foxglove, pansies and a peony. Opium comes from the seed capsules of one kind of poppy.Louis Charles Ruotte, Jean Louis Prévost, 1805. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "What Works Instead",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Non-opioid treatments for myofascial trigger points exist at every level of severity and complexity. Unlike opioids, they aim at the processes thought to maintain trigger points — the contracted sarcomeres, the dysfunctional motor endplates, the local inflammation, and the perpetuating factors that keep the cycle going."
+    },
+    {
+      "kind": "h",
+      "text": "Physical & mechanical interventions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tier 1 — First-Line"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Physical Therapy & Targeted Exercise — Addresses the mechanical dysfunction directly. Stretching elongates shortened sarcomeres, eccentric strengthening restores normal muscle function, and postural correction eliminates the biomechanical perpetuating factors that maintain trigger points. Evidence supports PT as the foundation of myofascial pain treatment.",
+        "Stretching Programs — Sustained, gentle stretching of the affected muscle group can improve range of motion and ease pain for a while. Spray-and-stretch (a vapocoolant spray followed by passive stretching) is the technique Travell described.",
+        "Dry Needling — A thin filiform needle is inserted into tender myofascial tissue as an optional short-term symptom-modulating adjunct alongside active rehab. Proposed mechanisms involve local mechanical and neurophysiological pain modulation; reviews report modest short-term relief with low-to-moderate certainty.",
+        "Self-Massage & Myofascial Release — Mechanical compression of the trigger point increases local blood flow, reduces ischemia, provides a neurophysiological stretch stimulus, and may disrupt contracted sarcomeres. Foam rolling, lacrosse ball release, and manual self-compression are accessible, zero-cost interventions that patients can perform daily."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Non-opioid medications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tier 2 — Topical & Oral Pharmacotherapy"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "NSAIDs (Ibuprofen, Naproxen, Diclofenac) — Unlike opioids, NSAIDs directly reduce the prostaglandin-mediated inflammation and peripheral sensitization at the trigger point. Topical NSAIDs (diclofenac gel) provide local anti-inflammatory action with minimal systemic exposure. Evidence supports short-term use for myofascial pain flares.",
+        "Topical Lidocaine (Patches/Cream) — Provides sodium channel blockade at the peripheral nociceptor level, reducing pain signal generation directly at the trigger point. Lidocaine 5% patches can be applied over trigger point regions for up to 12 hours with minimal systemic absorption.",
+        "Topical Capsaicin — Over-the-counter low-concentration creams may mildly desensitize superficial TRPV1 nociceptors with regular use as a local adjunct. (High-concentration 8% capsaicin patches [Qutenza] are approved for peripheral neuropathic pain such as postherpetic or diabetic neuropathy, not routine myofascial pain.)",
+        "Muscle Relaxants (Tizanidine, Cyclobenzaprine) — Reduce muscle tone through distinct mechanisms. Tizanidine is a central alpha-2 adrenergic agonist that reduces spinal motor neuron excitability. Cyclobenzaprine is structurally related to tricyclic antidepressants and reduces muscle spasm via brainstem pathways. Both directly address the excessive muscle contraction component of trigger points."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Antidepressants & neuromodulators",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tier 3 — Central-Acting Non-Opioid Medications"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TCAs (Amitriptyline, Nortriptyline) — Low-dose tricyclic antidepressants (10-50 mg nightly) provide multimodal analgesia: serotonin and norepinephrine reuptake inhibition enhances descending pain modulation, sodium channel blockade provides peripheral analgesic effects, and NMDA receptor antagonism may counteract central sensitization. Also improves sleep quality, which is a critical perpetuating factor for myofascial pain.",
+        "SNRIs (Duloxetine, Milnacipran) — Duloxetine is FDA-approved for chronic musculoskeletal pain and enhances descending serotonergic/noradrenergic pain modulation. Unlike opioids, it does not cause addiction, craving, or opioid-induced hyperalgesia — though stopping abruptly can trigger SNRI discontinuation symptoms, so gradual tapering is needed.",
+        "Gabapentinoids (Gabapentin, Pregabalin) — Bind to the alpha-2-delta subunit of voltage-gated calcium channels, reducing excitatory neurotransmitter release in the dorsal horn. May be beneficial when trigger point pain has developed a neuropathic component (central sensitization, allodynia, hyperalgesia). Most useful as adjuncts when myofascial pain has become chronic with central sensitization."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "For refractory trigger points",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Tier 4 — Advanced Interventions"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger Point Injections — Injection of local anesthetic (lidocaine, bupivacaine) directly into the trigger point provides immediate pain relief while the needle itself mechanically disrupts the taut band — the same mechanism as dry needling, enhanced by the pharmacological effect of the anesthetic on sodium channels at the motor endplate.",
+        "Botulinum Toxin (BOTOX) — Reduces localized acetylcholine release and may modulate nociceptive neuropeptides. Controlled trials for routine myofascial pain are mixed and often show no clear superiority over saline or lidocaine; it is reserved for established neurological indications (e.g., cervical dystonia, chronic migraine) or selected refractory specialist cases.",
+        "Extracorporeal Shockwave Therapy (ESWT) — Non-invasive acoustic pressure waves used as an optional short-term symptom-modulating adjunct to active rehab. Proposed mechanisms include mechanotransduction and local pain modulation (human sarcomere disruption or muscle neovascularization is unproven); small trials show mixed functional outcomes."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "If You're Currently on Opioids for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Do not stop opioids abruptlyIf you have been taking opioids regularly for more than a few days, stopping suddenly can cause severe withdrawal symptoms including intense myalgias, nausea, vomiting, diarrhea, anxiety, insomnia, and autonomic instability. Always taper under the supervision of your prescribing physician."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Do Not Stop AbruptlyAbrupt opioid cessation after chronic use can cause severe withdrawal syndrome: severe myalgias, diaphoresis, insomnia, anxiety, tachycardia, hypertension, nausea, vomiting, and diarrhea. In rare cases, acute withdrawal can be medically dangerous. Always taper under medical supervision.",
+        "2Consult Your Prescribing PhysicianSchedule a dedicated appointment to discuss your desire to taper. Your physician can develop a personalized tapering plan based on your current dose, duration of use, and individual factors. After a year or more of use, reductions of about 10% per month or slower are better tolerated than faster ones (CDC, 2022 [1]).",
+        "3Establish Multimodal Treatments FirstBefore beginning to taper, establish effective non-opioid treatments for your trigger point pain. Begin physical therapy, start a stretching program, consider dry needling or trigger point injections, and initiate any appropriate non-opioid medications. Having these treatments in place before tapering reduces pain recurrence during dose reduction.",
+        "4Consider a Bridge MedicationWhen tapering is difficult, a physician may consider transitioning to buprenorphine or using non-opioid symptomatic adjuncts such as clonidine for autonomic withdrawal symptoms, alongside NSAIDs, acetaminophen, and behavioral sleep support. Do not start naltrexone while still taking opioid agonists, as opioid antagonists can precipitate acute withdrawal.",
+        "5Address Pain PsychologyCognitive behavioral therapy for chronic pain (CBT-CP) is one of the most effective interventions for patients tapering opioids. Pain neuroscience education helps patients understand the neurobiological basis of chronic pain and the role of central sensitization. Acceptance and Commitment Therapy (ACT) and mindfulness-based stress reduction (MBSR) also have evidence for chronic pain management during opioid tapering.",
+        "6Use Your Care Team and OUD TreatmentOpioid tapering can be physically and psychologically challenging. Communicate openly with your healthcare team, consider support groups for chronic pain, and engage family or friends in your plan. If you are struggling with opioid use disorder, your physician can discuss medication-assisted treatment with buprenorphine, or naltrexone only after complete opioid detoxification."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Need support?SAMHSA's National Helpline (1-800-662-4357) provides free, confidential treatment referrals and information 24/7. Your primary care physician or pain specialist can also coordinate a comprehensive tapering and transition plan."
+    },
+    {
+      "kind": "p",
+      "text": "0 GuidelinesRecommend opioids for myofascial painNo major clinical practice guideline — CDC, VA/DoD, AAPM, IASP, or Travell and Simons — recommends opioid therapy for myofascial trigger point pain"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial trigger point pain is a peripheral, mechanical disorder — opioids are central-acting medications that do not address the underlying contracture, motor endplate dysfunction, or local biochemical milieu.",
+        "Major medical guidelines (CDC, VA/DoD, AAPM/APS) advise against routine or long-term opioid use for chronic non-cancer pain and prefer non-opioid care. Opioids are not part of standard trigger point treatment protocols.",
+        "Opioid-induced hyperalgesia can paradoxically worsen pain sensitivity over time, making trigger points more painful, not less — the opposite of the intended therapeutic effect.",
+        "Opioids reduce physical activity, promote sedation, and can increase muscle rigidity — all of which worsen trigger points and undermine the treatments (stretching, exercise, PT) that actually help.",
+        "Non-opioid options exist at every level of severity: physical therapy and dry needling for first-line treatment, targeted medications (NSAIDs, muscle relaxants, TCAs, SNRIs) for pharmacologic support, and advanced interventions (trigger point injections, BOTOX, shockwave) for refractory cases.",
+        "If you are currently taking opioids for myofascial pain, do not stop abruptly — work with your physician to develop a supervised tapering plan while establishing effective multimodal treatments."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The bottom line: Myofascial trigger point pain can often be eased with non-opioid treatments that aim at the processes thought to drive it. Opioids are not among those treatments. If you are living with myofascial pain, there are options to try — and none of them require opioids."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Structural and Functional Neuroimaging Findings in Fibromyalgia: A Systematic ReviewSystematic review · European Journal of Pain",
+        "2026Sensory Blurring in Nociplastic Pain: The Role of Descending Inhibitory Dysfunction and Gut–Brain Axis Alterations in Older AdultsReview · Geriatrics",
+        "2024Role of non-invasive objective markers for the rehabilitative diagnosis of central sensitization in patients with fibromyalgia: A systematic reviewSystematic review · Journal of Back and Musculoskeletal Rehabilitation",
+        "2022Efficacy and safety of transcutaneous electrical nerve stimulation (TENS) for acute and chronic pain in adults: a systematic review and meta-analysis of 381 studies (the meta-TENS study)Systematic review · BMJ Open"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Dowell D et al. CDC Clinical Practice Guideline for Prescribing Opioids for Pain - United States, 2022. MMWR Recomm Rep. 2022."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/opioids/"
+}

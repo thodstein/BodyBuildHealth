@@ -1,0 +1,690 @@
+{
+  "id": "low-back-pain-patterns",
+  "slug": "low-back-pain-patterns",
+  "title": "Low Back Pain & Myofascial Trigger Points",
+  "category": "Start Here",
+  "summary": "How myofascial trigger points can contribute to low back pain and why muscular sources are often part of the picture",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Myofascial Low Back Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/low-back-overview.jpg",
+      "alt": "Low Back Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Low Back Pain Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Low back pain is one of the most common musculoskeletal complaints worldwide. Although many cases are labeled “nonspecific,” that label often means only that no single structural cause has been proven on imaging — not that muscles, movement, loading, and pain sensitization are irrelevant."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the QL, multifidus, psoas, gluteal muscles, and adjacent tissues can contribute meaningfully to pain patterns that patients experience as low back pain. These patterns may overlap with disc-related, SI-joint, facet, or hip pain presentations, which is why careful clinical examination matters."
+    },
+    {
+      "kind": "p",
+      "text": "The distinction from structural pathology is still important. Disc herniation with nerve root compression, spinal stenosis, fracture, inflammatory disease, infection, and visceral causes each have their own warning patterns and examination findings. A myofascial contributor should be added to the differential — not used to erase the rest of it."
+    },
+    {
+      "kind": "p",
+      "text": "Many low back pain cases are not “just the disc” or “just the joint.” Muscles, movement patterns, and sensitization often contribute more than patients are told."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Imaging findings and myofascial findings can coexist. The useful question is not which one “wins,” but which findings actually match the patient’s symptoms, physical examination, and response to movement or treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DQuadratus LumborumQuadratus Lumborum 4 trigger points mappedMultifidusMultifidus 6 trigger points mappedIliopsoasIliopsoas 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Before attributing low back pain to a myofascial source, screen for the following red flags that suggest urgent or non-routine pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Cauda Equina SyndromeEmergency Severity: 5 of 5New bladder or bowel dysfunction, saddle anesthesia, or rapidly progressive bilateral leg symptoms require emergency medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Neurological DeficitUrgent Severity: 4 of 5Worsening objective weakness, progressive sensory loss, or major reflex change suggests a neurological process that needs urgent medical assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Significant TraumaUrgent Severity: 4 of 5Back pain after a significant fall, motor vehicle accident, or other major trauma requires evaluation for fracture or structural injury before assuming a myofascial source."
+    },
+    {
+      "kind": "p",
+      "text": "Cancer HistoryUrgent Severity: 4 of 5New or changing back pain in a patient with a history of cancer deserves prompt medical review, especially when the pain is progressive or poorly explained mechanically."
+    },
+    {
+      "kind": "p",
+      "text": "Unexplained Weight LossInvestigate Severity: 3 of 5Unintentional weight loss together with back pain requires broader evaluation before symptoms are attributed to a routine musculoskeletal cause."
+    },
+    {
+      "kind": "p",
+      "text": "Fever with Back PainUrgent Severity: 4 of 5Back pain with fever, chills, or systemic illness raises concern for infection and warrants urgent assessment."
+    },
+    {
+      "kind": "p",
+      "text": "New Significant Back Pain in an Older Adult Without Clear Mechanical TriggerInvestigate Severity: 3 of 5In older adults, fracture, malignancy, inflammatory disease, or vascular causes may need to be excluded when the presentation is atypical or severe."
+    },
+    {
+      "kind": "p",
+      "text": "MixedCommon clinical realityLow back pain is often a mixed presentation in which muscular contributors deserve assessment alongside structural findings"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Key Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The lumbopelvic region contains multiple muscle layers that stabilize the spine, control the pelvis, and transfer load to the legs. Trigger points can develop in any of these muscles, but some are more commonly relevant in clinical low back pain patterns."
+    },
+    {
+      "kind": "h",
+      "text": "Quadratus Lumborum",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/quadratus-lumborum.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Flank pain, iliac crest pain, hip-region referral"
+    },
+    {
+      "kind": "p",
+      "text": "A frequent contributor to low back and flank-region pain. Trigger points in the QL may refer pain toward the sacroiliac region, iliac crest, greater trochanter, and lower abdomen. Patients often report pain with side-bending, rolling in bed, coughing, or prolonged standing. The deep flank-like quality is one reason QL pain is often mistaken for other sources."
+    },
+    {
+      "kind": "h",
+      "text": "Multifidus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/multifidus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep segmental back pain, localized paraspinal ache"
+    },
+    {
+      "kind": "p",
+      "text": "The multifidus muscles are deep segmental stabilizers that span one to three vertebral levels. When irritated or inhibited, they may contribute to highly localized aching close to the spinous processes and may be part of recurrent low back pain patterns. Because they lie beneath more superficial muscles, they can be easy to miss without careful assessment."
+    },
+    {
+      "kind": "h",
+      "text": "Psoas Major",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Deep anterior pain radiating to groin, stiffness standing upright"
+    },
+    {
+      "kind": "p",
+      "text": "The psoas is a deep hip flexor and lumbar stabilizing muscle. Irritability in this region may contribute to deep anterior low back or groin aching, difficulty standing fully upright after prolonged sitting, and discomfort with hip extension. Because of its depth and broad pain pattern, it is often part of a larger lumbopelvic problem rather than the only pain source."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Medius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-medius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral hip and low back pain"
+    },
+    {
+      "kind": "p",
+      "text": "The gluteus medius is a key hip abductor and pelvic stabilizer during single-leg stance. Trigger points or overload here may refer pain to the posterior iliac crest, sacrum, lateral hip, and upper lateral thigh. It is a common contributor when low back pain coexists with lateral hip pain or poor single-leg control."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Maximus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-maximus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Sacral and coccygeal pain"
+    },
+    {
+      "kind": "p",
+      "text": "The largest gluteal muscle often contributes to buttock, sacral, and coccygeal pain patterns when irritated. Patients may describe discomfort with prolonged sitting, climbing stairs, or rising from a chair. It commonly overlaps with other posterior-chain contributors rather than acting alone."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep buttock with posterior thigh referral"
+    },
+    {
+      "kind": "p",
+      "text": "The piriformis is a deep external rotator of the hip that may contribute to deep buttock pain and posterior thigh referral. In some patients this overlaps with sciatic-type symptoms, though symptom location alone does not prove true nerve compression. Piriformis-related pain is best treated as one item in the differential rather than a stand-alone explanation for all posterior hip pain."
+    },
+    {
+      "kind": "h",
+      "text": "Iliocostalis Lumborum",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Paraspinal pain, flank or rib-region referral"
+    },
+    {
+      "kind": "p",
+      "text": "The most lateral column of the erector spinae group. Irritability here may contribute to broad paraspinal aching, flank discomfort, and lower rib-region referral. These symptoms often worsen with prolonged static postures, repetitive asymmetrical loading, or end-of-day fatigue."
+    },
+    {
+      "kind": "h",
+      "text": "Longissimus Thoracis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Central low back pain"
+    },
+    {
+      "kind": "p",
+      "text": "A major extensor within the erector spinae group. It may contribute to central paraspinal low back pain that is often perceived as diffuse or “nonspecific.” In practice, longissimus irritation often coexists with multifidus, iliocostalis, or gluteal dysfunction rather than acting as an isolated diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Rectus Abdominis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rectus-abdominis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior abdominal with back radiation"
+    },
+    {
+      "kind": "p",
+      "text": "An under-recognized contributor in some low back pain presentations. Trigger points in the rectus abdominis may refer pain to the mid-back or low back and may also alter trunk mechanics through guarding and abdominal wall stiffness. It is especially worth examining when low back pain coexists with abdominal wall tenderness."
+    },
+    {
+      "kind": "h",
+      "text": "Tensor Fasciae Latae",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tensor-fasciae-latae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral hip and ITB-region pain"
+    },
+    {
+      "kind": "p",
+      "text": "The TFL contributes to hip flexion, abduction, and internal rotation and blends into the iliotibial band. Trigger points or overactivity here may contribute to lateral hip pain and altered pelvic mechanics, which in turn can influence low back loading patterns."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gleaners.avif",
+      "alt": "Three women bend down to pick up the grain left after the harvest."
+    },
+    {
+      "kind": "p",
+      "text": "Three women bend down to pick up the grain left after the harvest. Hours in this position tire the muscles of the lower back.Jean-François Millet, 1855–56. The Met"
+    },
+    {
+      "kind": "h",
+      "text": "Low Back Pain Generators",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Quadratus LumborumDeep lateral trunk muscle that may contribute to SI-region, flank, or iliac crest pain patterns.",
+        "Iliopsoas ComplexDeep hip flexor system that may contribute to anterior low back, groin, or standing-upright difficulty.",
+        "Gluteus MediusHip stabilizer often involved when low back pain overlaps with lateral hip pain or poor single-leg control.",
+        "MultifidusDeep segmental stabilizer commonly implicated in recurrent or very localized paraspinal pain patterns."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/back-pain-chart.jpg",
+      "alt": "Poster “BACK PAIN”: 3D figure with red areas where it hurts, and the muscles beside each place. Neck: levator scapulae, trapezius. Shoulder blade: rhomboids, infraspinatus. Middle back: longissimus thoracis, rectus abdominis. Low back: iliopsoas, iliocostalis, multifidus. Buttock: gluteus maximus, piriformis, gluteus medius."
+    },
+    {
+      "kind": "h",
+      "text": "Where It Hurts and Which Muscles It May Be",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "NeckLevator scapulae, Trapezius",
+        "Shoulder bladeRhomboids, Infraspinatus",
+        "Middle backLongissimus thoracis, Rectus abdominis",
+        "Low backIliopsoas, Iliocostalis, Multifidus",
+        "ButtockGluteus maximus, Piriformis, Gluteus medius"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Other causes exist."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Referral patterns help explain why patients often feel pain away from the muscle that is actually irritable. These patterns are guides, not rigid maps, and several muscles can overlap in the same patient."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Quadratus LumborumMay refer to the SI region, iliac crest, lateral hip, groin area, or lower abdomen. Because the pain is often deep and aching, it can overlap with kidney-region, SI-joint, or hip-related complaints.",
+        "MultifidusOften produces a very localized, segmental ache adjacent to the spinous process at the affected level. Patients may be able to point to the painful spot with one finger.",
+        "Psoas MajorMay refer pain to the ipsilateral lumbar region, anterior thigh, or groin. Without careful assessment, this pattern can overlap with hip, abdominal, or upper lumbar pain presentations.",
+        "Gluteus MediusMay refer along the posterior iliac crest, sacrum, and lateral hip toward the greater trochanter. This often overlaps with lateral hip pain syndromes and mixed low-back/hip complaints.",
+        "PiriformisMay refer across the buttock and down the posterior thigh, sometimes toward the proximal calf. This can resemble sciatic-type pain, but it does not by itself prove lumbar radiculopathy or true sciatic nerve entrapment."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These tests and self-assessment maneuvers can help identify likely muscular contributors to low back pain. They are best used as part of a broader assessment, not as definitive standalone diagnostic tools."
+    },
+    {
+      "kind": "h",
+      "text": "QL Palpation at L3-L4",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePalpate lateral to the paraspinal muscles around the L3-L4 level, pressing toward the transverse process. In side-lying, apply sustained but tolerable pressure and note whether familiar low back, flank, hip, or groin pain is reproduced. This can be a useful clue, but it is not definitive by itself.PositiveReproduction of familiar low back, flank, or hip pain"
+    },
+    {
+      "kind": "h",
+      "text": "Thomas Test for Hip Flexor Contribution",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies supine near the edge of the table and pulls one knee to the chest while the other leg hangs. If the hanging thigh rises clearly off the table or the knee cannot bend comfortably, reduced hip flexor length or tolerance may be present. This can implicate the psoas and/or rectus femoris, but the test is not specific to trigger points.PositiveHanging thigh rises or hip extension is poorly tolerated"
+    },
+    {
+      "kind": "h",
+      "text": "FABER/Patrick Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies supine, places the foot of the test leg on the opposite knee, and the examiner gently lowers the knee while stabilizing the pelvis. Groin pain may suggest a hip source, while posterior pain may suggest SI or posterior soft-tissue contribution. This is a useful screening maneuver, not a stand-alone diagnostic test.PositiveGroin pain suggests hip source; posterior pain suggests SI or posterior soft-tissue source"
+    },
+    {
+      "kind": "h",
+      "text": "Prone Press-Up Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies prone and presses up through the hands, extending the lumbar spine while the pelvis stays down. Some patients with disc-related symptoms improve or centralize, some with facet irritation worsen, and some with myofascial pain change very little. The test is best interpreted as a directional-movement clue rather than a clean diagnostic divider.PositivePain response changes with extension in a consistent direction"
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Stand Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient stands on one leg while the examiner observes for pelvic drop, trunk shift, pain reproduction, or loss of control. This is especially helpful when gluteal weakness or poor lumbopelvic control may be contributing to persistent low back pain.PositivePelvic drop, pain, or obvious instability indicating gluteal or lumbopelvic dysfunction"
+    },
+    {
+      "kind": "p",
+      "text": "Important:Self-assessment can suggest a likely myofascial component, but it cannot reliably exclude fracture, disc herniation with nerve compression, infection, or other significant pathology. Red flags always take priority."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Effective treatment of low back pain usually requires matching the plan to the presentation. In many patients, muscular symptom relief, movement retraining, and progressive strengthening all need to work together. A good place to start is isometric exercise and passive stretching. If the pain has not improved in 2 to 4 weeks, have it looked at again."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Symptom-guided stretching of the QL, hip flexors, piriformis, hamstrings, or gluteal region when clearly relevant",
+        "Foam rolling or ball release for gluteal and posterior hip muscles if tolerated",
+        "Heat may help some patients with muscular guarding; ice may help if there is acute irritation or swelling",
+        "Breaking up prolonged sitting or static standing with short movement breaks",
+        "Reducing obvious aggravators such as asymmetric loading, repeated hip hiking, or poor workstation setup"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sustained pressure release of clearly relevant trigger points",
+        "Myofascial treatment of the thoracolumbar fascia and surrounding muscle groups when indicated",
+        "Muscle energy techniques for the psoas, piriformis, or QL in selected cases",
+        "Joint mobilization of the lumbar spine, SI joint, or hips when mobility restriction appears clinically relevant",
+        "Manual care should ideally be paired with follow-up movement or exercise rather than used in isolation"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of clearly identified trigger point regions in selected patients",
+        "Trigger point injection with local anesthetic or saline where clinically appropriate",
+        "Ultrasound guidance may be useful for deeper or higher-risk targets such as psoas or deep paraspinals",
+        "Botulinum toxin should be viewed as a selective specialist option, not routine care for ordinary low back pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Core endurance and control work such as bird dog, side bridge, and other trunk-stability exercises",
+        "Progressive hip strengthening, especially gluteus medius and maximus",
+        "Movement retraining with emphasis on lumbopelvic control and tolerance",
+        "Graded return to bending, lifting, walking, stairs, or sport rather than avoidance",
+        "Ergonomic and sleep-position review when symptoms are repeatedly aggravated by posture or environment"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tin-miners.avif",
+      "alt": "Three miners stand at work with hammers and a long steel rod in a tin mine in Cornwall."
+    },
+    {
+      "kind": "p",
+      "text": "Three miners stand at work with hammers and a long steel rod in a tin mine in Cornwall. Heavy work is one part of the story of low back pain.J. C. Burrow, 1890–1910. Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolUse heat or ice based on the symptom pattern rather than assuming one is always better.Take regular movement breaks if prolonged sitting or standing clearly worsens symptoms.Use ball release or foam rolling on gluteal and posterior hip muscles if those areas reproduce familiar pain.Support sleep with pillows or position changes if certain positions reliably aggravate symptoms.Progressively rebuild tolerance with walking, hip strengthening, and trunk control work rather than complete rest."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Low back pain is often multifactorial, and myofascial trigger points can be an important part of the picture rather than a separate fringe diagnosis.",
+        "The quadratus lumborum, multifidus, psoas, and gluteal muscles are among the most common muscular contributors in persistent low back pain.",
+        "Simple tests and palpation can help generate hypotheses about muscular contributors, but they do not replace a full examination when structural or neurological causes are possible.",
+        "Treatment tends to work best when symptom relief, load modification, and rehabilitation are combined rather than when any one modality is used alone.",
+        "Red flags still matter. Not all low back pain is benign or muscular, and urgent symptoms must be screened before settling on a myofascial explanation.",
+        "Pseudo-sciatic and mixed low-back/hip pain patterns are common, which is why careful differential diagnosis is more useful than assuming every referral pattern is discogenic."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Low Back Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises work the lumbar extensors and core stabilizers that bear the load in low back pain — building the endurance and segmental control that reduces recurrence. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cat-cow-3f93b21ad431.jpg",
+      "alt": "Cat-cow"
+    },
+    {
+      "kind": "h",
+      "text": "Cat-cow",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/bird-dog-e7f9996c42fa.jpg",
+      "alt": "Bird-dog"
+    },
+    {
+      "kind": "h",
+      "text": "Bird-dog",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/walking-program-eab50c2a0f80.jpg",
+      "alt": "Walking program"
+    },
+    {
+      "kind": "h",
+      "text": "Walking program",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/kneeling-hip-flexor-stretch-37f10a9e2a58.jpg",
+      "alt": "Kneeling hip flexor stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Kneeling hip flexor stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Moderate schedules with rest days between sessions outperformed daily high-volume workouts over 16+ weeks; yoga and core stability showed the clearest direct relief over usual care.Network meta-analysis · 26 trialsSource: Zhao K, Zhang P, Li H, Li L · Frontiers in Public Health (2025) · 1,507 adults across 26 trialsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 18 recent full-text peer-reviewed studies (189 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care126 / 189",
+        "Similar to comparator (no clear difference)57 / 189",
+        "Favors the comparator or unclear6 / 189"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2018)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2018)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoSide planks View steps & dosage",
+        "Play demoBanded glute bridge View steps & dosage",
+        "Play demoBent knee fall-outs View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "18 recent full-text studies · 189 comparisons (126 favored active care · 57 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 6+ months · Immediate · 1–3 months"
+    },
+    {
+      "kind": "p",
+      "text": "Network meta-analysis (Frontiers in Public Health 2025): 3 exercise sessions/week ranked highest (87%) for chronic low back pain, outperforming both 1–2/week (38%) and 5–7/week (64%–57%).Pooled studies · 2025Zhao et al., Front Public Health, 2025."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2018Is dry needling effective for low back pain? A systematic review and PRISMA-compliant meta-analysisSystematic review · Medicine",
+        "2016Impact of Needle Diameter on Long-Term Dry Needling Treatment of Chronic Lumbar Myofascial Pain SyndromeRandomized trial · American Journal of Physical Medicine & Rehabilitation",
+        "2024Spinal manipulation and electrical dry needling as an adjunct to conventional physical therapy in patients with lumbar spinal stenosis: a multi-center randomized clinical trialRandomized trial · The Spine Journal",
+        "2022The effectiveness of dry needling in patients with chronic low back pain: a prospective, randomized, single‑blinded studyRandomized trial · Scientific Reports"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/low-back-pain-patterns/"
+}

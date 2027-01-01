@@ -1,0 +1,326 @@
+{
+  "id": "strength-hypermobility",
+  "slug": "strength-hypermobility",
+  "title": "Strength Training for Hypermobility Spectrum",
+  "summary": "EDS, HSD, and generalized joint hypermobility — how to build stability and load tolerance without overloading unstable joints",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Hypermobility & Myofascial Pain — The Unique Challenge",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobile patients present a challenge that often reverses standard musculoskeletal assumptions: the painful muscles are not always “the problem” — sometimes they are the body’s best available stabilizers."
+    },
+    {
+      "kind": "p",
+      "text": "This is why some hypermobile patients feel worse after aggressive release or stretching. If the system loses protective tension before it gains stability, function can worsen."
+    },
+    {
+      "kind": "p",
+      "text": "The practical direction is usually toward more strength, more control, and better proprioception — not toward more passive flexibility."
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for supervised resistance training and proprioceptive work in symptomatic hypermobility is increasingly supportive, especially when progression is cautious and individualized."
+    },
+    {
+      "kind": "p",
+      "text": "The critical distinction for MPS clinicians: Before releasing tension in a hypermobile patient, ask whether the tension is primarily protective. If it is helping hold an unstable joint together, stabilization work may need to come first or at least occur in parallel."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Precautions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several common hypermobility-associated comorbidities may require modification of exercise progression or medical review before a standard strengthening plan continues."
+    },
+    {
+      "kind": "p",
+      "text": "Autonomic symptoms with exerciseRed Flag Severity: 5 of 5Marked tachycardia, presyncope, or repeated fainting with upright exercise may indicate dysautonomia or POTS and should be evaluated by a clinician before standard progression continues."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical instability concernRed Flag Severity: 5 of 5If there are myelopathic symptoms, severe occipito-cervical symptoms, or concern for major cervical instability, cervical loading decisions should be made very cautiously and often after specialist input."
+    },
+    {
+      "kind": "p",
+      "text": "Mast-cell or systemic flare pattern with exerciseCaution Severity: 3 of 5If exercise repeatedly provokes systemic reactions rather than only local pain, loading strategy and medical comorbidity review both need reassessment."
+    },
+    {
+      "kind": "p",
+      "text": "Post-exertional malaise lasting beyond ordinary training sorenessCaution Severity: 3 of 5When the response looks more like systemic crash than ordinary DOMS, pacing and broader differential diagnosis become much more important than simply “pushing through.”"
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobility PrecautionsDo not assume that what feels like helpful stretching is actually therapeutic. If a movement feels good during the session but clearly increases instability or delayed pain afterward, the dose or direction is probably wrong."
+    },
+    {
+      "kind": "p",
+      "text": "Manyof the general populationGeneralized hypermobility is common, which is one reason a subset of “treatment-resistant” myofascial pain patients are actually being managed with the wrong assumptions."
+    },
+    {
+      "kind": "p",
+      "text": "Arm exercise with light dumbbells, lying downExercise with an elastic band, beside the wall barsPhotographs of the team at Clínica Dr. Hong Jin Pai, São Paulo."
+    },
+    {
+      "kind": "h",
+      "text": "Hypermobility Classifications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Current classification matters because not every hypermobile patient has the same burden of connective tissue features, autonomic symptoms, systemic overlap, or exercise tolerance."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hypermobile EDS (hEDS)Most common EDS subtypehEDS is diagnosed clinically using the current classification framework and often overlaps with chronic musculoskeletal pain, fatigue, instability, and protective muscle tension. In many patients, trigger points are less about simple overuse and more about the nervous system trying to stabilize lax joints. This is why aggressive release without stabilization can worsen function in some cases.",
+        "Hypermobility Spectrum Disorder (HSD)Broader diagnostic categoryHSD includes patients with symptomatic hypermobility who do not meet full hEDS criteria. The management principles are similar: identify unstable joints, reduce fear of movement, and build stability through progressive control and strength rather than through excessive stretching.",
+        "Joint Hypermobility Syndrome (JHS / BJHS)Historical term — now generally classified within HSDMany patients still carry older diagnoses such as BJHS. The old label should not lead clinicians to underestimate pain, fatigue, disability, or the need for a proper rehabilitation plan.",
+        "Localized HypermobilitySingle-joint or regionalLocalized hypermobility often occurs in dancers, gymnasts, swimmers, and overhead athletes. In these cases, exercise prescription should be matched to the unstable joint rather than applying a whole-body hypermobility template blindly.",
+        "Fibromyalgia-Hypermobility OverlapComplex comorbiditySome hypermobile patients also meet criteria for fibromyalgia or other central sensitization patterns. These patients often need a slower progression, more pacing, and more careful flare management than patients whose main problem is local instability alone."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/bulgarian-acrobat.avif",
+      "alt": "A Bulgarian acrobat bends backward until her feet reach her shoulders, in an old studio photograph."
+    },
+    {
+      "kind": "p",
+      "text": "A Bulgarian acrobat bends backward until her feet reach her shoulders, in an old studio photograph. A range like this needs strength to control it.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Clinical Outcomes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The best-supported interventions in hypermobility are usually exercise-based: progressive resistance, proprioceptive training, and stability-focused rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Manual therapy may still help, but it usually supports the rehabilitation process and is not the entire solution."
+    },
+    {
+      "kind": "p",
+      "text": "For the shoulder, 16 weeks of supervised training with heavy loads improved function more than light training; one year later, the two groups were similar [1, 2]. Six months of exercises at home also improved the function of unstable shoulders, with similar results in the two programs compared [3]. In children and adolescents with knee pain, eight weeks of strengthening reduced the pain, both when going into hyperextension and when stopping at a straight knee, with no adverse effects [4]."
+    },
+    {
+      "kind": "p",
+      "text": "In women with hypermobility, eight weeks of spinal stabilization, three times a week, eased pain and improved trunk endurance and balance [5]. Closed-chain exercises for eight weeks at home [6], or combined with proprioception exercises for four weeks [7], improved the sense of knee position and the pain. A 2022 review found some improvement in all ten studies it gathered, most of them of low quality, so the best dose is not settled yet [8]."
+    },
+    {
+      "kind": "p",
+      "text": "In hypermobility, the long-term answer is usually not to become looser — it is to become more controlled, more tolerant of load, and more resilient."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Exercisemost consistently supported intervention",
+        "6-8 Weekscommon early adaptation window",
+        "12-20 Repsoften useful loading strategy"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "For the MPS clinician: If a hypermobile patient keeps redeveloping trigger points after technically good local treatment, the next question is usually “what instability or motor-control problem is this muscle protecting?”"
+    },
+    {
+      "kind": "h",
+      "text": "Assessment Tools",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Assessment should identify not just whether the patient is hypermobile, but which joints are unstable, which systems are overloaded, and which exercise threshold the patient can actually tolerate."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Beighton Score9-Point Hypermobility ScreeningThe Beighton score screens for generalized peripheral hypermobility using a 9-point system. It is useful, but incomplete — it does not adequately assess spinal, hip, or shoulder hypermobility and should always be interpreted alongside symptoms and function. The cut-off is 6 before puberty, 5 up to age 50 and 4 after that [9]. A 2026 review proposes 6 from 18 to 25 years, 5 from 26 to 65 and 4 above 65; it does not yet replace the cut-off in use [10].",
+        "Brighton Criteria / Historical ContextHistorical symptomatic hypermobility frameworkMany patients were previously labelled using older Brighton / BJHS criteria. Understanding that history is useful, but current classification and current symptoms are more important than the label alone.",
+        "Muscle Stiffness AssessmentProtective tone vs. pathological tensionA key clinical skill is distinguishing protective co-contraction from a true pain-generating trigger point. In hypermobility, some muscle tension is stabilizing rather than purely pathological, so indiscriminate release can sometimes make the patient feel less stable.",
+        "Functional Movement ScreeningJoint control and load-bearing capacityObserve how the patient controls movement under load rather than focusing only on range. Squat control, single-leg control, trunk stability, shoulder mechanics, and fatigue response often tell you more than passive flexibility tests."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Training Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A useful progression is: build co-contraction, improve basic control, add resistance gradually, then progress into higher-load and more dynamic tasks only when the previous phase is stable."
+    },
+    {
+      "kind": "h",
+      "text": "Foundational Co-Contraction Training",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The first phase in many hypermobile patients is teaching controlled co-contraction around unstable joints. The early goal is not maximal strength — it is safe, repeatable joint control."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prioritize mid-range isometrics and low-threat closed-chain patterns",
+        "Teach the patient how to feel “supportive engagement” without gripping or bracing excessively",
+        "Use shorter holds and better quality rather than longer holds with compensation",
+        "Build tolerance gradually before chasing intensity",
+        "Treat consistency as progress"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "To begin: isometric external rotation of the shoulder, isometric hip abduction, glute bridge, and standing on one leg with a hand close to a support. Move on when you finish without shaking and wake up well the next day."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive Resistance Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Once basic control exists, progressive resistance training builds the strength needed to stabilize joints under real-world load. The progression usually needs to be slower, more deliberate, and more range-controlled than in non-hypermobile patients."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use controlled tempo and avoid relying on momentum",
+        "Stop short of end-range locking whenever that is clearly unstable",
+        "Progress load only when the previous level is well tolerated",
+        "Build hip, trunk, and scapular support before loading highly symptomatic joints heavily",
+        "Use symptom response over 24 hours to judge whether progression was appropriate"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A plan tested in adults with hypermobility and a painful shoulder: three sessions a week for 16 weeks, two of them with a physical therapist. Three sets of 10 with a rising load for the first three weeks, three hard sets of 10 up to week nine, four sets of 8 up to week fifteen, and a lighter last week. Shoulder function improved more than with light training, with more short-lived muscle soreness and more headaches. One year later, the two groups were similar [1, 2]."
+    },
+    {
+      "kind": "h",
+      "text": "Proprioceptive Integration",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Many hypermobile patients have impaired joint position sense or poor confidence in joint control. Proprioceptive training helps connect stability work to function."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use simple balance and body-position tasks before advanced instability drills",
+        "Progress from stable surfaces to more challenging environments gradually",
+        "Use verbal and visual feedback to improve motor learning",
+        "Train the joint system in ways that are relevant to the patient’s daily life or sport",
+        "Keep quality of movement more important than novelty of exercise"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Return to Higher-Load Training",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Heavier loading can often be reintroduced, but usually only after a stability and proprioceptive foundation exists. The main rule is to progress by response, not by impatience."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Reintroduce load gradually rather than jumping back to previous training numbers",
+        "Use reduced range if end-range control is still poor",
+        "Respect flare signals without treating every flare as failure",
+        "Modify the exercise before abandoning strength training entirely",
+        "Keep long-term resilience as the goal, not rapid intensity escalation"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Joint-Safe TechniqueTrain in controlled ranges and avoid relying on passive end-range positions for “stability.” In hypermobility, softer lockout and better control usually beat maximal range and speed."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Hypermobility does not mean the patient should avoid strength training. In many cases, strength training is one of the most important long-term treatments.",
+        "The main goal is joint stability, load tolerance, and better motor control — not maximal flexibility.",
+        "Trigger points in hypermobile patients may be partly protective, so release-based treatment should be used thoughtfully and not in isolation.",
+        "Progress usually needs to be slower and more structured than in non-hypermobile populations.",
+        "Patients often improve most when exercise is individualized, paced, and integrated with management of sleep, autonomic symptoms, and central sensitization where relevant."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoIsometric external rotation View steps & dosage",
+        "Play demoIsometric hamstring holds View steps & dosage",
+        "Play demoMid-range isometric calf holds View steps & dosage",
+        "Play demoTriceps isometric holds View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024Effectiveness of Ultrasound Therapy, TheraBite Device, Masticatory Muscle Exercises, and Stabilization Splint for the Treatment of Masticatory Myofascial Pain: A Randomized Controlled TrialRandomized trial · Clinical and Experimental Dental Research",
+        "2022Effect of post-isometric relaxation versus myofascial release therapy on pain, functional disability, rom and qol in the management of non-specific neck pain: a randomized controlled trialRandomized trial · BMC Musculoskeletal Disorders",
+        "2020Effect of Therapeutic Jaw Exercises in the Treatment of Masticatory Myofascial Pain: A Randomized Controlled StudyRandomized trial · Journal of Oral & Facial Pain and Headache",
+        "2019The Effects Of Myofascial Release Technique Combined With Core Stabilization Exercise In Elderly With Non-Speciﬁc Low Back Pain: A Randomized Controlled, Single-Blind StudyRandomized trial · Clinical Interventions in Aging"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Liaghat B et al. Short-term effectiveness of high-load compared with low-load strengthening exercise on self-reported function in patients with hypermobile shoulders: a randomised controlled trial. Br J Sports Med. 2022.",
+        "2Liaghat B et al. One-year effectiveness of high-load compared with low-load strengthening exercise on self-reported function in patients with hypermobile shoulders: a secondary analysis from a randomised controlled trial. Br J Sports Med. 2024.",
+        "3Spanhove V et al. Home-based exercise therapy for treating shoulder instability in patients with hypermobile Ehlers-Danlos syndrome/hypermobility spectrum disorders. A randomized trial. Disabil Rehabil. 2023.",
+        "4Pacey V et al. Exercise in children with joint hypermobility syndrome and knee pain: a randomised controlled trial comparing exercise into hypermobile versus neutral knee extension. Pediatr Rheumatol Online J. 2013.",
+        "5Toprak Celenay S, Ozer Kaya D. Effects of spinal stabilization exercises in women with benign joint hypermobility syndrome: a randomized controlled trial. Rheumatol Int. 2017.",
+        "6Ferrell WR et al. Amelioration of symptoms by enhancement of proprioception in patients with joint hypermobility syndrome. Arthritis Rheum. 2004.",
+        "7Daman M et al. The effect of combined exercise therapy on knee proprioception, pain intensity and quality of life in patients with hypermobility syndrome: A randomized clinical trial. J Bodyw Mov Ther. 2019.",
+        "8Buryk-Iggers S et al. Exercise and Rehabilitation in People With Ehlers-Danlos Syndrome: A Systematic Review. Arch Rehabil Res Clin Transl. 2022.",
+        "9Malfait F et al. The 2017 international classification of the Ehlers-Danlos syndromes. Am J Med Genet C Semin Med Genet. 2017.",
+        "10Tofts L et al. Generalized Joint Hypermobility in Adults: A Systematic Review With Meta-Analysis to Identify Data-Driven Cut-offs Using the Beighton Score. Arthritis Care Res (Hoboken). 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/strength-hypermobility/"
+}

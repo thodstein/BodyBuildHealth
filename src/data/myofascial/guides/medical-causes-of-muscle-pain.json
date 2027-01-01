@@ -1,0 +1,488 @@
+{
+  "id": "medical-causes-of-muscle-pain",
+  "slug": "medical-causes-of-muscle-pain",
+  "title": "Medical Causes of Muscle Pain",
+  "summary": "Muscle pain on both sides? How statins, the thyroid and muscle disease differ from trigger points, and what CK and TSH tests can show.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain usually keeps to one region. Pain with a medical cause tends to be spread out and much the same on both sides."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Clue",
+        "Trigger point pain",
+        "A medical cause"
+      ],
+      "rows": [
+        [
+          "Where it hurts",
+          "One area or a few, often on one side.",
+          "Both sides at once, often the thighs, buttocks, shoulders and upper arms [1]."
+        ],
+        [
+          "What sets it off",
+          "A load, a movement or a long spell in one position.",
+          "Little link with any one movement. It may have begun after a new medicine or a higher dose."
+        ],
+        [
+          "Pressing on it",
+          "One spot brings back your usual pain.",
+          "Broad soreness, with no single spot that explains it."
+        ],
+        [
+          "Strength",
+          "Normal, once pain is allowed for.",
+          "Sometimes reduced: stairs, low chairs or lifting the arms become hard."
+        ],
+        [
+          "The rest of you",
+          "Well.",
+          "Tiredness, feeling cold, rash, fever or dark urine."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Weakness carries the most weight. Among 187 people referred to a neurologist for muscle pain, fatigue or poor exercise tolerance, 27% had a muscle disease, and weakness on examination was the strongest clue [2]."
+    },
+    {
+      "kind": "h",
+      "text": "Statins",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Aches are common in people who take a statin, and nearly as common in similar people who do not. The largest analysis pooled 19 blinded trials with 123,940 people. Over about four years, 27.1% of those given a statin and 26.6% given a placebo reported muscle pain or weakness. The extra cases came almost all in the first year, about 11 for every 1,000 people, and most were mild. In that year an estimated one in 15 of the reports came from the statin. On high doses a small excess may last longer [3]."
+    },
+    {
+      "kind": "p",
+      "text": "Two smaller blinded trials gave statin and placebo in turn to people who already blamed a statin for their symptoms. In one, with 200 people, average muscle symptoms were nearly the same in both periods. A minority may be sensitive: of the 113 who finished and went over their results, 17 scored at least one point out of 10 higher on the statin [4]. In the other, 60 people who had given up statins felt worse in months with tablets than without, whether statin or placebo, and stopping brought the same relief from both [5]. The symptoms were real. Expecting a side effect can bring them on, and an ordinary strain is easily blamed on the tablet."
+    },
+    {
+      "kind": "p",
+      "text": "Pain that does come from a statin usually starts within weeks to a few months of a new prescription or a higher dose, affects large muscles on both sides, and eases within one to two weeks of stopping. Pain in a single shoulder or knee is less likely to be the drug. High doses, interacting medicines, kidney or liver disease and hypothyroidism raise the risk [1]."
+    },
+    {
+      "kind": "h",
+      "text": "The rare immune reaction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In about 20 to 24 of every million statin users a year, the immune system starts to attack muscle, a disease called anti-HMGCR necrotizing myopathy. It is diagnosed after a median of three years on the drug [6]. The hips and thighs grow weak and stay weak after the statin is stopped, the muscle enzyme creatine kinase (CK) stays high in the blood, and an antibody test identifies the disease [7]. Growing weakness on a statin needs an early examination, even after years [8]."
+    },
+    {
+      "kind": "h",
+      "text": "Other medicines",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Aromatase inhibitors, used for breast cancer. Close to half of users report joint pain: 46% across 21 studies, which varied widely [9].",
+        "Corticosteroids taken for a long time. These weaken more than they hurt. Climbing stairs and rising from a chair become difficult, and CK is mostly normal [7].",
+        "Colchicine, used for gout. It can cause weakness and pain with a raised CK, more often in chronic kidney disease [7].",
+        "Immune checkpoint inhibitors, used for several cancers. Muscle inflammation affected 0.4% of patients at one large center, typically about a month after the first dose. New weakness, a drooping eyelid or double vision is a reason to call the cancer team the same day [10]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The thyroid",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "An underactive thyroid typically brings tiredness, weight gain and feeling cold. None of these is specific, so the diagnosis rests on blood tests [11]."
+    },
+    {
+      "kind": "p",
+      "text": "Weakness, cramps and aching muscles often come with it [12]. In one older study, 79% of people with newly found hypothyroidism had muscle or nerve complaints and 38% had weakness on examination. Thyroid hormone treats the cause, though muscles can take months to recover: after a year, 13% still had some weakness. An overactive thyroid weakens muscles too, usually with full recovery on treatment [13]."
+    },
+    {
+      "kind": "p",
+      "text": "A borderline result explains less. In 21 trials with 2,192 adults whose thyroid was only mildly underactive (a raised TSH with normal thyroid hormone), treatment did not improve thyroid symptoms or quality of life [14]."
+    },
+    {
+      "kind": "h",
+      "text": "Inflammatory muscle disease",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myositis is a group of rare autoimmune diseases. Loss of strength in the hips, thighs, shoulders and neck usually gives it away: rising from a low chair, climbing stairs, washing your hair. Pain is common too, reported by 64% to 100% of patients depending on the study [15], so it does not rule the disease out."
+    },
+    {
+      "kind": "p",
+      "text": "In dermatomyositis, a purplish rash around the eyes or purplish bumps over the knuckles may appear months before the weakness. Antibody tests help to name the type and show who needs checks of the lungs or for a hidden cancer. A prompt start of treatment improves the outlook [16]."
+    },
+    {
+      "kind": "p",
+      "text": "Inclusion body myositis comes on slowly in later life, more often in men, and picks out the front of the thighs and the muscles that bend the fingers. Knees give way, jars are hard to open, and swallowing may be affected [17]."
+    },
+    {
+      "kind": "h",
+      "text": "Vitamin D, viruses and hard exercise",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Vitamin D. A severe, lasting lack can weaken the hips and shoulders, so the level is among the first tests when those muscles are weak [18]. Milder shortage explains less. In a trial that asked 19,611 older adults about pain after five years, vitamin D had not reduced it compared with placebo. The 11% with a low level at the start did no better [19].",
+        "Viral illness. Aches usually pass with the infection. After COVID-19 they can last for months [20]. See Post-viral pain.",
+        "Unaccustomed exercise. Rarely, a very hard session breaks down enough muscle to harm the kidneys, which is called rhabdomyolysis. Pain, weakness, swelling and dark urine may all be present in as few as one in 10 cases [21]."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several irritable muscles at once can pass for a general illness, because they ache in the same places."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Shoulders and arms. The infraspinatus sends pain to the front of the shoulder and down the arm. The deltoid aches where it lies, and the upper trapezius refers up the neck to the temple.",
+        "Hips and thighs. The gluteus medius is felt in the low back, buttock and side of the hip, the gluteus minimus down the side or back of the leg, and the vastus lateralis on the outer thigh and knee."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Does a deficiency keep trigger points going?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Specialists have long listed hypothyroidism, low iron and low vitamin D among the reasons why muscle pain persists [22]. That advice rests mostly on clinical experience. In 120 people with chronic myofascial pain, about a third were deficient in vitamin D, but the level bore no relation to how much they hurt [23]. Two small trials gave such patients vitamin D, without a placebo group [24, 25]. No controlled trial seems to have tested whether correcting the thyroid or iron changes trigger points. A real deficiency is worth treating for its own sake."
+    },
+    {
+      "kind": "h",
+      "text": "Treating a sore muscle beside the cause",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A tender shoulder can be exercised, and massaged or needled for short-term relief, while the thyroid is treated or a medicine reviewed, as long as strength is normal. If one spot improves and the same ache stays on both sides, the search for a general cause should go on."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gout-1799.avif",
+      "alt": "Gout as a small black demon that bites a swollen foot."
+    },
+    {
+      "kind": "p",
+      "text": "Gout as a small black demon that bites a swollen foot. Gout hurts in the joint: it is one of the pains that do not start in the muscle.James Gillray, 1799. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Fibromyalgia",
+          "Months of widespread pain with poor sleep, fatigue and trouble concentrating [26].",
+          "The history and examination. Strength and CK are normal. No test confirms it [26]."
+        ],
+        [
+          "Polymyalgia rheumatica",
+          "Age over 50, pain in both shoulders and often the hips, with marked morning stiffness [27].",
+          "Raised CRP or ESR, after other causes are ruled out [27]."
+        ],
+        [
+          "Soreness after exercise",
+          "It follows new or harder effort, such as downhill walking, and peaks after two to three days [28].",
+          "Time. It fades within days."
+        ],
+        [
+          "Nerve root pain, from the neck or low back",
+          "Pain that shoots down one arm or leg, with tingling or numbness.",
+          "Reflexes, sensation and strength, and sometimes a scan."
+        ],
+        [
+          "Axial spondyloarthritis",
+          "Back pain that began gradually before age 45, with long morning stiffness, better with exercise than with rest [29].",
+          "The history, an HLA-B27 blood test and imaging of the sacroiliac joints [29]."
+        ],
+        [
+          "Hypermobility",
+          "Very flexible, unstable joints with lasting pain and often fatigue [30].",
+          "Examination of the joints and the family history."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Go to an emergency department for dark, cola-colored urine with muscle pain, swelling or weakness, because muscle may be breaking down [21]. Go too for muscle weakness with trouble swallowing or breathing [10, 18]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A few questions do much of the sorting:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Is the pain in one region, or on both sides of the body?",
+        "Are the muscles weak, or do they only hurt?",
+        "Which medicines and supplements were started or raised in the months before, and how much alcohol do you drink?",
+        "Is there anything else, such as feeling cold, a rash, fever or long morning stiffness?",
+        "Was there unusual exertion or a viral illness?"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Strength against pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pain makes people hold back, and tired muscles feel weak. True weakness is a different finding and changes the search [18, 31]. The examiner tests one muscle group at a time and watches you rise from a chair. A weak muscle fails at the first attempt, while a tired one starts well and then gives out [32]. If pain is what stops you, say so."
+    },
+    {
+      "kind": "h",
+      "text": "Blood tests",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CK leaks from damaged muscle. It is most useful with weakness, dark urine, severe pain or a suspect medicine [8]. Hard exercise can raise it steeply for several days, so a high result is often repeated after a week without training. Normal values also differ with sex and ancestry [12].",
+        "TSH checks the thyroid. It is worth asking about when the ache is widespread, you feel cold and tired, or aches begin on a statin [1].",
+        "CRP and ESR measure inflammation. They help when stiffness is worst in the morning, or with fever or weight loss. CRP is often normal in axial spondyloarthritis [29]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A local, load-related pain with full strength seldom needs any of these."
+    },
+    {
+      "kind": "h",
+      "text": "Why a normal CK does not end the question",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A normal CK makes rhabdomyolysis and most muscle inflammation unlikely [8]. But CK is usually normal in weakness from corticosteroids [7] and in muscle symptoms on a statin [1]. Even in inflammatory muscle disease, 10 of 85 patients had a normal CK at diagnosis [33]. If weakness is real, the next steps are antibodies, electrical tests of the muscle, MRI or a biopsy [18]."
+    },
+    {
+      "kind": "p",
+      "text": "A raised CK is not a diagnosis. In the study of 187 people, about one in three with a raised level had a muscle disease [2]. Damaged muscle also raises AST and ALT, the “liver” enzymes, which can send the search to the wrong organ [33]."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "When a statin is suspected",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Speak with the prescriber before you stop. For every 1,000 people who lower LDL cholesterol by 1 mmol/L (about 39 mg/dL) for five years, statins prevent about 50 major events, such as a heart attack or stroke, in those who already have vascular disease, and about 25 in those who do not [3]."
+    },
+    {
+      "kind": "p",
+      "text": "The first step is to check strength, CK, the thyroid and other medicines. With mild aches, the statin can usually continue meanwhile [3]. If doubt remains, the prescriber may pause it for two to four weeks and then try a lower dose or a different statin [1]. Of 6,579 people who restarted after a suspected side effect of any kind, 92% were taking a statin a year after that side effect [34]. Other cholesterol-lowering drugs exist for those who cannot [1]."
+    },
+    {
+      "kind": "h",
+      "text": "When another medicine is suspected",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The same rule applies. An aromatase inhibitor is an effective cancer treatment [9], and corticosteroids taken for more than a few weeks are lowered step by step, so that the body can make its own cortisol again [35]. The team can adjust the dose, change the drug or treat the symptom."
+    },
+    {
+      "kind": "h",
+      "text": "Thyroid and inflammatory disease",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Medical treatment comes first: thyroid hormone in one case, medicines that calm the immune system in the other. For inclusion body myositis, an effective drug is still being sought [17]. For the other forms, the British guideline advises tailored exercise with a specialist therapist, even while the disease is active [36]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Before the visit, list every medicine and supplement with the date it was started or changed. Note whether rising from a chair without your hands has become harder. Photograph any rash."
+    },
+    {
+      "kind": "p",
+      "text": "If your strength is normal and there are no urgent signs, keep moving at a level that still feels easy the next day:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Walking program, starting short;",
+        "Chair squat, for the thighs and buttocks;",
+        "Glute bridge, when standing work is tiring;",
+        "Wall push-up, for the shoulders and arms."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "If effort brings a setback a day or two later, do less and build up more slowly."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Can I exercise while taking a statin?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Yes, in most cases. In a 2023 study, 100 people walked 30 to 50 km a day for four days. Blood signs of muscle injury rose no more in statin users, even those with muscle symptoms, than in the others [37]. Hard, unfamiliar exercise can raise CK, so build up gradually [8]."
+    },
+    {
+      "kind": "h",
+      "text": "Does coenzyme Q10 help with statin pain?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "It is uncertain. A 2025 analysis of seven small trials found about one point out of 10 less pain, but three of four earlier analyses had found no effect [38]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain on both sides, with weakness or a general feeling of being unwell, suggests something more than trigger points.",
+        "Most muscle aches in people who take statins have another cause, and many who stopped can take one again.",
+        "True weakness needs a search for its cause, even when CK is normal.",
+        "A sore muscle can be treated alongside the medical cause."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Fibromyalgia and myofascial pain, Polymyalgia rheumatica, Talking to your doctor"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWalking program View steps & dosage",
+        "Play demoChair squat View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoWall push-up View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Prevalence and risk factors of vitamin D deficiency among patients with chronic myofascial pain syndrome: a cross-sectional studyClinical study · BMC Nutrition",
+        "2025Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trialRandomized trial · BMC Oral Health"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Cha JJ et al. Diagnosis and Management of Statin-Associated Muscle Symptoms. Korean Circ J. 2025.",
+        "2Te Riele MG et al. The yield of diagnostic work-up of patients presenting with myalgia, exercise intolerance, or fatigue: A prospective observational study. Neuromuscul Disord. 2017.",
+        "3Cholesterol Treatment Trialists' Collaboration. Effect of statin therapy on muscle symptoms: an individual participant data meta-analysis of large-scale, randomised, double-blind trials. Lancet. 2022.",
+        "4Herrett E et al. Statin treatment and muscle symptoms: series of randomised, placebo controlled n-of-1 trials. BMJ. 2021.",
+        "5Howard JP et al. Side Effect Patterns in a Crossover Trial of Statin, Placebo, and No Treatment. J Am Coll Cardiol. 2021.",
+        "6Khoo T et al. The incidence of anti-HMGCR immune-mediated necrotizing myopathy: an Australian and UK retrospective multi-site cohort study. Rheumatology (Oxford). 2025.",
+        "7Miernik S et al. Drug-Induced Myopathies: A Comprehensive Review and Update. Biomedicines. 2024.",
+        "8Epelde F. Statin-Associated Muscle Symptoms and Myotoxicity: A Clinically Oriented Narrative Review with a Practical Prevention, Evaluation, and Management Algorithm. Medicina (Kaunas). 2026.",
+        "9Beckwée D et al. Prevalence of aromatase inhibitor-induced arthralgia in breast cancer: a systematic review and meta-analysis. Support Care Cancer. 2017.",
+        "10Jayan A et al. Immune Checkpoint Inhibitor-induced Myositis. Rheum Dis Clin North Am. 2024.",
+        "11Taylor PN et al. Hypothyroidism. Lancet. 2024.",
+        "12Moghadam-Kia S et al. Approach to asymptomatic creatine kinase elevation. Cleve Clin J Med. 2016.",
+        "13Duyff RF et al. Neuromuscular findings in thyroid dysfunction: a prospective clinical and electrodiagnostic study. J Neurol Neurosurg Psychiatry. 2000.",
+        "14Feller M et al. Association of Thyroid Hormone Therapy With Quality of Life and Thyroid-Related Symptoms in Patients With Subclinical Hypothyroidism: A Systematic Review and Meta-analysis. JAMA. 2018.",
+        "15Leclair V et al. Pain in autoimmune inflammatory myopathies: a scoping review. RMD Open. 2023.",
+        "16Parga A et al. An Update on Dermatomyositis and Related Inflammatory Myopathies: Cutaneous Clues, Skeletal Muscle Involvement, and Advances in Pathogenesis and Treatment. Muscles. 2025.",
+        "17Naddaf E. Inclusion Body Myositis. Continuum (Minneap Minn). 2025.",
+        "18Suresh E et al. Proximal myopathy: diagnostic approach and initial management. Postgrad Med J. 2013.",
+        "19Soens MA et al. The effect of vitamin D and omega-3 fatty acid supplementation on pain prevalence and severity in older adults: a large-scale ancillary study of the VITamin D and OmegA-3 triaL (VITAL). Pain. 2024.",
+        "20Pupillo E et al. Prevalence and trajectories of post-COVID-19 neuromuscular conditions: A systematic-review and meta-analysis. J Neurol Sci. 2026.",
+        "21Richert Q et al. Updates on Rhabdomyolysis: A Clinically Oriented Narrative Review. Chest. 2026.",
+        "22Gerwin RD. A review of myofascial pain and fibromyalgia--factors that promote their persistence. Acupunct Med. 2005.",
+        "23Channarong P et al. Prevalence and risk factors of vitamin D deficiency among patients with chronic myofascial pain syndrome: a cross-sectional study. BMC Nutr. 2023.",
+        "24Kahraman NH et al. Comparative evaluation of the effects of diclofenac sodium and vitamin D supplementation on symptoms in individuals with myofascial pain and vitamin D deficiency: a randomized controlled clinical trial. BMC Oral Health. 2025.",
+        "25Chuengmankhong C et al. Effectiveness of weekly ergocalciferol 40,000 IU versus 80,000 IU in chronic myofascial pain syndrome and vitamin D deficiency: A randomized, single-blind, active-controlled trial. J Back Musculoskelet Rehabil. 2026.",
+        "26Filipovic T et al. Fibromyalgia: Understanding, Diagnosis and Modern Approaches to Treatment. J Clin Med. 2025.",
+        "27Dejaco C et al. Polymyalgia Rheumatica. N Engl J Med. 2026.",
+        "28Hotfiel T et al. Advances in Delayed-Onset Muscle Soreness (DOMS): Part I: Pathogenesis and Diagnostics. Sportverletz Sportschaden. 2018.",
+        "29Bittar M et al. Axial Spondyloarthritis: A Review. JAMA. 2025.",
+        "30Atwell K et al. Diagnosis and Management of Hypermobility Spectrum Disorders in Primary Care. J Am Board Fam Med. 2021.",
+        "31Larson ST et al. Muscle Weakness in Adults: Evaluation and Differential Diagnosis. Am Fam Physician. 2020.",
+        "32Saguil A. Evaluation of the patient with muscle weakness. Am Fam Physician. 2005.",
+        "33Mathur T et al. Serum transaminases are frequently elevated at time of diagnosis of idiopathic inflammatory myopathy and normalize with creatine kinase. J Clin Rheumatol. 2014.",
+        "34Zhang H et al. Discontinuation of statins in routine care settings: a cohort study. Ann Intern Med. 2013.",
+        "35Beuschlein F et al. European Society of Endocrinology and Endocrine Society Joint Clinical Guideline: Diagnosis and Therapy of Glucocorticoid-induced Adrenal Insufficiency. J Clin Endocrinol Metab. 2024.",
+        "36Oldroyd AGS et al. British Society for Rheumatology guideline on management of paediatric, adolescent and adult patients with idiopathic inflammatory myopathy. Rheumatology (Oxford). 2022.",
+        "37Allard NAE et al. Prolonged Moderate-Intensity Exercise Does Not Increase Muscle Injury Markers in Symptomatic or Asymptomatic Statin Users. J Am Coll Cardiol. 2023.",
+        "38Kovacic S et al. Effects of coenzyme Q10 supplementation on myopathy in statin-treated patients: a systematic review and meta-analysis. J Nutr Sci. 2025."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/medical-causes-of-muscle-pain/"
+}

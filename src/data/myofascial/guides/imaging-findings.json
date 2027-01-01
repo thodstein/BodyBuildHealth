@@ -1,0 +1,389 @@
+{
+  "id": "imaging-findings",
+  "slug": "imaging-findings",
+  "title": "Understanding Imaging Findings",
+  "summary": "Imaging results need clinical context. Many findings are age-related, and a scan alone does not tell the full story of your pain.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why Context Matters",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/imaging-overview.jpg",
+      "alt": "Imaging Findings"
+    },
+    {
+      "kind": "p",
+      "text": "Imaging Findings Prevalence in Asymptomatic Adults by Age"
+    },
+    {
+      "kind": "p",
+      "text": "Imaging technology has transformed how clinicians evaluate musculoskeletal conditions. However, imaging findings need to be interpreted in clinical context. Many findings that appear on scans — disc bulges, degenerative changes, bone spurs — are common in people who have no pain at all. The presence of a finding on a scan does not automatically mean it is the cause of your symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Research has consistently shown that many imaging abnormalities are age-related and present in a large proportion of the asymptomatic population. A landmark study (Jensen 1994, NEJM) found disc abnormalities in 64% of pain-free volunteers. A systematic review (Brinjikji 2015) confirmed that disc bulges, degeneration, and other findings are common across all age groups in people without symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Research has also shown that the language used in radiology reports can influence how patients experience their condition. Alarming terminology — even for common findings — can increase worry and may affect recovery expectations. Context on whether a finding is common for your age can keep alarming terminology from driving worry."
+    },
+    {
+      "kind": "p",
+      "text": "Some sources of pain — including muscular and soft tissue conditions — are not well visualized on standard imaging. This means that a normal scan does not rule out all possible causes of pain. When imaging is normal but symptoms persist, clinical examination can help identify contributors that scans do not capture."
+    },
+    {
+      "kind": "p",
+      "text": "The key point: Imaging shows anatomy. Clinical examination and history show the relationship between anatomy and symptoms. The two together are more informative than either alone."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSupraspinatusSupraspinatus 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedPiriformisPiriformis 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "When Imaging Findings Are Significant",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While most imaging findings are incidental or age-related, certain combinations of imaging and clinical findings are genuinely important and may require action."
+    },
+    {
+      "kind": "p",
+      "text": "New neurological deficit with corresponding imaging findingsRed Flag Severity: 5 of 5When clinical signs (weakness, sensory loss, reflex changes) match a specific imaging finding at the same level, this is clinically significant and may require intervention."
+    },
+    {
+      "kind": "p",
+      "text": "Cancer history with new vertebral lesionRed Flag Severity: 5 of 5A new vertebral lesion in a patient with known cancer history requires urgent assessment. Do not assume it is a degenerative change."
+    },
+    {
+      "kind": "p",
+      "text": "Significant worry about imaging resultsCaution Severity: 3 of 5If imaging results are causing you significant worry or changing your behavior (avoiding activity, catastrophizing), discussing the findings in context with your clinician can help."
+    },
+    {
+      "kind": "p",
+      "text": "When Imaging Adds ValueImaging is most helpful when there is a specific clinical question: progressive neurological symptoms, significant trauma, unexplained weight loss, night pain, or fever. In these cases, imaging can identify findings that need attention. For routine musculoskeletal pain without these features, clinical examination is often more informative."
+    },
+    {
+      "kind": "p",
+      "text": "Age-relatedCommon imaging findingsMany findings on MRI and X-ray are present in a large proportion of people without pain — making prevalence the first thing to weigh when reading a report"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/radiguet-xray.avif",
+      "alt": "A man lies on a couch with a glass tube near his head, while Arthur Radiguet works a table of coils and wires."
+    },
+    {
+      "kind": "p",
+      "text": "A man lies on a couch with a glass tube near his head, while Arthur Radiguet works a table of coils and wires. This is an X-ray examination from the early years of the method.Radiographie Radiguet. Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Brinjikji et al., AJNR Am J Neuroradiol 2015;36(4):811–816 (33 studies, n = 3,110)."
+    },
+    {
+      "kind": "h",
+      "text": "Common Findings Explained",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are the imaging findings encountered most frequently. Understanding how common they are in people without symptoms can help put your own results in perspective."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Disc Bulge / HerniationA common and often incidental findingDisc abnormalities are frequently found on MRI in people without pain. A large study (Jensen 1994, NEJM) found disc abnormalities in 64% of pain-free subjects. A systematic review (Brinjikji 2015) found that disc bulges are present in roughly half of asymptomatic 40-year-olds and the majority of asymptomatic people over 60. A disc finding on imaging does not automatically mean it is the cause of your pain — the clinical picture matters. In some cases, a disc finding is clinically significant. In others, it is incidental.",
+        "Degenerative Disc DiseaseA common age-related changeDespite the name, \"degenerative disc disease\" describes age-related changes in the disc, similar to other wear-related changes elsewhere in the body. These changes are very common in asymptomatic adults and become more prevalent with age. The label itself can be alarming, but the finding is often not the explanation for pain. It is relevant mainly when symptoms match the level of the change rather than the change alone.",
+        "Facet ArthrosisA common finding, especially over age 50Facet joint changes on imaging are common in older adults. They become clinically relevant when the clinical picture matches — for example, pain that worsens with standing and extension, and improves with sitting. A finding of facet arthrosis on imaging, without this clinical pattern, may be incidental.",
+        "Rotator Cuff Findings on MRICommon in asymptomatic shoulders, especially with agePartial and full-thickness rotator cuff changes are found in a significant proportion of pain-free shoulders, particularly over age 50 (Teunis 2014). In a 2026 population study of 602 Finnish adults aged 41 to 76, 99% had at least one rotator cuff change on MRI, and the changes were about as common in shoulders without symptoms (96%) as in shoulders with them (98%) [1]. An imaging finding of rotator cuff change does not automatically require surgery. Clinical correlation — strength testing, functional limitation, and response to conservative treatment — helps determine whether the imaging finding is the source of symptoms.",
+        "Spinal Stenosis and OsteophytesCommon on imaging, not always symptomaticModerate radiological stenosis and osteophytes (bone spurs) are common and often asymptomatic. Clinical stenosis requires a specific symptom pattern — typically leg symptoms that worsen with walking and improve with sitting or bending forward — plus imaging findings of significant canal compromise. Osteophytes on X-ray are common over age 60 and are usually not the explanation for pain."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A Note on Report LanguageTerms like \"tears,\" \"degeneration,\" and \"damage\" in radiology reports can sound alarming. Many of these findings are common for age and present in people without pain. Context on whether a finding is common for your age can prevent unnecessary worry."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/disc-resorption.avif",
+      "alt": "Two side views of the same lower back on MRI, before and after"
+    },
+    {
+      "kind": "p",
+      "text": "A herniated disc that shrank on its own, on MRI. On the left, the lowest part of the back with the disc pressing into the canal. On the right, the same person after five months of treatment without surgery: the herniated part is gone. This does not happen in every case.Golubović et al., NeuroSci, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "What the Research Shows",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Research on imaging and pain has produced consistent findings over three decades: the correlation between imaging abnormalities and pain is often weaker than expected. This does not mean imaging is not useful — it means imaging is most valuable when interpreted alongside clinical assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Several bodies of evidence are particularly relevant: the Brinjikji 2015 systematic review establishing how common asymptomatic imaging findings are; research showing that report language can influence pain outcomes; and the Jarvik 2003 JAMA study suggesting that early MRI for acute low back pain may increase intervention rates without improving outcomes."
+    },
+    {
+      "kind": "p",
+      "text": "A disc bulge on MRI may be as common as grey hair — it tells you about age, not necessarily about pain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Jensen 199464% of pain-free subjects had disc abnormalities on MRI",
+        "Brinjikji 2015Disc bulges and degenerative changes are common across all age groups in asymptomatic adults",
+        "Jarvik 2003Early MRI for acute low back pain may increase intervention rates without improving outcomes"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A useful question: Before attributing pain to an imaging finding, it helps to ask: \"Is this finding common in people without pain at this age?\" If it is, the finding may be incidental. Clinical examination can help determine whether it is relevant to your symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Understanding Your Report",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These frameworks can help you understand what your radiology report means and what questions to ask about your results."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Radiology Report LanguageWhat Mild / Moderate / Severe Means on a ReportRadiologists grade findings based on anatomical appearance, not on how much pain you have. A \"severe\" finding may cause no symptoms; a \"mild\" one may be clinically significant. The grading describes what the scan looks like, not your pain level. A clinician pairs the grade with your examination to judge whether it explains your symptoms.",
+        "Report Language and ExpectationsHow Reports Can Affect How You FeelResearch has shown that the language used in radiology reports can influence how patients experience their pain. Words like \"tears,\" \"degeneration,\" and \"damage\" can increase worry and may affect recovery expectations — even when the findings are common for age. Context for whether these words describe a problem or a common age-related finding can prevent unnecessary alarm.",
+        "When Imaging Is HelpfulSituations Where Imaging Adds ValueImaging is most useful when there is a specific clinical question it can answer: persistent neurological symptoms that need localization, suspected structural pathology with matching clinical signs, red flags (unexplained weight loss, fever, cancer history), pre-procedural planning, or monitoring known structural disease. For routine musculoskeletal pain without red flags, imaging does not change management in many cases.",
+        "Questions to Ask About Your ScanMaking Sense of Your ResultsHelpful questions include: \"Is this finding common in people without pain?\" \"Does this explain my specific symptoms?\" \"Would treatment change based on this finding?\" \"Is there a clinical test that can help determine whether this finding is the source of my pain?\" Interpreting imaging in the context of a physical examination generally gives a more complete picture than the report alone."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/xray-room.avif",
+      "alt": "A bearded technician stands beside an X-ray apparatus on a wheeled table, in a London hospital."
+    },
+    {
+      "kind": "p",
+      "text": "A bearded technician stands beside an X-ray apparatus on a wheeled table, in a London hospital. X-ray pictures of bones and chests hang on the wall behind him.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Working With Your Results",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "How you and your clinician work with imaging results depends on the clinical context. The following scenarios cover the most common situations."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/imaging-treatment.jpg",
+      "alt": "Clinical Decision Framework"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical Decision Framework Imaging vs. Examination Priority"
+    },
+    {
+      "kind": "h",
+      "text": "When Imaging Shows an Incidental Finding",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Many imaging findings are common for age and may not be the source of your symptoms. When clinical assessment does not match the imaging finding, conservative approaches are usually the first step."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Discuss the finding with your clinician in the context of your symptoms and examination",
+        "Understand that a finding on a scan does not mean it needs treatment if it is not causing your symptoms",
+        "Physical therapy and self-care may be appropriate regardless of what the scan shows",
+        "Follow-up imaging is usually not needed unless symptoms change significantly"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When Imaging Findings Match Clinical Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When clinical examination findings and imaging point in the same direction, imaging adds value by confirming what assessment suggests and helping guide treatment decisions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Nerve root compression with matching clinical signs — imaging supports the clinical picture",
+        "Pre-procedural planning: imaging defines anatomy before intervention",
+        "Monitoring known structural conditions over time"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When Imaging Is Normal but You Have Pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Normal imaging in the presence of pain does not mean nothing is wrong. It means imaging has not identified a structural cause. Pain can come from muscles, nerves, joints, and other sources that standard imaging may not capture well. Clinical examination can help identify contributing factors that scans do not show."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A normal scan rules out certain structural causes — that is useful information",
+        "Musculoskeletal causes including muscle and soft tissue sources are not well visualized on standard imaging",
+        "A clinical examination that includes musculoskeletal assessment may identify contributors that imaging cannot",
+        "Normal imaging with persistent pain is a common clinical scenario, not a dead end"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Considering Surgery",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When surgery is being considered, it is reasonable to ask how well the imaging findings match your symptoms, what conservative options have been tried, and what the expected outcomes are compared to continued non-surgical care."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ask: \"Do my symptoms match this imaging finding specifically?\"",
+        "Ask: \"What conservative treatments have been tried, and for how long?\"",
+        "Ask: \"What are the expected outcomes with and without surgery?\"",
+        "A second opinion is reasonable when surgery is based primarily on imaging findings"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Many imaging findings — including disc bulges, degenerative changes, and partial rotator cuff tears — are common in people without pain, especially with age.",
+        "The language used in radiology reports can influence how patients feel about their condition. Reports describe anatomy, not necessarily the cause of your pain.",
+        "Some conditions, including myofascial trigger points, are not visible on standard imaging. A normal scan in the presence of pain means imaging has not identified the cause — not that nothing is wrong.",
+        "Imaging is most useful when it answers a specific clinical question, particularly when clinical assessment and imaging findings point in the same direction.",
+        "Imaging results are best interpreted by a clinician who has also examined you — the scan and the examination together give a more complete picture than either alone."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-shear-wave-elastography-plate.webp",
+      "alt": "Minimalist linear ultrasound probe resting on a frosted acrylic muscle block showing concentric shear-wave ripples around a tight slate-blue myofascial knot."
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound shear-wave elastography quantifies local tissue stiffness in kilopascals (kPa)."
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial overload, local hypoxia & nociceptor sensitization",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Sustained loadLow-level static loading compresses muscle capillariesProlonged postural holding or repetitive submaximal contractions raise intramuscular pressure and restrict local microcirculation.Early intervention targets perpetuating ergonomic and load patterns rather than symptoms alone.",
+        "2Metabolic stressModel: reduced blood flow lowers ATP and local pHReduced oxygen delivery keeps sarcomeres contracted in a taut band while acidic metabolites sensitize nearby pain endings.Palpation reproduces a familiar deep ache rather than sharp surface tenderness.",
+        "3Peripheral sensitizationNeuropeptides and cytokines amplify local nociceptionIn small microdialysis studies supporting the integrated hypothesis, higher local substance P, CGRP, bradykinin, and inflammatory mediators have been linked to lower pressure pain thresholds.Objective elastography and algometry can quantify these localized changes.",
+        "4Referred patternDorsal horn convergence projects pain to predictable zonesSustained afferent input recruits neighboring spinal segments, creating referred pain away from the primary taut band.Examining upstream muscles is essential when local imaging looks unremarkable."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BMC Musculoskeletal Disorders (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoBand external rotation View steps & dosage",
+        "Play demoCervical retractions View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Immediate efficacy of low-intensity focused ultrasound versus planar ultrasound in patients with myofascial pain syndrome of upper trapezius: a randomized controlled clinical trialRandomized trial · BMC Musculoskeletal Disorders",
+        "2020Efficacy of Extracorporeal Shock Wave Therapy on pain, function in Myofascial Pain Syndrome of the Trapezius: a systematic review and meta-analysisMeta-analysis · Archives of Physical Medicine and Rehabilitation",
+        "2026Differences in the Thoracolumbar Fascia Between Low Back Pain Patients and Healthy Individuals: A Systematic Review with Meta-AnalysisSystematic review · Sports Medicine - Open",
+        "2025A comparative study of sonographic and clinical parameters in patient with upper trapezius muscle trigger point following dry needling and intramuscular electrical stimulation: a randomized control trialRandomized trial · Chiropractic & Manual Therapies"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Ibounig T et al. Incidental Rotator Cuff Abnormalities on Magnetic Resonance Imaging. JAMA Intern Med. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/imaging-findings/"
+}

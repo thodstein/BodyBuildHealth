@@ -1,0 +1,200 @@
+{
+  "id": "where-do-i-start",
+  "slug": "where-do-i-start",
+  "title": "Where Do I Start?",
+  "category": "Start Here",
+  "summary": "Where Do I Start? — A short guide to help you find resources that fit your situation (Getting Started).",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Find Your Starting Point",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Answer a few quick questions and we will suggest resources that may fit your situation. Nothing is stored. If you have warning signs, go straight to a medical assessment instead. Warning signs include progressive weakness, fever, a major injury, chest pain, worsening neurological symptoms, and any change that is clearly outside your usual pattern. In an emergency, such as sudden loss of strength, a change in consciousness, or severe chest pain, call your local emergency number."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Your Situation",
+        "Context",
+        "Priority"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What brings you here?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Choose the option that feels closest to your situation"
+    },
+    {
+      "kind": "p",
+      "text": "I am dealing with pain and looking for helpI think I might have this condition but I am not sureI am trying to help someone I care aboutI am a healthcare professional"
+    },
+    {
+      "kind": "h",
+      "text": "Or Browse Directly",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "If you would rather skip the quiz, these four resources cover orientation, self-assessment, flare support, and browsing by region."
+    },
+    {
+      "kind": "h",
+      "text": "What Is Myofascial Pain?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A clear overview of the condition and how it is generally understood."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tool",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Answer a few questions to see whether your symptoms may fit a myofascial pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Flare-Up Survival Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Practical support for difficult pain periods."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "h",
+      "text": "Condition Pathways",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse by pain location to explore possible contributors and relevant resources."
+    },
+    {
+      "kind": "p",
+      "text": "Explore"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/where-start-wizard.jpg",
+      "alt": "Where Do I Start"
+    },
+    {
+      "kind": "p",
+      "text": "Where Do I Start Overview Illustration"
+    },
+    {
+      "kind": "h",
+      "text": "Common Questions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Short answers to the questions newcomers ask most."
+    },
+    {
+      "kind": "h",
+      "text": "Is myofascial pain a recognized condition?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome is a recognized clinical concept in musculoskeletal medicine. How often it is identified in practice varies, but the condition itself is well described in clinical literature."
+    },
+    {
+      "kind": "h",
+      "text": "Can this be cured?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Outcomes vary. Some people improve substantially, especially when symptoms are more localized and the main contributing factors can be addressed. Others improve more gradually and need longer-term management rather than a single turning point."
+    },
+    {
+      "kind": "h",
+      "text": "Will I need medications forever?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Usually not as a starting assumption. Many people use medications only as one part of a broader plan, and some use them only temporarily or during flares. The role of medication depends on the pattern and the clinician’s recommendation."
+    },
+    {
+      "kind": "h",
+      "text": "How long until I feel better?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "That depends on many factors, including how long symptoms have been present, how many areas are involved, what keeps the symptoms recurring, and how consistently treatment is applied. Progress is usually gradual rather than sudden."
+    },
+    {
+      "kind": "h",
+      "text": "What if my doctor is not familiar with this?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Experience with myofascial pain varies. If you feel your symptoms are not being understood, it may help to seek a clinician with stronger musculoskeletal or pain-evaluation experience."
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2013Intra-oral myofascial therapy versus education and self-care in the treatment of chronic, myogenous temporomandibular disorder: a randomised, clinical trialRandomized trial · Chiropractic & Manual Therapies",
+        "2021Pain Neuroscience Education Combined with Therapeutic Exercises Provides Added Benefit in the Treatment of Chronic Neck PainRandomized trial · International Journal of Environmental Research and Public Health",
+        "2025Effectiveness of Pain Neuroscience Education in Reducing Pain, Disability, Kinesiophobia, and Catastrophizing in Patients with Chronic Low Back Pain: A Systematic Review and Meta-AnalysisMeta-analysis · Medical Sciences (Basel)",
+        "2020Myofascial pain syndrome and its relation to trigger points, facial form, muscular hypertrophy, deflection, joint loading, body mass index, age and educational statusClinical study · Journal of International Society of Preventive and Community Dentistry"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/where-do-i-start/"
+}

@@ -1,0 +1,323 @@
+{
+  "id": "ims-vs-dry-needling",
+  "slug": "ims-vs-dry-needling",
+  "title": "Intramuscular Stimulation (IMS)",
+  "summary": "Chan Gunn's neuropathic model for treating chronic myofascial pain through deep intramuscular needle stimulation",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Two Philosophies — One Needle",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ims-vs-dry-overview.jpg",
+      "alt": "IMS vs. Dry Needling"
+    },
+    {
+      "kind": "p",
+      "text": "IMS vs. Dry Needling Theoretical Model Comparison Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Although IMS and Dry Needling use the same solid filiform needle, they come from two different clinical traditions: Chan Gunn's neuropathic hypothesis (1970s–80s) and Travell and Simons' peripheral trigger-point framework. Both serve as short-term symptom-modulating adjuncts within active rehab."
+    },
+    {
+      "kind": "p",
+      "text": "Gunn's unvalidated neuropathic hypothesis proposes that chronic myofascial pain originates from subtle spinal nerve-root irritation (\"spondylogenic neuropathy\"), causing segmental muscle supersensitivity and paraspinal tightness even without classic radiculopathy signs on exam."
+    },
+    {
+      "kind": "p",
+      "text": "The Travell–Simons framework centers on focal tender spots in peripheral taut bands, paired with Simons' proposed \"energy crisis\" model of endplate dysfunction and nociceptor sensitization. Spontaneous electrical activity (SEA) has been studied on research EMG, though its specificity remains debated."
+    },
+    {
+      "kind": "p",
+      "text": "In everyday practice, many clinicians stay pragmatic rather than dogmatic: they check both the spine and peripheral muscles, use needling only as an optional short-term adjunct, and anchor recovery in graded strengthening, load management, and sleep/stress care."
+    },
+    {
+      "kind": "p",
+      "text": "Why trigger points recur: When myofascial pain improves briefly after Dry Needling but recurs within weeks, the driver often reflects unaddressed loading, strength deficits, sleep/stress factors, central sensitization, or — in some cases — coexisting spinal pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Safety & Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Needling — whether IMS or Dry Needling — is a generally safe intervention in trained hands, but several patient presentations require special attention before treatment proceeds. The following contraindications and cautions apply to both techniques unless otherwise specified."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulation — warfarin INR >3 or recent NOAC doseCaution Severity: 5 of 5Risk stratification required before any needling. INR >3 or NOAC taken within 12 hours: absolute contraindication for deep needling (paraspinal IMS, deep peripheral IMS). Superficial Dry Needling may be acceptable with patient-specific risk discussion and haematologist input for complex cases."
+    },
+    {
+      "kind": "p",
+      "text": "Pneumothorax risk — paraspinal and anterior chest needlingCaution Severity: 5 of 5Thorough training in surface anatomy and needle depth control is non-negotiable before needling the cervical paraspinals, scalenes, pectoralis minor, subclavius, or thoracic paraspinals. Knowing the depth to the lung apex in each patient's body habitus is a prerequisite skill — not an optional refinement. Pneumothorax from needling is rare but potentially life-threatening; new chest pain, dyspnea, or persistent cough after upper-body needling requires urgent emergency evaluation with clinical assessment, pulse oximetry, and chest imaging (chest X-ray or point-of-care lung ultrasound)."
+    },
+    {
+      "kind": "p",
+      "text": "Needling through skin lesions, active infection, or open woundsCaution Severity: 5 of 5Absolute contraindication. Active local infection, cellulitis, open skin breakdown, or undiagnosed skin lesion overlying the target area precludes needling at that site. Systemic sepsis or active bacteremia is a contraindication to any needling."
+    },
+    {
+      "kind": "p",
+      "text": "Post-needling soreness >72 hours or new neurological symptomsCaution Severity: 3 of 5Mild post-needling soreness (24-48 hours) is expected and represents a normal healing flare, particularly after IMS paraspinal treatment. Soreness persisting beyond 72 hours, or any new neurological symptom (new weakness, dermatomal numbness, bladder change) following needling, requires urgent clinical review to differentiate an exaggerated treatment flare from nerve injury. Do not rebook for further needling until assessed."
+    },
+    {
+      "kind": "p",
+      "text": "IMS vs. DNTwo models, one clinical problemBoth IMS and Dry Needling address chronic myofascial pain — they differ in theoretical framework, target tissue, and diagnostic emphasis, not in the fundamental goal of restoring normal muscle function and reducing pain"
+    },
+    {
+      "kind": "h",
+      "text": "Key Comparison Dimensions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Choosing the Right TechniqueIf pain eases after needling but keeps returning within weeks, review load management, strength deficits, sleep, stress, central sensitization, and possible spinal contributors with your clinician rather than assuming more needling alone is the answer."
+    },
+    {
+      "kind": "p",
+      "text": "Four dimensions define the practical differences between IMS and Dry Needling. Understanding each dimension allows clinicians and patients to make informed decisions about which approach is appropriate and why."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Theoretical ModelTwo distinct clinical hypothesesIMS rests on Chan Gunn's unvalidated neuropathic hypothesis that chronic myofascial pain stems from subclinical spinal nerve-root irritation (\"spondylogenic neuropathy\"). Dry Needling follows the Travell–Simons peripheral trigger-point model. Both remain working frameworks rather than proven etiologies.",
+        "Target TissueWhat the needle is aimed atIMS targets deep motor points and paraspinal muscles within a hypothesized spinal segment. Dry Needling targets palpable tender bands in peripheral muscles. Both increasingly use ultrasound guidance for deep or high-risk anatomy.",
+        "Needling DepthHow deep the needle goesIMS typically needles deeper — including paraspinal multifidus near the transverse process — often causing a deep ache (\"needle grasp\") and 24–48 h soreness. Dry Needling targets the palpated tender band. Both require strict depth control near the lungs and neurovascular structures.",
+        "Local Twitch ResponseSpinal reflex vs. needle graspDry Needling often notes the local twitch response (LTR) — an involuntary muscle twitch — though randomized trials have not established that eliciting an LTR is required for pain relief. IMS instead looks for \"needle grasp,\" a firm mechanical pull felt on the needle in tense muscle."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "2 ModelsOne clinical problemIMS targets spinal-level neuropathy while Dry Needling targets peripheral trigger points — both use the same needle but follow fundamentally different diagnostic frameworks."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence — What the Data Shows",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Head-to-head RCTs comparing IMS and Dry Needling are scarce. Reviews of Dry Needling generally report modest short-term pain relief over sham with low-to-moderate certainty and limited long-term durability, while IMS has far fewer controlled trials."
+    },
+    {
+      "kind": "p",
+      "text": "Where direct comparisons exist, short-term outcomes look broadly similar — consistent with shared proposed neurophysiological and mechanical pain-modulation effects. Neither technique replaces progressive strengthening and load management for lasting recovery."
+    },
+    {
+      "kind": "p",
+      "text": "The needle is the same; the clinical hypothesis behind where to place it is what separates IMS from Dry Needling."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "IMS EvidenceSmall RCT base; pragmatic spine-focused hypothesis still unvalidated in stratified trials",
+        "DN EvidenceLow-to-moderate certainty for short-term pain relief across reviews",
+        "CombinedCombined paraspinal + peripheral protocols are used pragmatically in some clinics but lack comparative RCT proof of additive benefit"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Evidence gap: The biggest limitation in the IMS vs. Dry Needling evidence base is the absence of large, well-controlled trials that stratify patients by the presence or absence of Gunn's radiculopathic signs. Until such trials exist, the clinical decision between approaches rests on examination findings and the clinician's model-based reasoning rather than direct comparative evidence."
+    },
+    {
+      "kind": "h",
+      "text": "Which Approach for Which Patient",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Patient selection is the most important clinical decision in needling practice. These four assessment frameworks guide the choice between IMS, Dry Needling, or a combined approach — and establish the objective baseline needed to track treatment response."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Segmental Screen (Gunn Model)IMS Clinical Hypothesis SignsIMS practitioners screen for paraspinal tenderness, segmental muscle tightness, and skin changes (such as dermographia or trophedema). Note that these signs have not been validated in RCTs as proof of subclinical radiculopathy or treatment-effect modifiers, so they guide pragmatic clinical reasoning alongside imaging when indicated.",
+        "Classic Trigger Point PalpationDry Needling Patient Selection — TrP SignsClassic trigger point diagnostic criteria for Dry Needling candidacy: palpable taut band within a skeletal muscle, exquisite spot tenderness on the taut band (jump sign elicitation), reproduction of the patient's familiar referred pain pattern on compression, local twitch response on snapping palpation across the band, and stretch-limited range of motion due to muscle shortening. Patients without clear Gunn radiculopathic signs but with classic TrP presentation — especially following acute overload, repetitive strain, or trauma — are ideal Dry Needling candidates. Pressure algometry (PPT measurement) is useful to quantify trigger point sensitivity and track treatment response objectively.",
+        "Neurological ExaminationDistinguishing MPS from RadiculopathyA structured neurological examination is essential before any needling to distinguish chronic MPS from active, clinically significant radiculopathy. Test dermatomal sensory distribution (light touch, pinprick, temperature), deep tendon reflexes at the relevant levels, and segmental motor testing. Red flags for serious radiculopathy requiring imaging before needling: progressive neurological deficit, bilateral lower extremity signs, bladder or bowel dysfunction, saddle anaesthesia, or severe unrelenting pain with systemic features. Positive neurological findings do not necessarily exclude needling but mandate imaging and specialist input. Mild chronic degenerative changes without active neurological deficits are consistent with Gunn's neuropathic model.",
+        "Treatment Response TrackingMonitoring Progress with Either ApproachTrack concrete function and symptom markers — active ROM, NRS/VAS pain scores, and region scales (NDI, DASH) — across visits. If there is no meaningful functional progress after 3–4 sessions, reassess loading habits, sleep, central sensitization, or structural differentials rather than repeating passive needling indefinitely."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Four clinical protocols cover the spectrum from pure IMS to pure Dry Needling to hybrid approaches. Protocol selection should follow examination findings: radiculopathic signs favor IMS; classic TrP findings without spinal signs favor Dry Needling; both together favor the combined approach. Imaging guidance is reserved for high-risk anatomical targets."
+    },
+    {
+      "kind": "h",
+      "text": "GUNN IMS Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Gunn's systematic examination and treatment approach begins with a thorough segmental assessment to identify the spondylogenic component. The core principle is to treat the 'supply' (spinal nerve root via paraspinal needling) before the 'demand' (peripheral muscle trigger points) — normalizing the radiculopathic supersensitivity from which peripheral shortening derives."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Segmental examination: identify the spinal levels contributing via paraspinal tenderness, dermatomal hyperalgesia, and muscle wasting pattern",
+        "Paraspinal IMS first: needle deep multifidus at the relevant transverse process levels bilaterally — targets the supersensitized segmental muscle",
+        "Peripheral muscle needling follows paraspinal treatment in the same or subsequent session, targeting motor points in radiculopathic pattern muscles",
+        "Typical session structure: 30-45 min; the number of sessions depends on how you respond; reassess segmental signs at each visit",
+        "Post-needling exercise: gentle active movement and stretching of treated segments; education on posture and activity modification"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Point Dry Needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point Dry Needling targets palpable tender bands in skeletal muscle as a short-term symptom-modulating adjunct. A local twitch response may occur during needling, though clinical trials have not proven it is required for pain relief."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point identification: systematic palpation for taut bands and reproduction of familiar pain before needling",
+        "In-and-out technique (Hong): small-amplitude needle movement in the tender band; evidence is mixed on whether eliciting multiple LTRs improves outcomes",
+        "Sparrow-pecking technique: fine insertions at multiple angles within the taut band for patients unable to tolerate full pistoning",
+        "Immediate post-needling: passive and active stretching of treated muscle to full length — consolidates the effect of TrP deactivation",
+        "Home program: self-stretching 3x/day for treated muscles; progressive loading exercises to restore functional muscle length and strength"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Combined Paraspinal + Peripheral Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A hybrid approach that addresses both the segmental (spinal) component with IMS-style paraspinal needling and the peripheral trigger points with standard Dry Needling technique. Appropriate for complex, chronic MPS presentations where both radiculopathic signs and classic TrP findings coexist."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Indication: chronic MPS (>3 months) with both Gunn radiculopathic signs and Travell-Simons TrP criteria — the most common presentation in specialist pain clinics",
+        "Session sequence: paraspinal IMS-style needling first (normalizes the segmental supersensitivity), peripheral TrP Dry Needling second in the same session or the following session",
+        "Proposed rationale: some clinicians hypothesize addressing paraspinal sensitivity alongside peripheral bands may help in complex chronic cases, though comparative RCT proof is lacking",
+        "Monitoring: expect paraspinal soreness 24-48 hours post-treatment; peripheral muscles may respond faster once paraspinal component addressed",
+        "The number of sessions depends on how you respond; re-evaluate at session 4 for segmental sign regression as objective treatment progress marker"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Ultrasound-Guided Needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Imaging guidance improves accuracy for deep or vascular-adjacent targets where landmark-based needling carries meaningful risk. Both IMS and Dry Needling target tissues have recognizable ultrasound appearances that can guide needle placement in experienced hands."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Indications for guidance: iliopsoas TrP (close to femoral neurovascular bundle), piriformis (close to sciatic nerve), scalenes (brachial plexus, subclavian artery), deep cervical paraspinals",
+        "Real-time vs. static guidance: real-time (dynamic) guidance preferred for vascular-adjacent needling; static pre-needling imaging acceptable for deep paraspinal IMS",
+        "IMS on ultrasound: tight, hypoechoic muscle belly with reduced fascial glide — needle grasp visible as tissue tenting; periosteal contact seen at transverse process",
+        "TrP on ultrasound: hypoechoic nodule within taut band, reduced echogenicity vs. surrounding muscle; LTR visible as tissue vibration on M-mode",
+        "Cost-benefit: US guidance adds time and cost; reserve for deep/high-risk targets or when previous landmark-guided attempts failed"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The IMS and Dry Needling models are complementary, not competing — one emphasizes the spinal (neuropathic) component and the other the peripheral (myofascial) component of the same chronic pain continuum.",
+        "Most experienced needling clinicians use elements of both approaches, adjusting their emphasis based on whether radiculopathic signs or classic trigger point criteria predominate in each patient presentation.",
+        "Outcome data from RCTs shows similar short-term efficacy for IMS and Dry Needling in pure myofascial pain syndrome — the choice of approach matters most for complex, chronic, or treatment-resistant patients.",
+        "IMS has a stronger clinical rationale for chronic spine-linked pain with Gunn's radiculopathic signs — particularly persistent cervical, lumbar, and limb pain that has not responded to peripheral trigger point treatment alone.",
+        "The distinction between the two approaches matters most when prior treatment has failed: understanding which model was applied and which was not guides the next clinical decision and prevents repeating ineffective approaches."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "All three groups improved significantly at 3 months (p < 0.001) with comparable SF-36 quality-of-life gains. The 0.9 mm needle caused substantially higher procedural pain (VAS 4.72 vs 1.37 and 1.45, p < 0.001), underscoring patient-tolerance trade-offs.Randomized clinical trial · 3 armsSource: Wang G, Gao Q, Li J, Tian Y, Hou J · American Journal of Physical Medicine & Rehabilitation (2016) · 48 adults (16 per gauge group)Read study summary Replay animation"
+    },
+    {
+      "kind": "p",
+      "text": "Source. Randomized trial, Biosensors, 2026; 44 participants.How we checked. The four counts were found in the adverse-event table of the full text. One small trial: it shows discomfort, not treatment results.Read the study"
+    },
+    {
+      "kind": "h",
+      "text": "How biophysical modalities modulate tissue stiffness & pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Energy deliveryMechanical or photonic energy reaches the taut muscle zoneAcoustic pressure waves, laser photons, or thermal gradients transfer calibrated energy into target myofascial tissue.Dosimetry—energy flux, wavelength, and session interval—directly shapes clinical response.",
+        "2Microvascular shiftLocal blood flow and metabolic clearance increaseProposed microvascular effects include improved local perfusion and reduced nociceptor irritability in sensitized muscle regions.Patients often notice reduced morning stiffness before peak pain scores drop.",
+        "3NeuromodulationPeripheral nociceptor excitability declinesBiophysical stimulation dampens C-fiber firing and raises pressure pain thresholds in sensitized trigger points.Short-term analgesia is best used as a window for active movement.",
+        "4Load consolidationPairing with progressive exercise sustains functional gainsRandomized trials consistently show stronger medium-term durability when modalities complement graded strengthening.Passive modalities rarely resolve perpetuating weakness on their own."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses2 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Medicine (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Western medical acupuncture techniques for pain management in athletes: a systematic review and meta-analysisSystematic review · Frontiers in Medicine",
+        "2021Is Dry Needling Effective for the Management of Plantar Heel Pain or Plantar Fasciitis? An Updated Systematic Review and Meta-AnalysisSystematic review · Pain Medicine",
+        "2018Randomized, double-blind study comparing percutaneous electrolysis and dry needling for the management of temporomandibular myofascial painRandomized trial · Med Oral Patol Oral Cir Bucal.",
+        "2015Deep dry needling of trigger points located in the lateral pterygoid muscle: Efficacy and safety of treatment for management of myofascial pain and temporomandibular dysfunctionRandomized trial · Med Oral Patol Oral Cir Bucal."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ims-vs-dry-needling/"
+}

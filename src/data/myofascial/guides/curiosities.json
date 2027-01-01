@@ -1,0 +1,349 @@
+{
+  "id": "curiosities",
+  "slug": "curiosities",
+  "title": "The Fascinating World of Myofascial Pain",
+  "summary": "Surprising clinical patterns, odd referrals, and memorable facts from the science of muscle pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The “You Are Not Alone” Numbers",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Chronic pain can feel isolating, but myofascial pain is widely encountered in both the general population and pain clinics. These numbers are best understood as estimates that vary by population and diagnostic method."
+    },
+    {
+      "kind": "p",
+      "text": "Commonmyofascial pain is widely experienced at some point across the lifespanFrequentmyofascial pain features are often found in pain-clinic populations, although exact percentages vary greatly by settingSubstantiala meaningful share of headache sufferers appear to have active trigger points contributing to head or neck painNot Rarelatent or active trigger points can also be found in people without a primary pain complaintOften Missedcervical trigger points may be a clinically relevant contributor in some headache and upper-quarter pain casesMonths to Yearsdiagnostic delay can occur because myofascial pain often overlaps with other musculoskeletal or neurological conditionsHundredsof referred pain patterns were described across the musculature in the Travell & Simons literature"
+    },
+    {
+      "kind": "p",
+      "text": "1843Often-cited early descriptionThe history of trigger-point-like observations is often traced back to the 19th century, including work by Froriep in 1843"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rhinoceros-1742.avif",
+      "alt": "Seen from behind, a figure of bones and deep back muscles stands in front of a large rhinoceros."
+    },
+    {
+      "kind": "p",
+      "text": "Seen from behind, a figure of bones and deep back muscles stands in front of a large rhinoceros. The animal was a young female that had lately come to Holland.Jan Wandelaar, 1742. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "The “Wait, That’s Connected?” Files",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points can create referred pain in locations that seem unrelated to the source muscle. This is one reason myofascial pain can be so misleading in practice."
+    },
+    {
+      "kind": "p",
+      "text": "One of the most clinically surprising features of myofascial pain is that the place that hurts is not always the place generating the problem."
+    },
+    {
+      "kind": "h",
+      "text": "The Great Pretender",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dizziness-like sensations",
+        "Visual discomfort",
+        "Ear pain",
+        "Throat or cough-like sensations",
+        "Tooth or facial referral"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Sternocleidomastoid (SCM)"
+    },
+    {
+      "kind": "p",
+      "text": "This neck muscle is well known in trigger point literature for producing a broad and sometimes confusing symptom pattern. SCM symptoms can overlap with ENT, jaw, or cervical complaints and often lead to diagnostic confusion."
+    },
+    {
+      "kind": "h",
+      "text": "The Fake Sciatica",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Leg pain",
+        "Pain extending toward the ankle",
+        "Can resemble lumbar referral",
+        "Pseudo-sciatic pattern"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Gluteus Minimus"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the gluteus minimus can create a striking leg-pain pattern that may resemble radicular or sciatic pain. It is not identical to nerve-root sciatica, but it is one of the classic myofascial mimics."
+    },
+    {
+      "kind": "h",
+      "text": "The Dental Decoy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper tooth pain",
+        "Lower tooth pain",
+        "Phantom dental pain",
+        "Jaw-related referral"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Masseter"
+    },
+    {
+      "kind": "p",
+      "text": "The masseter can refer pain into the teeth and jaw in a way that may be mistaken for primary dental pathology. This is one reason persistent tooth pain with a negative dental workup sometimes deserves a muscular exam."
+    },
+    {
+      "kind": "h",
+      "text": "The Wrist Mystery",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Wrist-region pain",
+        "Arm pain",
+        "Shoulder restriction",
+        "Long-distance referral"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Subscapularis"
+    },
+    {
+      "kind": "p",
+      "text": "This deep shoulder muscle can send pain surprisingly far down the arm. Its referred pattern is one of the better examples of why a local wrist complaint is not always generated at the wrist."
+    },
+    {
+      "kind": "h",
+      "text": "The Chest Impersonator",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Chest tightness",
+        "Left-sided anterior pain",
+        "Shortness-of-breath sensation",
+        "Cardiac anxiety"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis Minor"
+    },
+    {
+      "kind": "p",
+      "text": "Pectoralis minor symptoms can overlap with chest or upper-quarter pain patterns that feel alarming to patients. It should never replace cardiac evaluation when red flags are present, but it is a real musculoskeletal mimic in selected cases."
+    },
+    {
+      "kind": "h",
+      "text": "The Ear Deceiver",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ear pain",
+        "Tinnitus-like symptoms",
+        "TMJ clicking",
+        "Jaw deviation"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Lateral Pterygoid"
+    },
+    {
+      "kind": "p",
+      "text": "Deep jaw muscles can refer pain toward the ear region and may coexist with TMJ-related symptoms. In some cases the ear itself is normal, while the pain source is musculoskeletal."
+    },
+    {
+      "kind": "h",
+      "text": "The Belly Faker",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Abdominal cramping",
+        "Pseudo-visceral pain",
+        "Bloating sensation",
+        "Groin referral"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal Obliques"
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal wall trigger points can create symptoms that overlap with visceral pain. They are not the explanation for every abdominal complaint, but they are an important differential when organ-based causes have not explained the full picture."
+    },
+    {
+      "kind": "h",
+      "text": "Fascinating Body Quirks",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Some of the stranger and more clinically interesting ways trigger points may interact with the nervous system and movement control."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The \"Jump Sign\"When a particularly irritable trigger point is pressed, patients may flinch, withdraw, or vocalize unexpectedly. This “jump sign” is a familiar clinical observation and can support the impression that a point is highly reactive.",
+        "The Local Twitch ResponseDuring needling or snap palpation, a small visible or palpable twitch may occur within the affected muscle. Clinicians often treat this as a useful sign that the dysfunctional region has been engaged, though it is not the sole determinant of treatment success.",
+        "System Overload (Autonomic Phenomena)Trigger points do not always produce pain alone. In some regions, especially the head, jaw, and neck, they may be associated with tearing, sweating, goosebumps, or other autonomic-like responses that seem disproportionate to a muscle problem.",
+        "The Domino Effect (Satellite Points)Longstanding pain in one region may alter movement and load in another, and secondary “satellite” trigger points may develop. This is one reason treating only the most painful area sometimes gives incomplete relief.",
+        "Active vs. Latent PointsSome trigger points are active and reproduce the patient’s familiar pain. Others are latent — tender and dysfunctional, but not spontaneously painful day to day. Latent points can still matter because they may restrict movement or become active under stress or overload.",
+        "Referred Pain PatternsReferred pain remains one of the most clinically important features of trigger points. It explains why treatment directed only at the place that hurts can sometimes miss the actual source muscle.",
+        "Proprioception SabotageActive trigger points may interfere with motor control and body-position sense. Some studies suggest patients with active trigger points show reduced proprioceptive accuracy or altered balance, especially in the neck and shoulder region.",
+        "The Sleep Reactivation CycleMany patients report waking stiffer or more painful than when they went to bed. Prolonged static positions during sleep, local compression, and reduced movement overnight may contribute to this pattern in susceptible muscles.",
+        "Bilateral MirroringPain and sensitivity patterns can sometimes appear on both sides of the body even when the original overload seemed one-sided. This may reflect compensation, bilateral muscle use, or broader sensitization rather than a simple one-muscle problem."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/horse-muscles-1772.avif",
+      "alt": "Side view of a horse with its muscles uncovered and one front leg raised."
+    },
+    {
+      "kind": "p",
+      "text": "Side view of a horse with its muscles uncovered and one front leg raised. The layers over the neck, shoulder and hip are easy to tell apart.Charles Grignion, 1772. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "A Brief, Wild History",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "From traditional point-based treatment systems to presidential medicine to modern imaging methods, the history of myofascial pain is full of unusual turns."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "~652 CEAncient AccordsTraditional Chinese Medicine has long described tender therapeutic points, including “Ah Shi” points. The name is often explained as the patient’s cry, “Ah, that’s it!”, although scholars of the old texts still debate what the two syllables first meant.",
+        "1940sCoining the TermDr. Janet Travell helped popularize the phrase “trigger point” in the 20th century as she developed the modern clinical language around referred muscular pain.",
+        "1960sPresidential TreatmentPresident John F. Kennedy was treated for chronic pain by Dr. Janet Travell, who later became the first female Physician to the President. Her work helped bring trigger point concepts into wider medical attention.",
+        "1979The Lewit ObservationKarel Lewit’s work helped show that dry needling could produce relief comparable to injectate-based approaches in some cases. This shifted attention toward the mechanical and neurophysiological effect of the needle itself.",
+        "2000sShah’s DiscoveryDr. Jay Shah and colleagues used microdialysis techniques to study the biochemical environment of active trigger points and reported differences in pH and inflammatory or neuroactive substances compared with normal muscle.",
+        "2010sSeeing is BelievingUltrasound and elastography studies have helped visualize regional stiffness differences in muscle that may correspond to trigger point zones. These techniques do not solve every diagnostic question, but they made the topic harder to dismiss as purely subjective."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Oddities: How We Fix It",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Some myofascial treatments seem counterintuitive at first, yet make more sense when you look at the underlying clinical logic."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/curiosities-treatment.jpg",
+      "alt": "Curiosities"
+    },
+    {
+      "kind": "p",
+      "text": "Curiosities Treatment Oddities: How We Fix It"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The Dirty Sponge EffectSustained PressureSustained pressure can feel counterintuitive because it briefly compresses an already painful area. Clinically, the goal is to change local tissue tension and sometimes improve the way the region feels once the pressure is released. The “sponge” analogy is memorable, even if the physiology is more complex than a simple flush-in/flush-out model.",
+        "Dry NeedlingNo Medication NeededA very thin needle inserted into a trigger point may reduce pain even without medication. Proposed explanations include mechanical disruption, altered motor endplate activity, local twitch response, and broader spinal pain-modulation effects.",
+        "The Paradox of \"Good Pain\"Post-Treatment SorenessAfter successful treatment, the muscle may feel sore for 24 to 48 hours. This does not automatically prove the treatment worked, but mild short-term soreness is common and often represents a manageable post-treatment response rather than a treatment failure.",
+        "Spray and StretchVapocoolant TherapyCooling the skin briefly with a vapocoolant spray may reduce guarding and discomfort enough to allow a more tolerable stretch. Historically this was a classic Travell-era technique, although it is used less routinely today.",
+        "Ultrasound Elastography VisualizationSeeing the InvisibleAdvanced imaging can sometimes show localized stiffness differences in muscle that correspond to clinically identified trigger point regions. This does not turn trigger point diagnosis into a pure imaging problem, but it adds useful support to the clinical model.",
+        "The ESWT Regenerative ParadoxBreaking to HealShockwave therapy is thought to work partly by creating a controlled biological stimulus that may alter pain sensitivity, tissue turnover, and local healing behavior. It is a targeted mechanical stimulus more than a simple “break it to fix it” intervention."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/leech-gatherers-1814.avif",
+      "alt": "Three women with bare feet in a stream gather leeches."
+    },
+    {
+      "kind": "p",
+      "text": "Three women with bare feet in a stream gather leeches. They carry small barrels for the catch, a forgotten trade from the history of remedies.Robert Havell, 1814. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Did You Know?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Curious clinical and scientific facts about trigger points, muscle pain, and why the body can behave so strangely."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger Points Can Stay Quiet for Long PeriodsLatent trigger points may remain relatively silent for long periods and then become symptomatic during stress, overload, illness, poor sleep, or abrupt changes in movement patterns.",
+        "Muscles May Become More Re-IrritableA previously symptomatic muscle may become painful again more easily under repeated overload or poor recovery, especially if the original perpetuating factors were never fully addressed.",
+        "The Weather ConnectionMany patients report symptom changes with weather shifts, especially cold, damp conditions or barometric pressure changes. The exact mechanism is still debated, but the observation is common.",
+        "Emotional ConnectionsStress and emotional load can influence muscle tension, sleep, breathing pattern, and pain sensitivity. This is one reason regions such as the upper trapezius and jaw muscles often flare during stressful periods.",
+        "How Long to Press a PointAt home, 15-30 seconds of pressure, repeated up to five times, is a comfortable dose. Clinicians may hold longer, depending on tolerance and the technique being used. There is no universal magic threshold.",
+        "Exercise May Calm Trigger Points Over TimeRegular, appropriate exercise may reduce myofascial pain vulnerability by improving circulation, load tolerance, conditioning, and stress regulation. The key is appropriate dosage, since overloading too early can do the opposite.",
+        "The 400+ MapTravell and Simons described a very large number of referred pain patterns across many muscles. Their work remains one of the most influential clinical atlases in myofascial pain medicine, even though not every pattern carries identical evidentiary weight."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Why Understanding the Pattern Helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding the logic behind pain patterns can reduce fear and help patients make better sense of confusing symptoms. Knowing that a wrist ache can originate in the subscapularis, or tooth pain in the masseter, changes which exam a patient asks for."
+    },
+    {
+      "kind": "p",
+      "text": "A condition that felt random becomes more manageable once the referral patterns and treatment options are visible."
+    },
+    {
+      "kind": "p",
+      "text": "In this exploratory cohort, zone size did not correlate directly with tenderness intensity, suggesting both tissue mechanics and local nerve sensitivity shape symptoms.Blinded clinical imaging cohortSource: Ballyns JJ, Shah JP, Hammond J et al. · Journal of Ultrasound in Medicine (2011) · 44 adults (169 muscle sites)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Fascia as a Functional System in Health and Disease: From Fundamental Biology to Assessment and Targeted InterventionsSystematic review · International Journal of Molecular Sciences",
+        "2025A Comparison Study Between Electrical Muscle Stimulation and Transcutaneous Electrical Nerve Stimulation on Treatment of Myofascial Pain SyndromeRandomized trial · Artificial Organs",
+        "2025The effect of friction massage on pain intensity, PPT, and ROM in individuals with myofascial trigger points: a systematic reviewSystematic review · BMC Musculoskeletal Disorders",
+        "2024Adverse Reactions to Dry Needling Therapy: Insights from Practice in PolandClinical study · Journal of Clinical Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/curiosities/"
+}

@@ -1,0 +1,553 @@
+{
+  "id": "sleep-optimization",
+  "slug": "sleep-optimization",
+  "title": "Sleep Optimization",
+  "summary": "Why sleep quality strongly affects chronic myofascial pain — and how to improve it safely and systematically",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Overview",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sleep-opt-overview.jpg",
+      "alt": "Sleep Optimization"
+    },
+    {
+      "kind": "p",
+      "text": "Sleep Optimization Concept Overview Illustration"
+    },
+    {
+      "kind": "p",
+      "text": "Sleep disturbance is one of the most common perpetuating factors in chronic myofascial pain. Many patients with persistent trigger points have trouble falling asleep, staying asleep, or waking feeling unrefreshed."
+    },
+    {
+      "kind": "p",
+      "text": "Poor sleep impairs recovery, increases pain sensitivity, and can make trigger points more resistant to treatment. This is one reason even technically good manual or exercise treatment may not hold if sleep remains poor."
+    },
+    {
+      "kind": "p",
+      "text": "Pain also disrupts sleep, which means the relationship becomes bidirectional. Breaking the cycle usually means addressing both sides simultaneously."
+    },
+    {
+      "kind": "p",
+      "text": "Sleep is not just rest — it is one of the main times when the body repairs tissue, regulates pain sensitivity, and resets a sensitized nervous system."
+    },
+    {
+      "kind": "p",
+      "text": "For many chronic pain patients, optimizing sleep is one of the highest-yield interventions available because every other treatment tends to work better once sleep quality improves."
+    },
+    {
+      "kind": "p",
+      "text": "Critical point:If you are treating trigger points but ignoring sleep, you may be missing one of the most powerful perpetuating factors in the entire pain picture."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSuboccipital GroupSuboccipital Group 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedMasseterMasseter 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Strategies to Use Cautiously",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "BenzodiazepinesCaution Severity: 4 of 5These may help short-term sleep onset in some contexts, but they are generally poor long-term solutions for chronic pain-related sleep problems because of tolerance, dependence, and poor-quality-sleep concerns."
+    },
+    {
+      "kind": "p",
+      "text": "Z-Drugs Used as a Long-Term FixCaution Severity: 4 of 5These may help with short-term insomnia in selected cases, but they are not ideal as a durable solution for chronic sleep architecture problems in myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Alcohol as a Sleep AidCaution Severity: 4 of 5Alcohol may initially make someone drowsy but commonly worsens sleep architecture, late-night awakenings, and next-day pain sensitivity."
+    },
+    {
+      "kind": "p",
+      "text": "7-9 hoursRecommended sleep durationMany chronic pain patients do best with a stable 7-9 hour sleep opportunity, but quality matters as much as duration."
+    },
+    {
+      "kind": "h",
+      "text": "Why Sleep Matters for Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Sleep is an active biological recovery process. For chronic pain patients, it affects tissue repair, inflammation, autonomic balance, and pain modulation in ways that are clinically significant."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep / Slow-Wave SleepDeep sleep is one of the most important recovery periods for the body. It supports tissue repair, muscle recovery, endocrine regulation, and the general restoration processes that chronic pain patients often need more of, not less.",
+        "Non-Restorative Sleep PatternsSome chronic pain patients sleep for many hours but still wake feeling unrefreshed. Sleep can be long in duration yet poor in quality, fragmented, or light, which reduces the amount of recovery the body actually gets.",
+        "Brain Recovery & Glymphatic ClearanceSleep is also when the brain performs important restorative work, including metabolic waste clearance and nervous-system recalibration. Poor sleep can leave the brain in a more reactive, pain-sensitive state the next day.",
+        "Pain Sensitivity AmplificationEven short-term sleep deprivation can make people more pain-sensitive. In chronic myofascial pain, poor sleep often lowers pain tolerance and makes existing trigger points feel more intense.",
+        "Autonomic BalancePoor sleep can keep the nervous system in a more sympathetic, stress-dominant state. That often means more muscle guarding, less relaxation, and less efficient recovery overnight.",
+        "Cortisol and Recovery SignalingSleep disruption can flatten or distort normal daily hormonal rhythms, which may interfere with recovery, inflammation control, and pain regulation.",
+        "Muscle Repair WindowFor many patients, sleep is the main window during which sensitized muscles have a chance to calm down, repair, and stop carrying the full burden of the day."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/garden-court-1870.avif",
+      "alt": "Six servants have fallen asleep around a well and a loom, their heads resting on arms and jars."
+    },
+    {
+      "kind": "p",
+      "text": "Six servants have fallen asleep around a well and a loom, their heads resting on arms and jars. The scene comes from the story of Sleeping Beauty.Edward Burne-Jones, 1870–75. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "The Pain-Sleep Vicious Cycle",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain and sleep often form a self-reinforcing loop. Understanding the cycle helps explain why chronic myofascial pain can become so persistent — and why breaking the cycle at any point can start to improve the whole system."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Trigger Point PainPain makes it harder to fall asleep, stay asleep, and reach restorative depth",
+        "2Disrupted SleepSleep becomes fragmented, lighter, and less restorative",
+        "3Impaired RecoveryTissue repair, autonomic reset, and pain modulation all underperform",
+        "4Increased Pain SensitivityLower pain thresholds and more reactive trigger points increase next-day symptoms"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cycle repeats and escalates"
+    },
+    {
+      "kind": "p",
+      "text": "Breaking the Cycle The most effective approach usually addresses both the sleep problem and the pain problem together: reduce the pain that disrupts sleep, and improve the sleep that allows pain to recover."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Hygiene for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Sleep hygiene is often dismissed as basic advice, but in practice it is the foundation that makes every other sleep strategy work better."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Consistent Wake TimeCritical PriorityA stable wake time is one of the most effective ways to regulate the circadian system. It is often more important than obsessing over the exact bedtime.",
+        "Cool Bedroom TemperatureCritical PriorityA cooler room often helps sleep onset and sleep depth. Many patients sleep better when the room is clearly cool rather than warm or stuffy.",
+        "Complete DarknessCritical PriorityDarkness supports melatonin timing and deeper sleep. Blackout curtains or a comfortable eye mask can be surprisingly effective in light-sensitive sleepers.",
+        "No Screens 1 Hour Before BedHigh PriorityLate-night screens can delay sleep through both light exposure and mental stimulation. Reducing phone, tablet, and laptop use before bed often helps more than people expect.",
+        "Caffeine CutoffHigh PriorityCaffeine can affect sleep far longer than many people realize. If sleep is poor, an earlier cutoff — or even a short caffeine elimination trial — may be useful.",
+        "Alcohol Avoidance Before BedHigh PriorityAlcohol may make sleep onset feel easier but often worsens sleep architecture later in the night. For pain patients, that tradeoff is usually not favorable.",
+        "Pre-Bed Wind-Down RoutineModerate PriorityA short, repeated wind-down routine helps the nervous system transition out of the day’s pace. Gentle stretching, breathing, reading, or a warm shower often work better than passive screen time.",
+        "Bedroom = Sleep OnlyModerate PriorityWhen possible, keep the bed associated with sleep rather than wakeful scrolling, work, or frustration. This is a core behavioral-sleep principle."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Sleep Hygiene ChecklistKeep a consistent wake time every dayReduce screens before bedKeep the room cool, dark, and quietCut off caffeine early enough that it does not interfere with sleepAvoid using alcohol as a sleep toolUse the bed mainly for sleep so the brain relearns that association"
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Positions for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Sleep position and support matter because patients spend hours in those positions every night. Poor positioning can keep the same muscles shortened, compressed, or irritated for long periods."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius Trigger Points",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Avoid sleeping with the arm overhead or tucked under the pillow if this clearly aggravates symptoms.",
+        "In side sleeping, a body pillow or arm pillow can reduce forward shoulder roll.",
+        "In back sleeping, keep the arms in a comfortable neutral position rather than forcing one setup.",
+        "If you wake with the same shoulder / neck pattern every day, review arm position first."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Cervical / Neck Trigger Points",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use a pillow that keeps the cervical spine relatively neutral in your main sleep position.",
+        "Avoid stomach sleeping when chronic neck pain is present, because the neck is usually rotated for long periods.",
+        "If the pillow feels too high or too low, neck position usually tells the truth even when the pillow initially feels “comfortable.”",
+        "Adjustable pillows can work well for people who switch between side and back sleeping."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gluteal / Piriformis Trigger Points",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "In side sleeping, a pillow between the knees often reduces pelvic rotation and posterior-hip strain.",
+        "In back sleeping, some patients are more comfortable with light support under the knees.",
+        "Avoid tightly curled sleeping postures if they consistently aggravate gluteal pain.",
+        "If piriformis pain wakes you, the sleep position itself may need changing, not just the daytime treatment."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pillow & Mattress Selection",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Choose pillow support based on neck alignment, not marketing language.",
+        "Replace pillows when they no longer maintain height or support.",
+        "Many chronic pain patients do well with a medium-firm mattress, but individual response still matters.",
+        "A sagging mattress should not be ignored if pain is worst on waking."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/side-sleeper-1513.avif",
+      "alt": "Lying on one side with bent knees, a man rests his head on a firm pillow."
+    },
+    {
+      "kind": "p",
+      "text": "Lying on one side with bent knees, a man rests his head on a firm pillow. The Chinese woodcut shows a lying-down exercise named after Chen Tuan.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Medication Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When behavioral and environmental changes are not enough, medication may be considered. Medication choices should always be individualized — especially in chronic pain, where the goal is to improve sleep quality without creating bigger long-term problems."
+    },
+    {
+      "kind": "h",
+      "text": "Low-Dose Sedating Antidepressants",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Variable Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseClinician-directedMechanismMay improve sleep continuity and, in some patients, also help pain modulation"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Can be useful in selected chronic pain patients with insomnia",
+        "Some options may support both sleep and pain management",
+        "Often considered when non-drug measures are not enough",
+        "Usually need individualized prescribing rather than one-size-fits-all advice"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: These are prescription medications and should be chosen based on age, comorbidities, side-effect tolerance, and the overall clinical picture."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep-Promoting Antidepressant Options",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Variable Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseClinician-directedMechanismMay improve sleep continuity or sleep initiation depending on the agent"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Can be helpful in selected patients with insomnia plus chronic pain",
+        "Less dependence risk than some traditional sedative-hypnotics",
+        "May be considered when sleep maintenance is a major issue",
+        "Need proper supervision, especially in medically complex patients"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: Morning grogginess, blood-pressure effects, and other adverse effects vary by medication and patient profile."
+    },
+    {
+      "kind": "h",
+      "text": "Muscle Relaxant / Sedating Adjuncts",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Variable Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseClinician-directedMechanismMay reduce nighttime tension and promote sleep in selected cases"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sometimes useful when nocturnal muscle tightness is a major sleep disruptor",
+        "May help as part of a short-term strategy",
+        "Can support sleep when movement-related tension is obvious",
+        "Should be matched to the broader treatment plan, not used reflexively"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: Many of these agents are not ideal for long-term nightly use and may cause sedation the next day."
+    },
+    {
+      "kind": "h",
+      "text": "Melatonin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseUse product labeling or clinician guidanceMechanismHelps regulate circadian timing rather than acting like a classic sedative"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Useful for circadian misalignment and delayed sleep timing",
+        "Generally low-risk when used appropriately",
+        "May be easier to trial than prescription options",
+        "Can fit well with behavioral sleep strategies"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: Quality varies by brand. More is not always better. It is more useful for timing support than for every type of insomnia."
+    },
+    {
+      "kind": "h",
+      "text": "Magnesium",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseUse product labeling or clinician guidanceMechanismMay support relaxation and reduce some tension patterns in selected patients"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Some patients find it helpful for evening relaxation",
+        "May support people with low intake or higher deficiency risk",
+        "Often used as an adjunct rather than a primary sleep treatment",
+        "Can fit into broader sleep-hygiene and recovery plans"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: Form, dose, and GI tolerance matter. More is not always better, and supplements still need basic medical review when comorbidities or medication interactions are present."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep / Neuropathic Adjuncts",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Variable Evidence"
+    },
+    {
+      "kind": "p",
+      "text": "DoseClinician-directedMechanismSome agents may improve sleep while also affecting pain processing"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "May be useful when neuropathic-type symptoms and sleep disruption coexist",
+        "Can be helpful in selected complex pain cases",
+        "Should be individualized carefully",
+        "Often make more sense after basic sleep hygiene has been addressed"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Cautions: These are prescription medications and can cause sedation, dizziness, or other adverse effects depending on the agent and patient."
+    },
+    {
+      "kind": "h",
+      "text": "CBT for Insomnia (CBT-I)",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cognitive Behavioral Therapy for Insomnia (CBT-I) is the best-supported non-pharmacological treatment for chronic insomnia. It is often more durable than medication-only approaches because it changes the behaviors and beliefs that keep insomnia active."
+    },
+    {
+      "kind": "p",
+      "text": "For chronic pain patients with insomnia, CBT-I can be especially valuable because it reduces bedtime hyperarousal, rebuilds sleep drive, and improves confidence in the sleep process."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sleep Restriction TherapyCBT-I often uses structured restriction of time in bed to rebuild stronger sleep drive and reduce fragmented, inefficient sleep. It should be implemented carefully and is usually more effective when guided than guessed.",
+        "Stimulus ControlThis restores the bed as a cue for sleep rather than wakefulness, frustration, or scrolling. It is one of the most useful behavioral components of CBT-I.",
+        "Cognitive RestructuringChallenging catastrophic thoughts about sleep reduces bedtime anxiety and helps break the cycle of trying too hard to sleep.",
+        "Relaxation TrainingRelaxation methods such as diaphragmatic breathing, body scan, or modified progressive muscle relaxation can reduce physiological arousal and bedtime guarding."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Accessible CBT-I Resources CBT-i Coach — a widely used app developed with clinical input, useful for diaries, routines, and CBT-I education. Sleepio — app-based or online programs can be helpful when in-person CBT-I is not available."
+    },
+    {
+      "kind": "h",
+      "text": "Sleep Tracking & Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Measurement matters. Simple tracking helps identify patterns, reveals whether interventions are actually working, and clarifies when formal sleep evaluation is needed."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pittsburgh Sleep Quality Index (PSQI)A validated questionnaire commonly used to measure overall sleep quality and track whether a patient is improving over time.",
+        "Sleep Diary (2-Week Minimum)A simple sleep diary often reveals more than memory alone. Track bedtime, wake time, awakenings, and subjective quality for at least 2 weeks.",
+        "Wearable Sleep TrackersWearables can be useful for trends, but they are not a substitute for formal sleep testing and are often better for consistency tracking than for precise sleep-stage diagnosis.",
+        "When to Seek PolysomnographyFormal sleep testing is worth discussing when sleep apnea, restless legs, major daytime sleepiness, or treatment-resistant sleep disruption is suspected."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Optimising the Sleep EnvironmentA cool, dark, quiet room and a consistent pre-bed routine often create more benefit than people expect. For myofascial pain patients, even small environmental improvements can make the rest of the treatment plan work better."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sleep disturbance is one of the most common perpetuating factors in chronic myofascial pain.",
+        "Deep, restorative sleep is one of the main times when the body repairs tissue and regulates pain sensitivity.",
+        "Pain and sleep form a vicious cycle: pain disrupts sleep, and poor sleep makes pain harder to control.",
+        "Consistent wake time, cooler room temperature, darkness, and caffeine management are high-yield sleep interventions.",
+        "Sleep position matters. Poor overnight positioning can repeatedly reactivate the same trigger point patterns.",
+        "Medication can help selected patients, but it should not replace behavioral sleep work or become one-size-fits-all advice.",
+        "CBT-I remains one of the strongest long-term treatments for chronic insomnia.",
+        "Simple tools like sleep diaries and validated questionnaires help track progress and clarify when further evaluation is needed.",
+        "If sleep apnea, restless legs, or major daytime sleepiness is suspected, formal sleep evaluation should be considered.",
+        "Fixing sleep may be one of the most important things a chronic myofascial pain patient can do, because every other treatment usually works better once sleep improves."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Bottom Line",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "If you have chronic myofascial pain and have not addressed your sleep, you may be missing one of the biggest levers for recovery. Sleep is not just a comfort issue — it is part of the treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Lasers in Medical Science (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effect of photobiomodulation on pain and quality of life in fibromyalgia syndrome: a systematic reviewSystematic review · Lasers in Medical Science",
+        "2025Treatments for enhancing sleep quality in fibromyalgia: a systematic review and meta-analysisMeta-analysis · Rheumatology (Oxford)",
+        "2022The effectiveness of non-pharmacological sleep interventions for people with chronic pain: a systematic review and meta-analysisSystematic review · BMC Musculoskeletal Disorders",
+        "2025Neuro desensitization of trigger points using interferential current with different amplitude modulated frequencies: A randomized controlled trialRandomized trial · Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/sleep-optimization/"
+}

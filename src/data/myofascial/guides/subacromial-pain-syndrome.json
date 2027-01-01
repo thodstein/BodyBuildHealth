@@ -1,0 +1,600 @@
+{
+  "id": "subacromial-pain-syndrome",
+  "slug": "subacromial-pain-syndrome",
+  "title": "Subacromial Pain Syndrome & Shoulder Myofascial Pain — Differential Diagnosis",
+  "summary": "Understanding the subacromial pain spectrum and how rotator cuff and scapular trigger points can contribute to shoulder symptoms",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding SAPS & Myofascial Overlap",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Subacromial pain syndrome (SAPS) is now often used as a broader clinical term for non-traumatic lateral or anterolateral shoulder pain thought to involve the subacromial tissues. It usually includes bursitis, rotator cuff tendinopathy, and related overload states rather than one single discrete diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Modern thinking places less emphasis on a simple “bone pinching tendon” model and more emphasis on tendon reactivity, load mismatch, altered scapular mechanics, and movement-system contributors. That said, mechanical narrowing of space may still matter in some patients, especially when scapular control is poor."
+    },
+    {
+      "kind": "p",
+      "text": "In many shoulder patients, subacromial pain is not purely structural or purely myofascial — it is a layered problem."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain frequently overlaps with SAPS. Trigger points in the infraspinatus, supraspinatus, upper trapezius, pectoralis minor, and related muscles can mimic or amplify shoulder pain that otherwise looks structural."
+    },
+    {
+      "kind": "p",
+      "text": "The practical implication is that good shoulder care often means treating both the tissue tolerance problem and the motor-control / myofascial problem, rather than trying to force the case into one category only."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: If classic impingement-style symptoms persist despite standard tendon-focused care, reassess the posterior cuff, scapular control system, and cervical referral pattern before assuming the diagnosis is complete."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSupraspinatusSupraspinatus 3 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedSerratus AnteriorSerratus Anterior 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Most subacromial-type shoulder pain is mechanical and non-emergent, but severe weakness, trauma, infection, neurologic change, and systemic symptoms should always be screened for carefully."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Trauma with Major WeaknessUrgent Severity: 4 of 5Marked loss of active elevation after trauma may indicate a substantial rotator cuff tear or other major structural injury and needs prompt evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Unexplained Weight Loss or Night SweatsInvestigate Severity: 3 of 5Systemic symptoms with shoulder pain should prompt broader investigation rather than reflexively assuming mechanical pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Erythema, Swelling, and FeverEmergency Severity: 5 of 5A hot, swollen, painful shoulder with systemic illness raises concern for infection and requires urgent medical assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Neurologic DeficitsUrgent Severity: 4 of 5Radiating pain with worsening numbness or weakness may indicate cervical or brachial-plexus involvement rather than isolated shoulder pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Severe, Unremitting Night PainInvestigate Severity: 3 of 5Position-independent night pain, especially when extreme or escalating, deserves broader evaluation rather than routine shoulder treatment alone."
+    },
+    {
+      "kind": "p",
+      "text": "Treatment patternFor many patients, structured exercise and movement-based rehabilitation remain the most important part of care, even when short-term injection or manual treatment is used."
+    },
+    {
+      "kind": "p",
+      "text": "The shoulder on ultrasound while the arm is lifted to the side. In this person the supraspinatus tendon is thickened and has calcium deposits, and it does not pass freely under the bone above it (acromion).Riley et al., Crit Ultrasound J, 2013, CC BY 2.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "Subacromial Pain vs Rotator Cuff Tear",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Subacromial Pain Syndrome",
+        "Significant Rotator Cuff Tear"
+      ],
+      "rows": [
+        [
+          "Onset pattern",
+          "Usually insidious. Often linked to repetitive overhead use, posture, or training-load spikes.",
+          "Frequently linked to a specific traumatic event, lift, or fall — though degenerative tears can be insidious."
+        ],
+        [
+          "Active vs passive motion",
+          "Active and passive ranges are roughly similar; pain peaks through the painful arc rather than at end range.",
+          "Active elevation may collapse below passive range — the classic drop arm or pseudoparalysis pattern."
+        ],
+        [
+          "Strength testing",
+          "Pain may inhibit strength, but force returns once the painful arc is unloaded or the test is repeated.",
+          "True weakness persists with repeated testing and unloaded positions; lag signs may be present."
+        ],
+        [
+          "Imaging implication",
+          "Imaging frequently shows tendinopathy, bursal change, or no clear lesion; rarely changes first-line care.",
+          "Imaging is more diagnostically useful and can shift management toward surgical consultation when indicated."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical & Kinematic Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The subacromial region is dynamic. During arm elevation, the rotator cuff, scapular stabilizers, thoracic spine, and humeral head all influence how much stress is placed on the subacromial tissues."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Supraspinatus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep, aching pain in the mid-deltoid region, sometimes extending down the lateral arm."
+    },
+    {
+      "kind": "p",
+      "text": "The supraspinatus is commonly involved in subacromial pain presentations, both as a tendon and as a myofascial pain source. It helps initiate abduction and contributes to glenohumeral stability. Trigger points here may coexist with tendon overload and can blur the line between “tendon pain” and referred muscular pain."
+    },
+    {
+      "kind": "h",
+      "text": "Infraspinatus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/infraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep pain projecting into the anterior shoulder, anterolateral arm, and sometimes farther distally."
+    },
+    {
+      "kind": "p",
+      "text": "A key external rotator and posterior stabilizer of the shoulder. Infraspinatus trigger points are very common and often mistaken for primary anterior-shoulder pathology because the referral pattern may be felt more in the front of the shoulder than over the muscle itself."
+    },
+    {
+      "kind": "h",
+      "text": "Upper Trapezius",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trapezius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain extending into the neck, upper shoulder, and sometimes the jaw or temple."
+    },
+    {
+      "kind": "p",
+      "text": "The upper trapezius helps elevate and upwardly rotate the scapula. In many patients with shoulder pain it becomes overactive as a compensation for poor scapular control, especially when serratus anterior and lower trapezius are underperforming. Trigger points here often reflect that compensation rather than the primary pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Serratus Anterior",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/serratus-anterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Pain in the lateral thorax and rib region, sometimes with referral toward the medial arm."
+    },
+    {
+      "kind": "p",
+      "text": "The serratus anterior is crucial for scapular upward rotation and posterior tilt during arm elevation. Weakness, inhibition, or poor timing may contribute to scapular dyskinesis, which in turn can aggravate subacromial symptoms. Trigger points here may further reduce efficient scapular control."
+    },
+    {
+      "kind": "h",
+      "text": "Deltoid",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Localized pain over the anterior, middle, or posterior shoulder, usually not extending far past the elbow."
+    },
+    {
+      "kind": "p",
+      "text": "The deltoid is the primary mover for abduction and flexion, but when rotator cuff or scapular support is inadequate it may dominate the movement too early. Trigger points in the anterior or middle deltoid can add local pain that overlaps with bursal or tendon pain."
+    },
+    {
+      "kind": "h",
+      "text": "Long Head of Biceps",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/biceps-brachii.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior shoulder pain tracking down the front of the arm."
+    },
+    {
+      "kind": "p",
+      "text": "The long head of the biceps tendon is frequently involved in anterior shoulder pain presentations and often coexists with rotator cuff or subacromial symptoms. Trigger points in the muscle belly can add a secondary anterior-arm pain component."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Subacromial Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Reactive TendinopathyRotator cuff tendon tissue may become painful and reactive when load exceeds capacity.",
+        "Altered KinematicsPoor scapular timing or humeral-head control can increase stress on the subacromial tissues.",
+        "Myofascial ReferralTrigger points in cuff and scapular muscles may refer pain into the same region as SAPS.",
+        "Capsular / Mobility FactorsPosterior shoulder tightness or thoracic stiffness may change how the shoulder moves under load."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Point Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points around the shoulder girdle can create pain that looks almost identical to primary subacromial pathology. That is why referral-pattern knowledge matters in shoulder diagnosis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "InfraspinatusOften refers deep pain into the anterior shoulder and may mimic biceps tendon or subacromial symptoms, especially when patients struggle with behind-the-back movements or side-lying sleep on the painful shoulder.",
+        "SupraspinatusOften produces a deep ache in the mid-deltoid area that can be difficult to distinguish from tendon-related subacromial pain without careful examination.",
+        "Upper TrapeziusAlthough the main referral pattern is upward into the neck and head, upper trapezius overload often contributes indirectly to shoulder pain by worsening scapular mechanics.",
+        "SubscapularisCan refer deep posterior or diffuse shoulder pain and may contribute to major external-rotation restriction, which can resemble frozen-shoulder or severe impingement-like patterns."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment & Differentiation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder assessment is most useful when orthopedic tests, movement observation, palpation, and symptom-modification procedures are combined rather than treated as isolated proofs."
+    },
+    {
+      "kind": "h",
+      "text": "Painful Arc Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueActively raise the arm in the scapular plane and observe where pain appears and where it settles.Positive SignPain in the mid-range of elevation can support subacromial involvement, especially when the symptoms are familiar and mechanically reproducible."
+    },
+    {
+      "kind": "h",
+      "text": "Hawkins-Kennedy Impingement Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueBring the shoulder into forward elevation with the elbow bent, then internally rotate the arm.Positive SignReproduction of familiar anterior or lateral shoulder pain may support subacromial tissue irritability, but the test is not highly specific on its own."
+    },
+    {
+      "kind": "h",
+      "text": "Empty Can (Jobe) Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueElevate the arms in the scapular plane with the thumbs down and apply resisted downward pressure.Positive SignPain or weakness may indicate superior cuff involvement, but the test should be interpreted as part of a cluster rather than as a stand-alone diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Scapular Assistance Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueAssist scapular upward rotation and posterior tilt while the patient elevates the arm.Positive SignReduction in pain or improvement in range suggests that scapular mechanics are materially contributing to the pain presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Most shoulder special tests are better viewed as pattern-supporting signs than as highly specific yes/no diagnostic tools."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scroll-raised-arm.avif",
+      "alt": "On a Japanese scroll one man lifts the outstretched arm of another by the hand."
+    },
+    {
+      "kind": "p",
+      "text": "On a Japanese scroll one man lifts the outstretched arm of another by the hand. Raising the arm is the movement that people with this shoulder pain often notice.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Current best practice usually starts with a multimodal conservative plan built around load management, progressive rehabilitation, and treatment of clearly relevant myofascial or mobility contributors. In a trial of 200 people with a new episode of shoulder pain, a steroid injection gave better pain and function scores at 6 weeks and physiotherapist-led exercise gave better scores at 12 months, although the size of the difference was uncertain [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Modify repetitive overhead activity temporarily when it clearly provokes symptoms",
+        "Use ice for reactive flare-ups if the patient finds it helpful",
+        "Use pendulum exercises or gentle unloaded motion to maintain confidence in movement",
+        "Apply self-release to upper trapezius, posterior shoulder, or pectoral tissues when these are clearly involved",
+        "Reduce prolonged rounded-shoulder positions when posture is a major perpetuating factor"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point treatment for infraspinatus, supraspinatus, upper trapezius, and related tissues",
+        "Pectoralis minor or anterior shoulder soft-tissue treatment when scapular posterior tilt is limited",
+        "Selected glenohumeral or thoracic mobility techniques when indicated by the exam",
+        "Posterior shoulder and thoracic mobility work",
+        "Reassessment of pain and movement after treatment rather than relying on technique alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Serratus anterior activation and lower-trapezius strengthening",
+        "Rotator cuff strengthening in symptom-tolerable ranges",
+        "Progressive load exposure below or around the painful arc as tolerated",
+        "Thoracic and scapular control work to improve upward rotation and posterior tilt",
+        "Gradual return to overhead function rather than reflexive avoidance"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Subacromial injection when short-term pain reduction is needed to support rehabilitation",
+        "Trigger point injections when myofascial pain is clearly a major contributor",
+        "Diagnostic injection when differentiating joint / bursal vs. referred pain is clinically important",
+        "Shockwave therapy in selected calcific or chronic tendon-related cases",
+        "Surgical consultation only when conservative care has been appropriate, well executed, and unsuccessful"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolReduce clearly provocative overhead volume temporarilyAvoid sleeping directly on the painful shoulder if this worsens symptomsUse gentle unloaded movement rather than complete immobilizationTry posterior-shoulder or upper-trapezius self-release when those tissues are clearly involvedInterrupt prolonged rounded-shoulder posture during the dayRebuild confidence in movement through graded exposure rather than avoidance alone"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Subacromial pain syndrome is a broad clinical label rather than one single lesion, and it commonly includes tendon, bursal, scapular, and myofascial contributors.",
+        "Exercise-based rehabilitation is usually the cornerstone of treatment and often performs as well as more invasive strategies in many non-traumatic cases.",
+        "Trigger points in the infraspinatus, supraspinatus, and periscapular system can closely mimic structural subacromial pain patterns.",
+        "Scapular dyskinesis often matters, especially when tight pectoralis minor, overactive upper trapezius, or weak serratus anterior are part of the picture.",
+        "Diagnostic injections can be useful in selected cases, but they should support — not replace — careful clinical reasoning.",
+        "Cervical referral and neural causes remain part of the differential whenever the presentation is not behaving like a straightforward shoulder problem."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Subacromial Pain Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises target the muscles and movement patterns most often involved in this condition. Start with 2-3 and progress based on symptom response."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-external-rotation-ccf1cfb2fa1e.jpg",
+      "alt": "Isometric external rotation"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric external rotation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/prone-y-t-w-raises-fdd7c8055abd.jpg",
+      "alt": "Prone Y-T-W raises"
+    },
+    {
+      "kind": "h",
+      "text": "Prone Y-T-W raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scapular-clock-1ed3d2db77af.jpg",
+      "alt": "Scapular clock"
+    },
+    {
+      "kind": "h",
+      "text": "Scapular clock",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/serratus-anterior-punches-03903dda18aa.jpg",
+      "alt": "Serratus anterior punches"
+    },
+    {
+      "kind": "h",
+      "text": "Serratus anterior punches",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sleeper-stretch-64f9a9070524.jpg",
+      "alt": "Sleeper stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Sleeper stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Single-assessor blinded trial; active care combined manual trigger-point inactivation with daily home stretching and ergonomic advice, supporting a multimodal rehabilitation plan.Randomized clinical trialSource: Bron C, de Gast A, Dommerholt J, Stegenga B, Wensing M, Oostendorp RAB · BMC Medicine (2011) · 72 adults with chronic shoulder painRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses4 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "International Journal of Environmental Research and Public Health (2022)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBand external rotation View steps & dosage",
+        "Play demoIsometric external rotation View steps & dosage",
+        "Play demoScapular clock View steps & dosage",
+        "Play demoSerratus anterior punches View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "Network meta-analysis (16 trials, 947 adults, 2025): probability of ranking best for shoulder function — concentric strengthening (99%), eccentric strengthening (81%), traditional exercise (68%).Pooled studies · 2025Zhang et al., J Orthop Surg Res, 2025. 947 people."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Dry Needling Alone or in Combination with Exercise Therapy versus Other Interventions for Reducing Pain and Disability in Subacromial Pain Syndrome: A Systematic Review and Meta-AnalysisSystematic review · International Journal of Environmental Research and Public Health",
+        "2026A systematic review and meta-analysis of the efficacy of exercise therapy for the rehabilitation of rotator cuff-related shoulder pain: a subgroup analysis of racquet sport athletesMeta-analysis · Frontiers in Bioengineering and Biotechnology",
+        "2026Photobiomodulation associated with physical exercise in shoulder impingement syndrome. Systematic review with meta-analysisMeta-analysis · Photochemistry and Photobiology",
+        "2025Effect of home exercise programs in patients with non-tears rotator cuff-related shoulder pain: a systematic review and meta-analysisMeta-analysis · European Journal of Physical and Rehabilitation Medicine"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Versloot AHC et al. Effectiveness of a corticosteroid injection versus exercise therapy for shoulder pain in general practice (SIX-Shoulder Study): A randomized controlled trial. Musculoskelet Sci Pract. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/subacromial-pain-syndrome/"
+}

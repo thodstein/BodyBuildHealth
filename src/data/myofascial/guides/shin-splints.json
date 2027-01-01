@@ -1,0 +1,569 @@
+{
+  "id": "shin-splints",
+  "slug": "shin-splints",
+  "title": "Shin Splints & Lower Leg Myofascial Pain — Differential Diagnosis",
+  "summary": "Differentiating medial tibial stress syndrome from tibialis anterior, tibialis posterior, and flexor digitorum longus trigger points — and identifying…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Shin Splints & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Medial tibial stress syndrome (MTSS), commonly referred to as shin splints, presents as exercise-induced pain along the posteromedial tibial border. Current epidemiological data suggest it accounts for a significant percentage of running-related injuries, often arising from rapid increases in training volume or mechanical loading. The primary pathology is generally understood to involve periosteal traction and localized bone stress rather than pure inflammation. Differentiating MTSS from other lower extremity pathologies, particularly tibial stress fractures and chronic exertional compartment syndrome, is critical for appropriate clinical management."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome frequently coexists with or mimics MTSS, complicating the clinical picture. Trigger points within the deep posterior compartment musculature—specifically the tibialis posterior, flexor digitorum longus (FDL), and soleus—can refer pain directly to the posteromedial tibial border. Furthermore, excessive tension in these fascial compartments may exacerbate periosteal traction at their tibial attachments. Clinical observations suggest that addressing myofascial restrictions in these muscle groups may reduce the mechanical load on the tibia, though high-quality randomized trials isolating this effect remain limited."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating between periosteal traction, myofascial referral, and bone stress is the foundation of effective lower leg pain management."
+    },
+    {
+      "kind": "p",
+      "text": "A systematic diagnostic approach is necessary to rule out higher-risk conditions. Focal point tenderness, particularly on the anterior tibial crest, or pain that persists at rest warrants imaging to evaluate for stress fractures. Conversely, symptoms characterized by a feeling of tightness, numbness, or weakness that predictably occur at a specific exercise volume and resolve with rest may indicate chronic exertional compartment syndrome, which requires intracompartmental pressure testing for definitive diagnosis. Popliteal artery entrapment syndrome should also be considered in patients presenting with exercise-induced claudication-like symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: The \"5 centimeter rule\" is a useful clinical heuristic: tenderness spread over an area greater than 5cm along the medial tibia suggests MTSS or myofascial pain, whereas tenderness confined to an area smaller than 5cm raises the index of suspicion for a stress fracture."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTibialis PosteriorTibialis Posterior 1 trigger point mappedFlexor Digitorum LongusFlexor Digitorum Longus 4 trigger points mappedSoleusSoleus 3 trigger points mappedTibialis AnteriorTibialis Anterior 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnoses",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Lower leg pain can occasionally be a symptom of serious vascular, neurological, or osseous pathology. The following signs require prompt medical investigation."
+    },
+    {
+      "kind": "p",
+      "text": "Focal Bone TendernessInvestigate Severity: 3 of 5Pinpoint tenderness directly on the anterior crest or medial border of the tibia, especially if accompanied by localized swelling."
+    },
+    {
+      "kind": "p",
+      "text": "Pain at Rest or Night PainUrgent Severity: 4 of 5Unremitting pain that does not improve with rest, or pain that consistently wakes the patient from sleep, suggesting possible stress fracture, infection, or malignancy."
+    },
+    {
+      "kind": "p",
+      "text": "Neurological Symptoms Post-ExerciseUrgent Severity: 4 of 5Numbness, tingling, or a feeling of a \"dead foot\" (foot drop) that predictably occurs after a certain volume of exercise and resolves with rest."
+    },
+    {
+      "kind": "p",
+      "text": "Severe, Unremitting Pain with PallorEmergency Severity: 5 of 5Extreme lower leg pain out of proportion to the injury, accompanied by a pale, pulseless, or cold foot. This suggests acute compartment syndrome."
+    },
+    {
+      "kind": "p",
+      "text": "Unilateral Calf Swelling and WarmthEmergency Severity: 5 of 5Sudden onset of swelling, redness, and warmth in one calf, which may indicate a deep vein thrombosis (DVT)."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic MarkerDiffuse vs. focal tenderness is a primary clinical differentiator between MTSS and stress fractures."
+    },
+    {
+      "kind": "h",
+      "text": "Lower Leg Pain — Four Common Sources",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "MTSS (Shin Splints)",
+        "Tibial Stress Fracture",
+        "Myofascial (Tib Post / FDL)",
+        "Chronic Exertional CS"
+      ],
+      "rows": [
+        [
+          "Tenderness pattern",
+          "Diffuse along the distal posteromedial tibia, spread over more than 5 cm.",
+          "Highly focal — pinpoint over a single spot on the tibial cortex.",
+          "Reproduced by deep palpation of the posterior compartment muscle bellies, not the bone.",
+          "Tender, swollen-feeling compartment after exercise; relatively quiet at rest."
+        ],
+        [
+          "Pain timing",
+          "Onset early in activity, may ease then return; aches after running.",
+          "Worsens through activity and persists at rest. Night pain is common.",
+          "Provoked by sustained loading and direct pressure on taut bands.",
+          "Predictably builds at a specific exercise volume; fully resolves with rest."
+        ],
+        [
+          "Hop / load test",
+          "Mild diffuse aching with single-leg hop.",
+          "Sharp, severe pain on hop landing — a recognized red flag for imaging.",
+          "May be uncomfortable but does not produce focal sharp pain.",
+          "Hop test is typically unremarkable; symptoms require sustained exercise to provoke."
+        ],
+        [
+          "Neurological signs",
+          "None.",
+          "None unless the fracture compromises adjacent structures.",
+          "None.",
+          "Numbness, \"dead foot,\" or transient foot drop after exertion."
+        ],
+        [
+          "First-line workup",
+          "Clinical diagnosis; trial conservative care 4–8 weeks before imaging.",
+          "MRI or bone scan to confirm; protected weight-bearing.",
+          "Palpation of deep posterior compartment, manual therapy trial.",
+          "Intracompartmental pressure testing for definitive diagnosis."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The lower leg is divided into four distinct fascial compartments. Understanding the contents and fascial attachments of these compartments is essential for diagnosing the source of exercise-induced leg pain."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Tibialis Posterior",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tibialis-posterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Primarily refers pain to the Achilles tendon region, the plantar aspect of the foot, and along the posteromedial calf."
+    },
+    {
+      "kind": "p",
+      "text": "Situated deep within the posterior compartment of the lower leg, the tibialis posterior plays a critical role in plantarflexion and inversion of the foot, as well as dynamic support of the medial longitudinal arch. Excessive eccentric loading during the stance phase of running can lead to myofascial trigger points and increased fascial tension. This tension is hypothesized to contribute to the periosteal traction along the medial tibia, a primary mechanism in medial tibial stress syndrome (MTSS)."
+    },
+    {
+      "kind": "h",
+      "text": "Flexor Digitorum Longus (FDL)",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/flexor-digitorum-longus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain along the posteromedial aspect of the lower leg, extending down to the plantar surface of the toes."
+    },
+    {
+      "kind": "p",
+      "text": "The FDL originates on the posterior surface of the tibia and is responsible for flexing the lateral four toes. Because its anatomical origin overlaps significantly with the typical pain distribution of MTSS, myofascial trigger points in the FDL can perfectly mimic shin splint symptoms. Clinical evaluation often reveals that palpation of the FDL reproduces the patient's familiar posteromedial tibial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Soleus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/soleus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the posterior calf, the posterior heel, and occasionally to the sacroiliac joint region."
+    },
+    {
+      "kind": "p",
+      "text": "A broad, flat muscle lying deep to the gastrocnemius, the soleus is a primary plantarflexor and is heavily recruited during endurance running. The medial soleus fascial attachment on the tibia is another potential site for periosteal traction. Trigger points in the medial aspect of the soleus can contribute to a generalized aching in the lower half of the calf, complicating the clinical presentation of MTSS."
+    },
+    {
+      "kind": "h",
+      "text": "Tibialis Anterior",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tibialis-anterior.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain primarily to the anteromedial aspect of the ankle and the dorsal surface of the great toe."
+    },
+    {
+      "kind": "p",
+      "text": "Located in the anterior compartment of the leg, this muscle is the primary dorsiflexor of the ankle. While MTSS typically presents posteromedially, \"anterior shin splints\" involve the tibialis anterior and are often related to eccentric overload during heel strike. Trigger points here can cause significant anterior leg pain and weakness, occasionally mimicking a mild foot drop or anterior compartment syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain locally within the muscle bellies, down to the posterior knee, and occasionally to the plantar midfoot."
+    },
+    {
+      "kind": "p",
+      "text": "The superficial, two-headed muscle of the calf that crosses both the knee and the ankle joints. While less directly involved in the periosteal traction of MTSS than the deep posterior compartment muscles, gastrocnemius tightness alters ankle biomechanics. Reduced dorsiflexion secondary to gastrocnemius tension forces compensatory over-pronation, indirectly increasing the load on the tibialis posterior and medial tibial border."
+    },
+    {
+      "kind": "h",
+      "text": "Fibularis (Peroneal) Muscles",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain along the lateral aspect of the lower leg, the lateral malleolus, and the lateral border of the foot."
+    },
+    {
+      "kind": "p",
+      "text": "Comprising the longus and brevis muscles in the lateral compartment, these act as the primary evertors of the foot. They provide lateral ankle stability and counterbalance the inversion forces of the tibialis posterior. Weakness or myofascial restriction in the peroneal group can lead to poor frontal-plane control of the foot during running, exacerbating the medial stresses that contribute to MTSS."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/lower-leg-1747.avif",
+      "alt": "Fourteen drawings show the muscles of the lower leg one by one on the outline of the bones."
+    },
+    {
+      "kind": "p",
+      "text": "Fourteen drawings show the muscles of the lower leg one by one on the outline of the bones. Among them are the tibialis anterior, the tibialis posterior and the soleus.Jan Wandelaar, 1747. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Lower Leg Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Periosteal TractionRepetitive pulling of the deep fascial attachments on the medial tibia, leading to localized stress and pain.",
+        "Bone StressAccumulation of microdamage in the tibial cortex due to repetitive axial loading, potentially progressing to a stress fracture.",
+        "Myofascial ReferralPain projected to the shin or ankle from active trigger points in the deep posterior or anterior compartment muscles.",
+        "Ischemia & PressureIncreased volume of muscle tissue during exercise within an unyielding fascial compartment, compromising microcirculation."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the lower leg musculature can project pain to the shin, ankle, and foot. Recognizing these patterns helps differentiate myofascial pain from primary bone or tendon pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tibialis Posterior & FDLPain is typically experienced along the distal two-thirds of the posteromedial tibial border. This pattern closely mimics the classic presentation of medial tibial stress syndrome, making differentiation reliant on specific palpation and provocation tests.",
+        "Tibialis AnteriorSymptoms concentrate over the anterior lateral aspect of the tibia, extending down into the anteromedial ankle and the dorsal surface of the big toe. This is often described by patients as \"anterior shin splints.\"",
+        "SoleusA diffuse, deep ache in the posterior calf that often concentrates near the Achilles tendon insertion. Medial soleus trigger points can refer pain that wraps toward the medial tibial border."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment & Differentiation",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evaluation of lower leg pain relies heavily on palpation and load-testing. These assessments help differentiate between muscular, fascial, and osseous sources of pain."
+    },
+    {
+      "kind": "h",
+      "text": "Tibial Palpation Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueGently but firmly palpate along the posteromedial border of the tibia bone. Note whether the tenderness is diffuse (spread over an area greater than 5 centimeters) or highly focal (pinpoint pain over a very specific spot).Positive SignDiffuse tenderness suggests MTSS or myofascial referral. Highly focal, sharp tenderness raises clinical suspicion for a tibial stress fracture and warrants imaging."
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Hop Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand on the affected leg and perform several consecutive hops in place. This test applies significant axial load to the tibia.Positive SignSevere, sharp pain upon landing is a recognized red flag that may indicate a stress fracture. Mild, diffuse aching is more consistent with MTSS or myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted Inversion & Toe Flexion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit with the foot dangling. Attempt to turn the sole of the foot inward (inversion) and curl the toes downward while applying resistance with your hand.Positive SignReproduction of the familiar medial shin pain during these resisted movements suggests involvement of the tibialis posterior or flexor digitorum longus muscles."
+    },
+    {
+      "kind": "h",
+      "text": "Passive Stretch Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePassively stretch the calf by pulling the foot into maximal dorsiflexion (toes toward the shin) with the knee straight, then with the knee bent.Positive SignA feeling of severe tightness or reproduction of shin pain may indicate myofascial restriction in the superficial or deep posterior compartments."
+    },
+    {
+      "kind": "p",
+      "text": "Important:These assessments are provocative tests designed to reproduce symptoms. If the single-leg hop test produces severe, sharp pain, cease testing immediately and seek medical evaluation for a potential stress fracture."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/shin-bones.avif",
+      "alt": "The bones of the lower leg, the foot and the knee, drawn in red."
+    },
+    {
+      "kind": "p",
+      "text": "The bones of the lower leg, the foot and the knee, drawn in red. The larger of the two long bones is the shin bone, or tibia.Gabriel Smith. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Recovery from medial tibial stress centers on temporarily scaling back impact volume while rebuilding soleus, tibialis posterior, and foot-intrinsic load capacity alongside targeted soft-tissue relief."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Temporary reduction in running volume and intensity",
+        "Transition to low-impact cross-training (cycling, swimming)",
+        "Application of ice to the medial tibial border post-activity",
+        "Assessment of footwear for appropriate cushioning and support",
+        "Gentle, progressive stretching of the gastrocnemius and soleus"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of tibialis posterior and FDL trigger points",
+        "Deep longitudinal stripping of the medial soleus fascia",
+        "Myofascial release of the anterior and lateral compartments",
+        "Joint mobilization of the talocrural and subtalar joints",
+        "Soft tissue mobilization to address periosteal adhesions"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Extracorporeal shockwave therapy (ESWT) for refractory MTSS",
+        "Dry needling of deep posterior compartment trigger points",
+        "Intracompartmental pressure testing (if chronic compartment syndrome is suspected)",
+        "High-resolution MRI or bone scan to rule out stress fractures",
+        "Gait analysis using 3D kinematics or pressure mapping"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Graduated, symptom-guided return to running program",
+        "Eccentric strengthening of the posterior calf musculature",
+        "Intrinsic foot muscle strengthening (e.g., foot doming exercises)",
+        "Hip abductor and external rotator strengthening to control femoral internal rotation",
+        "Cadence manipulation (increasing step rate by 5-10%) to reduce tibial shock"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolReduce running volume by 50-75% or until pain-free during activity.Substitute high-impact activities with deep-water running or cycling.Apply ice to the affected area for 15-20 minutes after any provocative activity.Perform daily calf stretching, ensuring both straight-knee and bent-knee variations are used.Consider an over-the-counter orthotic if significant over-pronation is present.Gradually reintroduce running using a structured walk/run interval program."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Medial tibial stress syndrome (MTSS) is characterized by diffuse periosteal pain, whereas tibial stress fractures typically present with highly focal point tenderness.",
+        "Myofascial trigger points in the tibialis posterior and flexor digitorum longus can perfectly mimic the pain distribution of MTSS.",
+        "Load management—specifically modifying running volume, frequency, and intensity—remains the cornerstone of conservative treatment for bone stress injuries.",
+        "Symptoms of tightness, numbness, or weakness that predictably occur during exercise and resolve with rest should raise suspicion for chronic exertional compartment syndrome.",
+        "Addressing proximal biomechanical deficits, such as hip abductor weakness, is often necessary to reduce distal medial tibial loads.",
+        "Current guidelines generally recommend a trial of conservative management for 4 to 8 weeks; failure to improve warrants advanced imaging."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Shin Splints",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises strengthen the tibialis anterior and posterior, soleus, and foot intrinsics that absorb tibial stress during running — building lower-leg capacity and arch control, with the aim of easing the load on the shin. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/eccentric-calf-raises-25e9fb0407fa.jpg",
+      "alt": "Eccentric calf raises"
+    },
+    {
+      "kind": "h",
+      "text": "Eccentric calf raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/resisted-inversion-91e5bc675c94.jpg",
+      "alt": "Resisted inversion"
+    },
+    {
+      "kind": "h",
+      "text": "Resisted inversion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/short-foot-exercise-d7b58fcec1ce.jpg",
+      "alt": "Short foot exercise"
+    },
+    {
+      "kind": "h",
+      "text": "Short foot exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/soleus-stretch-b908a33bb395.jpg",
+      "alt": "Soleus stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Soleus stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tibialis-anterior-raises-7225b2c7e6ef.jpg",
+      "alt": "Tibialis anterior raises"
+    },
+    {
+      "kind": "h",
+      "text": "Tibialis anterior raises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/toe-shin.avif",
+      "alt": ""
+    },
+    {
+      "kind": "h",
+      "text": "Your big toe hurts. It may start in the shin.",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Read the story"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoSoleus stretch View steps & dosage",
+        "Play demoTibialis anterior raises View steps & dosage",
+        "Play demoResisted inversion View steps & dosage",
+        "Play demoShort foot exercise View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effects on deep dry needling of the TIBIALIS posterior muscle on plantar pressure distribution: A single-blinded randomized controlled baropodometric trialRandomized trial · PLoS One",
+        "2026Comparison of extracorporeal shock wave therapy targeting the posterior myofascial chain and plantar tenderness points versus plantar tenderness points alone in patients with plantar fasciitis: a randomized controlled trialRandomized trial · Frontiers in Medicine",
+        "2022Effect of Dry Needling Treatment on Tibial Musculature in Combination with Neurorehabilitation Treatment in Stroke Patients: Randomized Clinical StudyRandomized trial · Int. J. Environ. Res. Public Health",
+        "2022Effectiveness of Dry Needling of Myofascial Trigger Points in the Triceps Surae Muscles: Systematic ReviewSystematic review · Healthcare"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/shin-splints/"
+}

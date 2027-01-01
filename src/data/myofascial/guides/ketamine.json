@@ -1,0 +1,333 @@
+{
+  "id": "ketamine",
+  "slug": "ketamine",
+  "title": "Ketamine for Refractory Myofascial Pain",
+  "summary": "A specialist treatment option sometimes considered when chronic pain is severe, persistent, and no longer responding to standard care",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Ketamine for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ketamine-overview.jpg",
+      "alt": "Ketamine"
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine Mechanisms of Action & NMDA Receptor Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine is a dissociative anesthetic that is sometimes used in specialist chronic pain practice at sub-anesthetic doses. It is discussed in refractory pain because of its effects on NMDA-mediated pain amplification and broader pain processing."
+    },
+    {
+      "kind": "p",
+      "text": "What makes ketamine different from simpler analgesics is that it is considered not just for short-term pain suppression, but for selected pain states in which central amplification, widespread sensitivity, or neuropathic features appear to be prominent. Even then, response is variable, and it is not a reliable “reset” for all patients."
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine exists in different clinical forms and treatment pathways, but those routes are specialist decisions, not self-management options. The practical issue for patients is not route mechanics — it is whether a specialist team believes ketamine is appropriate at all."
+    },
+    {
+      "kind": "p",
+      "text": "In the treatment hierarchy for myofascial pain, ketamine belongs late. It is generally considered only when conservative therapy, rehabilitation, and more standard interventional options have not provided enough relief, especially when the pain phenotype is broader than routine localized trigger point pain."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical distinction: Ketamine is best understood as a selective specialist option for refractory chronic pain states. It is not a routine treatment for ordinary localized myofascial pain, or something to pursue casually."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedSuboccipital GroupSuboccipital Group 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Safety",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine may carry substantial psychiatric, cardiovascular, and substance-use risks in the wrong setting. Contraindication screening is not optional and should be handled by a qualified medical team."
+    },
+    {
+      "kind": "p",
+      "text": "History of psychosis, schizophrenia, or unstable bipolar disorderAbsolute Caution Severity: 5 of 5These conditions require specialist psychiatric review before ketamine is considered. In some settings they are strong contraindications because ketamine may worsen psychotic or destabilizing symptoms."
+    },
+    {
+      "kind": "p",
+      "text": "Active ketamine misuse or current substance-use instabilityAbsolute Caution Severity: 5 of 5Current misuse, diversion risk, or unstable substance-use disorder should prompt specialist review and usually precludes routine use in pain care."
+    },
+    {
+      "kind": "p",
+      "text": "Uncontrolled hypertension or significant cardiovascular instabilitySignificant Caution Severity: 3 of 5Ketamine can affect blood pressure and cardiovascular physiology. These issues need medical assessment and risk stratification before treatment is considered."
+    },
+    {
+      "kind": "p",
+      "text": "Severe hepatic impairmentSignificant Caution Severity: 3 of 5Because ketamine is hepatically metabolized, liver disease may affect suitability and monitoring requirements. Specialist review is necessary."
+    },
+    {
+      "kind": "p",
+      "text": "History of bladder problems or significant urinary symptomsSignificant Caution Severity: 3 of 5Ketamine-associated bladder toxicity is best known from heavy recreational exposure, but urinary symptoms still matter and should be reviewed in any medical ketamine program."
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine SafetyKetamine should only be delivered through an appropriate medical service with monitoring, screening, and follow-up. Psychiatric history, cardiovascular risk, and substance-use history all matter before treatment is considered."
+    },
+    {
+      "kind": "p",
+      "text": "Refractorybest use caseKetamine makes more sense in carefully selected refractory pain with central or neuropathic features than in simple focal trigger point pain"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine’s relevance in chronic pain comes from a combination of receptor-level effects, broader pain-modulating effects, and its use in specialist settings where centralized pain mechanisms are under consideration."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "NMDA Receptor BlockadeA major proposed analgesic mechanismKetamine is often discussed in chronic pain because of its effects on NMDA glutamate receptors, which are involved in pain amplification and wind-up. This is one reason it is considered in selected refractory pain states with centralized features.",
+        "Central Pain ModulationBroader nervous-system effectUnlike local treatments that target one painful area, ketamine is used because it may influence broader pain processing. In selected patients with centralized or widespread pain features, this can be one reason it is considered by specialist pain teams.",
+        "Opioid-Sparing PotentialPart of multimodal pain careSome pain specialists consider ketamine when long-term opioid use, opioid-induced hyperalgesia, or poor response to conventional analgesics complicates chronic pain care. It is not automatically appropriate in these settings, but it may be part of a broader opioid-sparing strategy in selected patients.",
+        "Neuroimmune and Anti-Inflammatory EffectsSecondary proposed mechanismsKetamine is also discussed in relation to neuroimmune and anti-inflammatory pathways. These effects may contribute to analgesia in some chronic pain states, although they are usually presented as supportive mechanisms rather than the main reason for treatment.",
+        "Mood and Pain OverlapA relevant factor in some patientsBecause mood and pain can interact strongly in chronic illness, ketamine sometimes attracts attention in patients whose refractory pain coexists with major depressive symptoms. This does not mean it is a routine co-treatment, but it is one reason interdisciplinary review is important."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Clinical Context",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The evidence base for ketamine in chronic pain is strongest in some neuropathic pain conditions and selected refractory centralized pain presentations. For myofascial pain specifically, the rationale is usually indirect: ketamine may be considered when MPS is widespread, highly treatment-resistant, and entangled with central sensitization features rather than when the problem is simply a few local trigger points."
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine may help a subset of carefully selected patients, but it is not a universal answer, and its effect cannot be predicted. Functional improvement, not just transient pain reduction, is the outcome that matters most."
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine belongs to specialist pain care because the main question is not “Does it reduce pain?” but “Is this the kind of pain state where ketamine is justified at all?”"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Selective CandidateNot routine MPS care",
+        "Central FeaturesOften more relevant than local trigger points alone",
+        "Function MattersUse outcomes beyond pain scores"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Place in therapy: Ketamine should be thought of only after more standard conservative, rehabilitative, and simpler interventional options have been addressed, and only within specialist review."
+    },
+    {
+      "kind": "p",
+      "text": "Selective UseBest fitKetamine is most plausibly used in carefully selected refractory pain states with broader sensitization or neuropathic features, not in routine focal MPS."
+    },
+    {
+      "kind": "h",
+      "text": "Patient Selection Criteria",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Patient selection is central to whether ketamine is appropriate. These criteria help frame specialist review, not self-triage."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Refractory MPS CriteriaEstablishing Treatment-Refractory StatusKetamine is not first-line care. It is usually considered only after appropriate conservative, rehabilitative, and simpler interventional options have not helped enough, and after the diagnosis and pain phenotype have been reviewed carefully by a specialist team.",
+        "Central Sensitization AssessmentCentral Sensitization Inventory (CSI) & Clinical FeaturesBroader pain amplification features — such as allodynia, widespread hyperalgesia, poor sleep, symptom spread, and pain out of proportion to local tissue findings — may make specialist consideration of ketamine more plausible. These features help with patient selection, but they do not guarantee response.",
+        "Psychological ScreeningContraindication & Risk StratificationPsychiatric history, trauma history, dissociation risk, substance-use history, and current stability all matter before ketamine is considered. Screening is important because the treatment can have significant perceptual and psychological effects in addition to analgesic effects.",
+        "Route Suitability AssessmentDelivery Method SelectionRoute selection is determined by the treating team and depends on the indication, monitoring requirements, local regulations, and the patient’s medical and psychiatric risk profile. This is not something patients should self-direct."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocols",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine can be delivered through different specialist pathways, but route and protocol belong to the treating team. The main patient-facing issue is why it is being considered and how it fits into the larger plan of care."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ketamine-treatment.jpg",
+      "alt": "Ketamine Protocols"
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine Protocols Route Comparison & Monitoring Overview"
+    },
+    {
+      "kind": "h",
+      "text": "Specialist-Administered Ketamine Infusion",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In some pain centers, ketamine is administered as a monitored infusion for carefully selected patients with refractory chronic pain. This is a specialist procedure and not routine care for typical localized trigger point pain."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Used only in a monitored medical setting",
+        "Requires specialist oversight and emergency readiness",
+        "Selection is based on diagnosis, pain phenotype, psychiatric risk, and medical comorbidity",
+        "Response varies substantially from patient to patient",
+        "Used as part of a broader treatment strategy rather than as a stand-alone cure"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinic-Based Esketamine or Other Specialist Programs",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Some patients encounter ketamine-related care through regulated clinic pathways, especially when mood and pain overlap. The specific treatment model depends on diagnosis, country, regulation, and specialty setting."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Requires clinician-led selection and supervision",
+        "Typically delivered only through structured clinical programs",
+        "Not interchangeable with general pain self-management approaches",
+        "May be discussed when depression and pain are strongly intertwined",
+        "Appropriateness depends on the full psychiatric and pain assessment"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Maintenance or Follow-On Care",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "When ketamine is used, the more important question is often what happens after the treatment window. Any improvement should be used to support function, rehabilitation, sleep stabilization, and broader pain recovery work."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use any pain-relief window to re-engage with rehabilitation and graded activity",
+        "Track pain, function, sleep, and daily capacity rather than pain intensity alone",
+        "Avoid framing ketamine as the sole long-term strategy",
+        "Reassessment should focus on whether function improved, not just whether symptoms dipped briefly",
+        "Long-term plans should stay multidisciplinary"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Integration & Maintenance",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Ketamine makes the most sense when integrated into a broader rehabilitation plan. Its value, if any, is often in creating a window in which movement, sleep, and function become easier to work on."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pair any improvement with physical therapy and function-focused care",
+        "Document both pain and functional outcomes",
+        "Use repeat treatment only when benefit is clear and specialist reassessment supports it",
+        "Avoid using ketamine as an isolated long-term solution",
+        "Keep psychological support and medical follow-up integrated into the plan"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ketamine is not a first-line treatment for ordinary focal myofascial trigger points.",
+        "Its strongest rationale is in carefully selected refractory pain states with centralized, widespread, or neuropathic features.",
+        "Specialist screening is essential because psychiatric, cardiovascular, hepatic, and substance-use risks can change whether ketamine is appropriate.",
+        "Any benefit should be used to support rehabilitation, sleep, function, and multidisciplinary care rather than treated as a stand-alone fix.",
+        "The right question is not whether ketamine is “powerful,” but whether it is appropriate for this pain phenotype, this patient, and this clinical setting."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies2 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "The Journal of Pain (2023)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Effect of Transcutaneous Electrical Nerve Stimulation on Pain-related Quantitative Sensory Tests in Chronic Musculoskeletal Pain and Acute Experimental Pain: Systematic Review and Meta-analysisSystematic review · The Journal of Pain",
+        "2026Myofascial pain in older adults: a geroscience-informed framework integrating precision geriatrics and digital therapeuticsReview · Frontiers in Aging Neuroscience",
+        "2018Central Sensitization Is Modulated Following Trigger Point Anesthetization in Patients with Chronic Pain from Whiplash Trauma. A Double-Blind, Placebo-Controlled, Crossover StudyRandomized trial · Pain Medicine",
+        "2025Nociplastic pain: controversy of the conceptReview · Korean Journal of Pain"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ketamine/"
+}

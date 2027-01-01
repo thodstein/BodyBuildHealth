@@ -1,0 +1,1247 @@
+[
+  {
+    "id": "101",
+    "slug": "101",
+    "title": "Trigger Points 101",
+    "category": "Start Here",
+    "summary": "A practical guide to understanding myofascial trigger points — what they are, how they may form, and how they can contribute to pain in unexpected places."
+  },
+  {
+    "id": "achilles-tendinopathy",
+    "slug": "achilles-tendinopathy",
+    "title": "Achilles Tendinopathy & Myofascial Pain — Differential Diagnosis",
+    "summary": "How to differentiate achilles tendinopathy from posterior leg and calf trigger points, and when they coexist"
+  },
+  {
+    "id": "acupressure-self-tools",
+    "slug": "acupressure-self-tools",
+    "title": "Acupressure Mats & Self-Treatment Canes",
+    "summary": "How tools such as TheraCanes, Backnobbers, Shakti mats, and therapy balls may be used at home to apply sustained pressure to painful muscle areas"
+  },
+  {
+    "id": "acupuncture",
+    "slug": "acupuncture",
+    "title": "Western Medical Acupuncture",
+    "summary": "A modern needling approach interpreted through neurophysiology, anatomy, and pain science"
+  },
+  {
+    "id": "adductor-strain",
+    "slug": "adductor-strain",
+    "title": "Adductor Strain & Groin Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing adductor muscle strains from adductor and iliopsoas trigger point referral to the groin and inner thigh"
+  },
+  {
+    "id": "adhesive-capsulitis",
+    "slug": "adhesive-capsulitis",
+    "title": "Adhesive Capsulitis & Shoulder Myofascial Pain — Differential Diagnosis",
+    "summary": "Recognizing frozen shoulder, its three-stage course, and how subscapularis and infraspinatus trigger points can resemble it"
+  },
+  {
+    "id": "alpha-2-agonists",
+    "slug": "alpha-2-agonists",
+    "title": "Alpha-2 Adrenergic Agonists for Myofascial Pain",
+    "summary": "Clonidine, tizanidine, and dexmedetomidine — centrally acting agents sometimes used in selected myofascial pain contexts"
+  },
+  {
+    "id": "amitriptyline",
+    "slug": "amitriptyline",
+    "title": "Tricyclic Antidepressants (TCAs)",
+    "summary": "Amitriptyline, Nortriptyline & Related — low-dose adjuvant options sometimes used in chronic myofascial pain"
+  },
+  {
+    "id": "aquatic-physiotherapy-advanced",
+    "slug": "aquatic-physiotherapy-advanced",
+    "title": "Advanced Aquatic Physiotherapy for MPS",
+    "summary": "Halliwick, Watsu, and Bad Ragaz Ring Method — specialized aquatic approaches that go beyond basic pool exercise for selected chronic myofascial pain…"
+  },
+  {
+    "id": "aquatic-therapy",
+    "slug": "aquatic-therapy",
+    "title": "Aquatic Therapy & Swimming",
+    "summary": "Buoyancy reduces loading while water provides natural resistance — often useful for pain-sensitive patients and rehabilitation"
+  },
+  {
+    "id": "athlete-pain",
+    "slug": "athlete-pain",
+    "title": "Myofascial Pain in Athletes",
+    "summary": "How sport-specific trigger points may form, why they may affect performance, and practical strategies for prevention, treatment, and return to play"
+  },
+  {
+    "id": "axial-spondyloarthritis",
+    "slug": "axial-spondyloarthritis",
+    "title": "Axial Spondyloarthritis",
+    "summary": "Back or buttock pain that began before 45 and wakes you at night can be inflammatory. Signs, tests, treatment and where trigger points fit."
+  },
+  {
+    "id": "back-of-thigh-knee-pain-patterns",
+    "slug": "back-of-thigh-knee-pain-patterns",
+    "title": "Back of Thigh & Knee Pain",
+    "summary": "How to tell a pulled hamstring, a nerve, the knee and muscle trigger points apart, and what helps."
+  },
+  {
+    "id": "benzodiazepines",
+    "slug": "benzodiazepines",
+    "title": "Benzodiazepines and Myofascial Pain",
+    "summary": "Why benzodiazepines are generally a poor fit for chronic myofascial pain syndrome"
+  },
+  {
+    "id": "biceps-tendinopathy",
+    "slug": "biceps-tendinopathy",
+    "title": "Biceps Tendinopathy & Anterior Shoulder Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating long head biceps tendon pathology from coracobrachialis, pectoralis minor, and infraspinatus trigger points in anterior shoulder pain"
+  },
+  {
+    "id": "botox",
+    "slug": "botox",
+    "title": "Botulinum Toxin (BOTOX) for Trigger Points",
+    "summary": "Targeted chemodenervation considered in selected chronic, refractory myofascial trigger points after more conservative options have been tried"
+  },
+  {
+    "id": "bracing-supports",
+    "slug": "bracing-supports",
+    "title": "Bracing & Supports for Myofascial Pain",
+    "summary": "When supports may help and when they may become counterproductive — cervical collars, lumbar belts, wrist splints, fit, wear schedules, and gradual weaning"
+  },
+  {
+    "id": "breathing-mechanics",
+    "slug": "breathing-mechanics",
+    "title": "Breathing Mechanics & Respiratory Muscles in MPS",
+    "summary": "How breathing pattern, rib cage movement, and respiratory muscle overuse may contribute to cervical, shoulder, and chest myofascial pain"
+  },
+  {
+    "id": "bruxism",
+    "slug": "bruxism",
+    "title": "Bruxism & Orofacial Myofascial Pain",
+    "summary": "How teeth grinding and clenching may contribute to jaw, head, and neck myofascial pain"
+  },
+  {
+    "id": "building-care-team",
+    "slug": "building-care-team",
+    "title": "Building Your Care Team",
+    "summary": "How to find clinicians who can evaluate and treat myofascial pain thoughtfully and collaboratively"
+  },
+  {
+    "id": "buttock-leg-pain-patterns",
+    "slug": "buttock-leg-pain-patterns",
+    "title": "Buttock & Leg Pain",
+    "summary": "Which muscles send pain into the buttock and down the leg, how that differs from sciatica and what helps."
+  },
+  {
+    "id": "capsaicin",
+    "slug": "capsaicin",
+    "title": "Capsaicin Topical Analgesic",
+    "summary": "A naturally derived TRPV1 agonist used as a topical option for localized pain, including selected myofascial pain presentations"
+  },
+  {
+    "id": "caregivers",
+    "slug": "caregivers",
+    "title": "Caregivers & Family Guide",
+    "summary": "Understanding what your loved one may be going through — and caring for yourself as well"
+  },
+  {
+    "id": "carpal-tunnel-mimics-patterns",
+    "slug": "carpal-tunnel-mimics-patterns",
+    "title": "Carpal Tunnel & Hand Numbness Mimics — Myofascial Trigger Points",
+    "summary": "How proximal and forearm trigger points may contribute to pain, tingling, and hand symptoms that resemble carpal tunnel syndrome"
+  },
+  {
+    "id": "cbd",
+    "slug": "cbd",
+    "title": "CBD (Cannabidiol)",
+    "summary": "Non-Psychoactive Phytocannabinoid — Adjunctive Considerations for Myofascial Pain Management"
+  },
+  {
+    "id": "cbt-strategies",
+    "slug": "cbt-strategies",
+    "title": "Cognitive Behavioral Strategies",
+    "summary": "Cognitive Behavioral Strategies — Psychological Approaches to Pain Management (Psychological Approach)."
+  },
+  {
+    "id": "central-sensitization",
+    "slug": "central-sensitization",
+    "title": "Central Sensitization Explained",
+    "summary": "When the nervous system becomes more sensitive to pain — why pain can feel amplified, and what may help."
+  },
+  {
+    "id": "cervical-dystonia",
+    "slug": "cervical-dystonia",
+    "title": "Cervical Dystonia & Neck Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding cervical dystonia (spasmodic torticollis), its relationship to sternocleidomastoid and scalene trigger points, and the clinical boundaries"
+  },
+  {
+    "id": "cervical-myelopathy",
+    "slug": "cervical-myelopathy",
+    "title": "Cervical Myelopathy",
+    "summary": "Clumsy hands, unsteady legs, often a sore neck: how cord compression in the neck feels, how it differs from muscle pain, and what helps."
+  },
+  {
+    "id": "cervical-radiculopathy",
+    "slug": "cervical-radiculopathy",
+    "title": "Cervical Radiculopathy & Neck/Arm Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing nerve root compression at C5–C8 from scalene, infraspinatus, and upper trapezius trigger point referral into the arm"
+  },
+  {
+    "id": "cervicogenic-dizziness",
+    "slug": "cervicogenic-dizziness",
+    "title": "Cervicogenic Dizziness",
+    "summary": "Dizziness with a stiff, painful neck: what the neck contributes, the conditions that feel the same, how it is assessed and what helps."
+  },
+  {
+    "id": "cervicogenic-headache",
+    "slug": "cervicogenic-headache",
+    "title": "Cervicogenic Headache & Suboccipital Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing upper cervical joint-referred headache from suboccipital, SCM, and upper trapezius trigger point patterns — a diagnostic challenge with…"
+  },
+  {
+    "id": "chest-pain-costochondritis-patterns",
+    "slug": "chest-pain-costochondritis-patterns",
+    "title": "Non-Cardiac Chest Pain, Costochondritis & Myofascial Trigger Points",
+    "summary": "After cardiac and other serious causes have been excluded, chest wall muscles are one of several possible musculoskeletal contributors worth discussing…"
+  },
+  {
+    "id": "chronic-ankle-instability",
+    "slug": "chronic-ankle-instability",
+    "title": "Chronic Ankle Instability & Peroneals Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding ligamentous laxity, peroneal inhibition, and how peroneal and tibialis posterior trigger points contribute to persistent ankle symptoms"
+  },
+  {
+    "id": "chronic-pelvic-pain-patterns",
+    "slug": "chronic-pelvic-pain-patterns",
+    "title": "Chronic Pelvic Pain & Myofascial Trigger Points",
+    "summary": "How pelvic floor, obturator internus, and lower abdominal trigger points may mimic or overlap with prostatitis, endometriosis, or recurrent urinary…"
+  },
+  {
+    "id": "chronic-vs-acute-pain",
+    "slug": "chronic-vs-acute-pain",
+    "title": "Chronic vs. Acute Pain",
+    "summary": "Why pain may persist, what that can mean for the nervous system, and how to respond when acute pain becomes more complex."
+  },
+  {
+    "id": "connected-conditions",
+    "slug": "connected-conditions",
+    "title": "Conditions That Travel Together",
+    "summary": "Myofascial pain rarely exists in isolation. Understanding the connections helps you get complete, effective care."
+  },
+  {
+    "id": "core-instability",
+    "slug": "core-instability",
+    "title": "Core Instability & Lumbo-Pelvic Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding functional core instability, lumbar multifidus and transversus abdominis inhibition, and how lumbar and abdominal trigger points perpetuate…"
+  },
+  {
+    "id": "corticosteroids",
+    "slug": "corticosteroids",
+    "title": "Corticosteroids Injectable Anti-Inflammatory Therapy",
+    "summary": "A local anti-inflammatory option sometimes used in selected trigger point presentations"
+  },
+  {
+    "id": "costochondritis",
+    "slug": "costochondritis",
+    "title": "Costochondritis & Chest Wall Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating costochondral junction inflammation from pectoralis major, pectoralis minor, and intercostal trigger points in anterior chest pain"
+  },
+  {
+    "id": "crps-vs-mps",
+    "slug": "crps-vs-mps",
+    "title": "CRPS vs. MPS — Critical Differential Diagnosis",
+    "summary": "Complex Regional Pain Syndrome and myofascial pain can overlap — distinguishing features, Budapest Criteria, and why the diagnosis changes management"
+  },
+  {
+    "id": "cubital-tunnel-syndrome",
+    "slug": "cubital-tunnel-syndrome",
+    "title": "Cubital Tunnel Syndrome & Medial Elbow Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing ulnar nerve compression at the elbow from triceps, flexor carpi ulnaris, and medial epicondyle trigger points"
+  },
+  {
+    "id": "cupping-therapy",
+    "slug": "cupping-therapy",
+    "title": "Cupping Therapy for Trigger Points: Evidence & Application",
+    "summary": "How suction-based decompression therapy may help, what the research suggests, and how to apply it more safely for myofascial pain"
+  },
+  {
+    "id": "curiosities",
+    "slug": "curiosities",
+    "title": "The Fascinating World of Myofascial Pain",
+    "summary": "Surprising clinical patterns, odd referrals, and memorable facts from the science of muscle pain"
+  },
+  {
+    "id": "de-quervains-tenosynovitis",
+    "slug": "de-quervains-tenosynovitis",
+    "title": "De Quervain's Tenosynovitis & Thumb Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating first dorsal compartment stenosing tenosynovitis from brachioradialis, extensor pollicis, and scalene trigger points at the wrist and thumb"
+  },
+  {
+    "id": "deep-gluteal-syndrome",
+    "slug": "deep-gluteal-syndrome",
+    "title": "Deep Gluteal Syndrome",
+    "summary": "Buttock pain with sciatica that starts in the deep hip: the muscles involved, what else feels the same, how it is assessed and what helps."
+  },
+  {
+    "id": "depression-anxiety-mps",
+    "slug": "depression-anxiety-mps",
+    "title": "Depression, Anxiety & MPS",
+    "summary": "The overlapping biology of chronic pain and mood symptoms — and why treating only one part of the picture often falls short"
+  },
+  {
+    "id": "desk-ergonomics",
+    "slug": "desk-ergonomics",
+    "title": "Desk Ergonomics & Micro-Breaks",
+    "summary": "Workstation setup, movement variation, and practical micro-break strategies to reduce sustained muscle loading and common desk-related trigger point…"
+  },
+  {
+    "id": "diagnosis",
+    "slug": "diagnosis",
+    "title": "The Diagnostic Challenge",
+    "summary": "The Diagnostic Challenge — Why myofascial pain syndrome is often missed or diagnosed late (Understanding Your Diagnosis)."
+  },
+  {
+    "id": "diastasis-recti",
+    "slug": "diastasis-recti",
+    "title": "Diastasis Recti & Abdominal Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding linea alba widening, its functional consequences, and how rectus abdominis and oblique trigger points contribute to abdominal and low back…"
+  },
+  {
+    "id": "differential-diagnosis",
+    "slug": "differential-diagnosis",
+    "title": "Differential Diagnosis — Conditions That Mimic MPS",
+    "summary": "By pain region: shoulder, low back, head, and pelvic — distinguishing myofascial pain from structural, inflammatory, neurological, and visceral pain…"
+  },
+  {
+    "id": "driving-ergonomics",
+    "slug": "driving-ergonomics",
+    "title": "Driving Ergonomics for Myofascial Pain",
+    "summary": "Seat, headrest, steering, and pedal setup for lumbar, gluteal, and cervical MPS — plus long-drive strategies to reduce sustained muscular loading"
+  },
+  {
+    "id": "dry-needling",
+    "slug": "dry-needling",
+    "title": "Dry Needling",
+    "summary": "Dry needling for myofascial trigger points: mechanism, what randomized trials show, safety precautions, and how it compares with manual care."
+  },
+  {
+    "id": "duloxetine",
+    "slug": "duloxetine",
+    "title": "SNRIs for Pain Duloxetine, Venlafaxine & Milnacipran",
+    "summary": "Dual serotonin-norepinephrine reuptake inhibition as one medication option for central sensitization and persistent myofascial pain"
+  },
+  {
+    "id": "dysautonomia",
+    "slug": "dysautonomia",
+    "title": "Dysautonomia",
+    "summary": "Neck and shoulder ache on standing that fades when you lie down? How POTS and low blood pressure differ from trigger points, and what tests and care help."
+  },
+  {
+    "id": "eccentric-loading",
+    "slug": "eccentric-loading",
+    "title": "Eccentric Loading Protocols for MPS",
+    "summary": "Why slow, lengthening contractions may help where other exercise forms aggravate symptoms — and how to apply them in common MPS patterns"
+  },
+  {
+    "id": "ehlers-danlos-syndrome",
+    "slug": "ehlers-danlos-syndrome",
+    "title": "Ehlers-Danlos Syndrome & MPS",
+    "summary": "When hypermobility is genetic — understanding EDS-related myofascial pain, joint instability, and why treatment often needs to be adapted"
+  },
+  {
+    "id": "electroacupuncture",
+    "slug": "electroacupuncture",
+    "title": "Electroacupuncture",
+    "summary": "Pulsed electrical current through acupuncture needles as a structured way to augment analgesia and trigger point treatment"
+  },
+  {
+    "id": "emerging-insights",
+    "slug": "emerging-insights",
+    "title": "Emerging & Contrarian Insights",
+    "summary": "Flagged Speculation — Beyond Current Consensus in Myofascial Pain Science"
+  },
+  {
+    "id": "endometriosis-mps",
+    "slug": "endometriosis-mps",
+    "title": "Endometriosis & Pelvic MPS",
+    "summary": "Understanding the overlap between endometriosis and myofascial pelvic pain — why it matters and how to address both"
+  },
+  {
+    "id": "erector-spinae-plane-block",
+    "slug": "erector-spinae-plane-block",
+    "title": "Erector Spinae Plane Block",
+    "summary": "How one injection under the long back muscles quiets several levels, what trials found in myofascial and low back pain, and what to expect and to ask."
+  },
+  {
+    "id": "ergonomics",
+    "slug": "ergonomics",
+    "title": "Ergonomics & Posture Guide",
+    "summary": "The positions you hold for hours every day can either calm existing trigger points or keep reloading them."
+  },
+  {
+    "id": "exercise-guide",
+    "slug": "exercise-guide",
+    "title": "Exercise & Movement Guide",
+    "summary": "Movement can be therapeutic — but the right type, intensity, and timing matter when trigger points are active."
+  },
+  {
+    "id": "fascia-system",
+    "slug": "fascia-system",
+    "title": "Fascia & the Myofascial System",
+    "summary": "The connective tissue network that helps link body regions, transmit force, sense movement, and influence pain and dysfunction."
+  },
+  {
+    "id": "fascial-plane-blocks",
+    "slug": "fascial-plane-blocks",
+    "title": "Fascial Plane Blocks",
+    "summary": "Ultrasound-guided regional anesthesia targeting fascial compartments for selected cases of refractory myofascial pain"
+  },
+  {
+    "id": "fear-avoidance",
+    "slug": "fear-avoidance",
+    "title": "The Fear-Avoidance Model — How MPS Can Progress Into Disability",
+    "summary": "Kinesiophobia, avoidance behavior, and how the fear-pain cycle can increase disability — with graded exposure principles to help interrupt it"
+  },
+  {
+    "id": "fibromyalgia-vs-mps",
+    "slug": "fibromyalgia-vs-mps",
+    "title": "Fibromyalgia and Myofascial Pain Syndrome",
+    "summary": "How these two conditions differ, where they overlap, and why careful assessment matters."
+  },
+  {
+    "id": "flare-up-survival",
+    "slug": "flare-up-survival",
+    "title": "Flare-Up Survival Guide",
+    "summary": "When pain spikes, you need a plan — not panic. Here is a practical approach for the first hours and next few days."
+  },
+  {
+    "id": "foam-rolling-tools",
+    "slug": "foam-rolling-tools",
+    "title": "Foam Rolling & Self-Massage Tools",
+    "summary": "Practical self-myofascial release techniques and tool selection for trigger point management"
+  },
+  {
+    "id": "gabapentin",
+    "slug": "gabapentin",
+    "title": "Gabapentinoids Gabapentin (Neurontin) & Pregabalin (Lyrica)",
+    "summary": "Alpha-2-delta calcium channel ligands for central sensitization and chronic myofascial pain management"
+  },
+  {
+    "id": "gastrocnemius-soleus",
+    "slug": "gastrocnemius-soleus",
+    "title": "Gastrocnemius & Soleus: Calf Cramps & Heel Pain",
+    "summary": "Where the calf muscles send pain, from behind the knee to the heel and arch, what is known about night cramps and what helps."
+  },
+  {
+    "id": "getting-diagnosis",
+    "slug": "getting-diagnosis",
+    "title": "Getting a Diagnosis",
+    "summary": "Myofascial pain syndrome is identified through physical examination, not lab tests. Here is what the evaluation process typically involves."
+  },
+  {
+    "id": "gluteal-tendinopathy",
+    "slug": "gluteal-tendinopathy",
+    "title": "Gluteal Tendinopathy & Lateral Hip Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing greater trochanteric pain syndrome and gluteus medius/minimus tendinopathy from lateral hip trigger points"
+  },
+  {
+    "id": "grief-cycle",
+    "slug": "grief-cycle",
+    "title": "The Grief Cycle of Chronic Pain",
+    "summary": "Losing the life you had, and finding a way forward — what you feel is valid"
+  },
+  {
+    "id": "groin-inner-thigh-pain-patterns",
+    "slug": "groin-inner-thigh-pain-patterns",
+    "title": "Groin & Inner Thigh Pain",
+    "summary": "Which muscles send pain to the groin and inner thigh, how the hip joint and a hernia differ and what helps."
+  },
+  {
+    "id": "hamstring-strain",
+    "slug": "hamstring-strain",
+    "title": "Hamstring Strain & Posterior Thigh Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating hamstring muscle injury from hamstring, gluteus maximus, and piriformis trigger point referral to the posterior thigh"
+  },
+  {
+    "id": "headache-location-patterns",
+    "slug": "headache-location-patterns",
+    "title": "Headache by Location",
+    "summary": "Which head, neck and jaw muscles can send pain to the temple, the eye, the back of the head and other spots, and what helps."
+  },
+  {
+    "id": "heat-vs-ice",
+    "slug": "heat-vs-ice",
+    "title": "Heat vs. Ice for Trigger Points",
+    "summary": "Thermotherapy and cryotherapy for myofascial pain — how heat may ease trigger point pain, when ice can make spasms worse, and where contrast therapy may…"
+  },
+  {
+    "id": "heel-plantar-fasciitis-patterns",
+    "slug": "heel-plantar-fasciitis-patterns",
+    "title": "Heel Pain & Plantar Fasciitis Mimics — Myofascial Trigger Points",
+    "summary": "When stubborn bottom-of-foot pain may not be the fascia alone — how the gastrocnemius, soleus, and small foot muscles can refer pain to the heel"
+  },
+  {
+    "id": "high-intensity-laser",
+    "slug": "high-intensity-laser",
+    "title": "High-Intensity Laser Therapy (HILT)",
+    "summary": "Clinician-applied laser treatment for selected pain conditions, with the most direct myofascial evidence in the upper trapezius"
+  },
+  {
+    "id": "hip-lateral-thigh-pain-patterns",
+    "slug": "hip-lateral-thigh-pain-patterns",
+    "title": "Hip & Lateral Thigh Pain — Gluteal Syndrome & Myofascial Trigger Points",
+    "summary": "Why gluteus medius and minimus are commonly the underlying contributor to many cases labeled \"hip bursitis\" and pseudo-sciatica diagnoses"
+  },
+  {
+    "id": "hip-osteoarthritis",
+    "slug": "hip-osteoarthritis",
+    "title": "Hip Osteoarthritis & Hip Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating true hip joint degeneration from iliopsoas, gluteus medius, and adductor trigger points that mimic hip OA and coexist with it"
+  },
+  {
+    "id": "history",
+    "slug": "history",
+    "title": "History of Trigger Points",
+    "summary": "From ancient Chinese Ah Shi points to modern elastography — 2,000+ years of understanding myofascial pain"
+  },
+  {
+    "id": "home-protocol",
+    "slug": "home-protocol",
+    "title": "Home Protocol Generator",
+    "summary": "Get a simple home-care plan for a selected muscle region — combining gentle self-care, movement, and clear guidance on when to seek professional help."
+  },
+  {
+    "id": "home-tens-ems",
+    "slug": "home-tens-ems",
+    "title": "Home TENS & EMS Devices",
+    "summary": "Transcutaneous Electrical Nerve Stimulation for trigger point self-care — pad placement maps, common frequency settings, and practical protocols for home…"
+  },
+  {
+    "id": "hydrodissection",
+    "slug": "hydrodissection",
+    "title": "Hydrodissection",
+    "summary": "How liquid placed around a nerve or between muscle layers opens space, what trials found in the wrist and the trapezius, and what to expect."
+  },
+  {
+    "id": "hypermobility",
+    "slug": "hypermobility",
+    "title": "Hypermobility & Myofascial Pain Syndrome",
+    "summary": "Understanding the complex relationship between joint hypermobility and chronic myofascial pain"
+  },
+  {
+    "id": "iastm",
+    "slug": "iastm",
+    "title": "IASTM: Instrument-Assisted Soft Tissue Mobilization",
+    "summary": "Graston Technique, HawkGrips, and FAKTR protocols — proposed neurophysiological mechanisms, region-specific applications, and an honest comparison with…"
+  },
+  {
+    "id": "ibs-mps",
+    "slug": "ibs-mps",
+    "title": "IBS & Myofascial Pain — The Viscero-Somatic Connection",
+    "summary": "Shared central sensitization, viscero-somatic reflexes, and the gut-muscle pain cycle — and why it can help to assess and treat both together"
+  },
+  {
+    "id": "imaging-findings",
+    "slug": "imaging-findings",
+    "title": "Understanding Imaging Findings",
+    "summary": "Imaging results need clinical context. Many findings are age-related, and a scan alone does not tell the full story of your pain."
+  },
+  {
+    "id": "ims-vs-dry-needling",
+    "slug": "ims-vs-dry-needling",
+    "title": "Intramuscular Stimulation (IMS)",
+    "summary": "Chan Gunn's neuropathic model for treating chronic myofascial pain through deep intramuscular needle stimulation"
+  },
+  {
+    "id": "it-band-syndrome",
+    "slug": "it-band-syndrome",
+    "title": "IT Band Syndrome & Lateral Hip/Knee Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding iliotibial band friction syndrome, TFL trigger points, and lateral knee pain — where they converge and how to tell them apart"
+  },
+  {
+    "id": "iyengar-yoga",
+    "slug": "iyengar-yoga",
+    "title": "Iyengar Therapeutic Yoga for Chronic Pain",
+    "summary": "Props, precision, and alignment — using bolsters, blocks, straps, and wall support to adapt yoga more safely for people with pain, hypermobility, or…"
+  },
+  {
+    "id": "ketamine",
+    "slug": "ketamine",
+    "title": "Ketamine for Refractory Myofascial Pain",
+    "summary": "A specialist treatment option sometimes considered when chronic pain is severe, persistent, and no longer responding to standard care"
+  },
+  {
+    "id": "kinesiology-taping",
+    "slug": "kinesiology-taping",
+    "title": "Kinesiology Taping for Myofascial Pain",
+    "summary": "KT Tape, RockTape, and Kinesio Tex — practical application principles for cervical, lumbar, shoulder, and knee pain, with a balanced view of what taping…"
+  },
+  {
+    "id": "knee-osteoarthritis",
+    "slug": "knee-osteoarthritis",
+    "title": "Knee Osteoarthritis & Knee Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating tibiofemoral joint degeneration from quadriceps, hamstring, and gastrocnemius trigger points that mimic and perpetuate knee OA pain"
+  },
+  {
+    "id": "knee-patellofemoral-pain-patterns",
+    "slug": "knee-patellofemoral-pain-patterns",
+    "title": "Knee & Patellofemoral Pain — Myofascial Trigger Points",
+    "summary": "How trigger points in the quadriceps, lateral thigh, and posterior knee muscles can contribute to knee pain patterns that overlap with patellofemoral and…"
+  },
+  {
+    "id": "lateral-epicondylalgia",
+    "slug": "lateral-epicondylalgia",
+    "title": "Lateral Epicondylalgia & Forearm Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing tennis elbow tendinopathy from extensor carpi radialis, supinator, and scalene trigger points — and recognizing the cervical contribution"
+  },
+  {
+    "id": "ldn",
+    "slug": "ldn",
+    "title": "Low-Dose Naltrexone (LDN)",
+    "summary": "A specialist off-label treatment sometimes considered in chronic pain with central sensitization or neuroimmune features"
+  },
+  {
+    "id": "lidocaine-topical",
+    "slug": "lidocaine-topical",
+    "title": "Topical Lidocaine Local Anesthetic",
+    "summary": "A localized pain-relief option sometimes used for superficial or well-localized myofascial pain without the broader systemic exposure of oral analgesics"
+  },
+  {
+    "id": "lipedema",
+    "slug": "lipedema",
+    "title": "Lipedema",
+    "summary": "Lipedema is painful, symmetrical fat in the legs or arms. How it differs from lymphedema, obesity and trigger point pain, and what the studies show helps."
+  },
+  {
+    "id": "low-back-pain-patterns",
+    "slug": "low-back-pain-patterns",
+    "title": "Low Back Pain & Myofascial Trigger Points",
+    "category": "Start Here",
+    "summary": "How myofascial trigger points can contribute to low back pain and why muscular sources are often part of the picture"
+  },
+  {
+    "id": "lumbar-radiculopathy",
+    "slug": "lumbar-radiculopathy",
+    "title": "Lumbar Radiculopathy & Low Back/Leg Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing L4–S1 nerve root compression from gluteal, piriformis, and quadratus lumborum trigger points that reproduce sciatica-like leg pain"
+  },
+  {
+    "id": "lumbar-spinal-stenosis",
+    "slug": "lumbar-spinal-stenosis",
+    "title": "Lumbar Spinal Stenosis",
+    "summary": "Buttock and leg pain that eases on sitting or leaning forward: how lumbar stenosis is told apart from hip and trigger point pain, and what helps."
+  },
+  {
+    "id": "magnesium-supplementation",
+    "slug": "magnesium-supplementation",
+    "title": "Magnesium for Myofascial Pain",
+    "summary": "Different magnesium forms are often discussed in relation to muscle relaxation, sleep, and pain modulation — but the choice should be individualized…"
+  },
+  {
+    "id": "manual-therapy",
+    "slug": "manual-therapy",
+    "title": "Manual Therapy",
+    "summary": "Manual Therapy — Hands-On Treatment for Myofascial Pain (Hands-On Therapy)."
+  },
+  {
+    "id": "mckenzie-method",
+    "slug": "mckenzie-method",
+    "title": "McKenzie Method (MDT) & Spinal Mechanics in MPS",
+    "summary": "Mechanical Diagnosis and Therapy — directional preference, symptom response, and patient-led loading strategies for spinal pain that may overlap with…"
+  },
+  {
+    "id": "medial-epicondylalgia",
+    "slug": "medial-epicondylalgia",
+    "title": "Medial Epicondylalgia & Medial Elbow Myofascial Pain — Differential Diagnosis",
+    "summary": "Assessing flexor-pronator tendon pain alongside muscle, ulnar nerve, ligament and referred symptoms"
+  },
+  {
+    "id": "medical-cannabis",
+    "slug": "medical-cannabis",
+    "title": "Medical Cannabis for Myofascial Pain",
+    "summary": "Cannabinoids, the endocannabinoid system, and how cannabis is sometimes discussed in chronic pain care"
+  },
+  {
+    "id": "medical-causes-of-muscle-pain",
+    "slug": "medical-causes-of-muscle-pain",
+    "title": "Medical Causes of Muscle Pain",
+    "summary": "Muscle pain on both sides? How statins, the thyroid and muscle disease differ from trigger points, and what CK and TSH tests can show."
+  },
+  {
+    "id": "medications",
+    "slug": "medications",
+    "title": "Medications & Treatments",
+    "summary": "A high-level guide to medications, injection therapies, and supportive supplements sometimes used in myofascial pain care"
+  },
+  {
+    "id": "men-pain",
+    "slug": "men-pain",
+    "title": "Men & Myofascial Pain",
+    "summary": "How men may underreport pain, describe it differently, and benefit from targeted function-focused care"
+  },
+  {
+    "id": "meniscal-rehab",
+    "slug": "meniscal-rehab",
+    "title": "Meniscal Pathology & Knee Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing meniscal tears and degenerative meniscal disease from popliteus, hamstring, and gastrocnemius trigger points in medial and lateral knee pain"
+  },
+  {
+    "id": "mesotherapy",
+    "slug": "mesotherapy",
+    "title": "Mesotherapy",
+    "summary": "A superficial micro-injection approach sometimes used for localized musculoskeletal pain in selected clinical settings"
+  },
+  {
+    "id": "migraine-and-neck-pain",
+    "slug": "migraine-and-neck-pain",
+    "title": "Migraine and Neck Pain",
+    "summary": "Why the neck hurts in migraine, how to tell it from a neck problem, what trigger points add, and what trials found for medicine, exercise and needling."
+  },
+  {
+    "id": "mindfulness-meditation",
+    "slug": "mindfulness-meditation",
+    "title": "Mindfulness & Meditation for Pain",
+    "summary": "Using present-moment awareness, attention training, and emotional regulation to change the experience of pain"
+  },
+  {
+    "id": "muscle-relaxants",
+    "slug": "muscle-relaxants",
+    "title": "Muscle Relaxants",
+    "summary": "Muscle Relaxants — Antispasmodic & Antispasticity Agents (Muscle Medication)."
+  },
+  {
+    "id": "myths-truths",
+    "slug": "myths-truths",
+    "title": "Myths vs. Truths",
+    "summary": "Separating common misconceptions from evidence-informed clinical understanding of trigger points and myofascial pain"
+  },
+  {
+    "id": "neck-pain-patterns",
+    "slug": "neck-pain-patterns",
+    "title": "Neck Pain & Cervical Trigger Points",
+    "category": "Start Here",
+    "summary": "How cervical and periscapular trigger points can contribute to neck pain, stiffness, and headache patterns"
+  },
+  {
+    "id": "neurodynamic-mobilization",
+    "slug": "neurodynamic-mobilization",
+    "title": "Neurodynamic Mobilization",
+    "summary": "Nerve flossing, nerve glides, and neurodynamic assessment for myofascial pain presentations with possible neural involvement"
+  },
+  {
+    "id": "newly-diagnosed",
+    "slug": "newly-diagnosed",
+    "title": "Newly Diagnosed? Start Here.",
+    "summary": "Five short reads, a first-week plan, and answers to common worries, arranged from the basics to practical next steps."
+  },
+  {
+    "id": "non-opioid-analgesics",
+    "slug": "non-opioid-analgesics",
+    "title": "Non-Opioid Analgesics: Acetaminophen & Dipyrone (Metamizole)",
+    "summary": "Centrally acting pain relievers commonly used for myofascial pain — mechanisms, dosing, safety profiles, and their supporting role in multimodal trigger…"
+  },
+  {
+    "id": "non-pharm-treatments",
+    "slug": "non-pharm-treatments",
+    "title": "Non-Pharmacological Treatments",
+    "summary": "Evidence-informed non-pharmacological options for myofascial pain. 19 treatment modalities across 7 categories."
+  },
+  {
+    "id": "nsaids",
+    "slug": "nsaids",
+    "title": "NSAIDs Non-Steroidal Anti-Inflammatory Drugs",
+    "summary": "The most widely used class of analgesics worldwide — their role, limitations, and practical prescribing for myofascial trigger point pain"
+  },
+  {
+    "id": "nutrition-pain",
+    "slug": "nutrition-pain",
+    "title": "Nutrition & Anti-Inflammatory Diet",
+    "summary": "How dietary choices can influence pain sensitivity, recovery, sleep, and overall inflammatory load"
+  },
+  {
+    "id": "occipital-neuralgia",
+    "slug": "occipital-neuralgia",
+    "title": "Occipital Neuralgia",
+    "summary": "How shooting pain at the back of the head differs from migraine and trigger points, what a nerve block can and cannot show, and what the trials found."
+  },
+  {
+    "id": "older-adults",
+    "slug": "older-adults",
+    "title": "Myofascial Pain in Older Adults",
+    "summary": "Different considerations in later life — polypharmacy, fall risk, slower recovery, and the need to adapt treatment to aging tissues"
+  },
+  {
+    "id": "opioids",
+    "slug": "opioids",
+    "title": "Opioids & Myofascial Pain",
+    "summary": "Why opioids are usually a poor fit for myofascial trigger point pain — the risks, what guidelines say, and what to try instead"
+  },
+  {
+    "id": "pain-catastrophizing",
+    "slug": "pain-catastrophizing",
+    "title": "Pain Catastrophizing — A Deep Dive",
+    "summary": "What pain catastrophizing actually is, how it is assessed, and how CBT, ACT, and family responses can influence chronic pain outcomes"
+  },
+  {
+    "id": "pain-education",
+    "slug": "pain-education",
+    "title": "Pain Neuroscience Education",
+    "summary": "Understanding pain in a way that can reduce threat, fear, and pain-related disability"
+  },
+  {
+    "id": "palpation-skills",
+    "slug": "palpation-skills",
+    "title": "Palpation Skills for Patients",
+    "summary": "Gentle touch, useful symptom notes, and how a clinician examines a painful muscle"
+  },
+  {
+    "id": "patellar-tendinopathy",
+    "slug": "patellar-tendinopathy",
+    "title": "Patellar Tendinopathy & Anterior Knee Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing patellar tendon pain from quadriceps-related myofascial contributors in anterior knee pain"
+  },
+  {
+    "id": "pectoralis",
+    "slug": "pectoralis",
+    "title": "Pectoralis Major & Minor: Chest Pain & Thoracic Outlet-Type Symptoms",
+    "summary": "How pectoral muscle trigger points can contribute to chest wall pain, shoulder discomfort, and upper-extremity symptoms"
+  },
+  {
+    "id": "pediatric-mps",
+    "slug": "pediatric-mps",
+    "title": "Pediatric & Adolescent Myofascial Pain",
+    "summary": "How to recognize myofascial pain in children and adolescents, and how school, screens, sports, sleep, and stress can shape it"
+  },
+  {
+    "id": "pens",
+    "slug": "pens",
+    "title": "Percutaneous Electrical Nerve Stimulation (PENS)",
+    "summary": "A clinician-performed neuromodulation technique that combines needle placement with electrical stimulation for selected deep or refractory pain conditions"
+  },
+  {
+    "id": "percussive-therapy",
+    "slug": "percussive-therapy",
+    "title": "Percussive Therapy & Massage Guns",
+    "summary": "A practical guide to when percussive therapy may help, where to use caution, and how it fits alongside other self-care methods"
+  },
+  {
+    "id": "peripheral-nerve-blocks",
+    "slug": "peripheral-nerve-blocks",
+    "title": "Nerve and plane blocks",
+    "summary": "Why relief can outlast the numbness, which blocks have been studied at the head, shoulder, back, abdomen and knee, and what to expect."
+  },
+  {
+    "id": "phenotype-classification",
+    "slug": "phenotype-classification",
+    "title": "What Type of Myofascial Pain Is This?",
+    "summary": "A phenotype-based framework for thinking about different dominant drivers of myofascial pain — and why not every trigger point presentation behaves the…"
+  },
+  {
+    "id": "physical-therapy",
+    "slug": "physical-therapy",
+    "title": "Physical Therapy for Myofascial Pain",
+    "summary": "Active and passive treatments — what physical therapy may include, why it may help, and how to get the most from it"
+  },
+  {
+    "id": "pilates",
+    "slug": "pilates",
+    "title": "Pilates for Myofascial Pain",
+    "summary": "Controlled movement, breathing, mobility, and stability work — often a useful complement to trigger point treatment"
+  },
+  {
+    "id": "piriformis-syndrome",
+    "slug": "piriformis-syndrome",
+    "title": "Piriformis Syndrome & Sciatica Mimicry",
+    "category": "Start Here",
+    "summary": "Piriformis syndrome vs. true sciatica: deep buttock symptoms, referred pain, clinical exam tests, differential diagnosis, and rehab exercises."
+  },
+  {
+    "id": "polymyalgia-rheumatica",
+    "slug": "polymyalgia-rheumatica",
+    "title": "Polymyalgia Rheumatica",
+    "summary": "Both shoulders stiff every morning after 50? How polymyalgia rheumatica differs from trigger point pain, how it is diagnosed and what treatment involves."
+  },
+  {
+    "id": "post-surgical-mps",
+    "slug": "post-surgical-mps",
+    "title": "Post-Surgical Myofascial Pain: Trigger Points, Scar Tissue & Recovery",
+    "summary": "How surgery can contribute to guarding, scar-related restriction, and compensation patterns — and how these may be addressed"
+  },
+  {
+    "id": "post-viral-mps",
+    "slug": "post-viral-mps",
+    "title": "Post-Viral & Post-COVID Myofascial Pain",
+    "summary": "How viral illness may trigger widespread trigger points, fatigue-related guarding, and prolonged pain — and how recovery often depends on pacing"
+  },
+  {
+    "id": "pregnancy-postpartum",
+    "slug": "pregnancy-postpartum",
+    "title": "Pregnancy & Postpartum Myofascial Pain",
+    "summary": "Trigger points across pregnancy and postpartum — safer treatment, postural strategies, and recovery principles"
+  },
+  {
+    "id": "prolotherapy",
+    "slug": "prolotherapy",
+    "title": "Prolotherapy Regenerative Injection Therapy",
+    "summary": "A dextrose-based regenerative injection approach used in selected ligament, tendon, and instability-related pain conditions"
+  },
+  {
+    "id": "proprioceptive-training",
+    "slug": "proprioceptive-training",
+    "title": "Proprioceptive & Balance Training for MPS",
+    "summary": "Restoring joint position sense, balance, and movement confidence to reduce recurrent myofascial overload"
+  },
+  {
+    "id": "proximal-hamstring-tendinopathy",
+    "slug": "proximal-hamstring-tendinopathy",
+    "title": "Proximal Hamstring Tendinopathy",
+    "summary": "Pain at the sit bone when running, bending or sitting: how to tell hamstring tendon from muscle, what tests show, and what trials say about treatment."
+  },
+  {
+    "id": "prp",
+    "slug": "prp",
+    "title": "Platelet-Rich Plasma (PRP) Autologous Regenerative Injection",
+    "summary": "A clinician-directed regenerative injection approach using platelets from your own blood in selected chronic pain settings"
+  },
+  {
+    "id": "pttd",
+    "slug": "pttd",
+    "title": "Posterior Tibial Tendon Dysfunction & Medial Ankle Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding tibialis posterior tendon failure, progressive flatfoot deformity, and how tibialis posterior and flexor hallucis longus trigger points…"
+  },
+  {
+    "id": "qigong",
+    "slug": "qigong",
+    "title": "Qigong for Myofascial Pain",
+    "summary": "Gentle meditative movement combining breath, attention, and low-load motion — often a useful option for stress-related or deconditioned pain states"
+  },
+  {
+    "id": "quadriceps",
+    "slug": "quadriceps",
+    "title": "Quadriceps: Knee Pain Mimics",
+    "summary": "How quadriceps trigger points can refer pain into the knee and overlap with common anterior, medial, and lateral knee diagnoses"
+  },
+  {
+    "id": "radial-tunnel-syndrome",
+    "slug": "radial-tunnel-syndrome",
+    "title": "Radial Tunnel Syndrome & Lateral Forearm Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing posterior interosseous nerve entrapment in the radial tunnel from supinator and brachioradialis trigger points — a common misdiagnosis"
+  },
+  {
+    "id": "regenerative-injections",
+    "slug": "regenerative-injections",
+    "title": "Regenerative Injection Therapies for MPS",
+    "summary": "Prolotherapy, platelet-rich plasma (PRP), and cell-based therapies compared — what they are, where they may fit, and when structural pathology matters…"
+  },
+  {
+    "id": "respiratory-physiotherapy",
+    "slug": "respiratory-physiotherapy",
+    "title": "Respiratory Physiotherapy for Myofascial Pain",
+    "summary": "Diaphragmatic retraining, breathing-pattern assessment, and respiratory rehabilitation for selected cervical and thoracic trigger point presentations"
+  },
+  {
+    "id": "restorative-yoga",
+    "slug": "restorative-yoga",
+    "title": "Restorative & Yin Yoga",
+    "summary": "Longer-held, prop-supported poses used to promote downregulation, gentle mobility, and tissue comfort"
+  },
+  {
+    "id": "rhomboid-pain",
+    "slug": "rhomboid-pain",
+    "title": "Pain Between the Shoulder Blades",
+    "summary": "Which muscles send pain to the area between the spine and the shoulder blades, how to tell them apart and what helps."
+  },
+  {
+    "id": "rotator-cuff-tendinopathy",
+    "slug": "rotator-cuff-tendinopathy",
+    "title": "Rotator Cuff Tendinopathy & Myofascial Shoulder Pain — Differential Diagnosis",
+    "summary": "Distinguishing supraspinatus and infraspinatus tendinopathy from shoulder girdle trigger points — and understanding how they perpetuate each other"
+  },
+  {
+    "id": "scapular-dyskinesis",
+    "slug": "scapular-dyskinesis",
+    "title": "Scapular Dyskinesis & Periscapular Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding altered scapular motion, periscapular trigger points, and the relationship to shoulder and cervical pain"
+  },
+  {
+    "id": "self-care",
+    "slug": "self-care",
+    "title": "At-Home Management & Self-Care",
+    "summary": "Practical, hands-on techniques you can use between professional treatments to help manage myofascial pain and reduce muscle tension."
+  },
+  {
+    "id": "self-myofascial-release",
+    "slug": "self-myofascial-release",
+    "title": "Foam Rolling & Self-Myofascial Release",
+    "summary": "Practical guidance on rollers, massage balls, and home self-release — with safer pressure, pacing, and technique principles"
+  },
+  {
+    "id": "shin-splints",
+    "slug": "shin-splints",
+    "title": "Shin Splints & Lower Leg Myofascial Pain — Differential Diagnosis",
+    "summary": "Differentiating medial tibial stress syndrome from tibialis anterior, tibialis posterior, and flexor digitorum longus trigger points — and identifying…"
+  },
+  {
+    "id": "shockwave",
+    "slug": "shockwave",
+    "title": "Extracorporeal Shockwave Therapy",
+    "summary": "A non-invasive acoustic pressure-wave treatment used in selected myofascial and soft-tissue pain presentations"
+  },
+  {
+    "id": "shoulder-pain-patterns",
+    "slug": "shoulder-pain-patterns",
+    "title": "Shoulder Pain & Myofascial Trigger Points",
+    "category": "Start Here",
+    "summary": "How rotator cuff and scapular trigger points can contribute to complex shoulder pain patterns"
+  },
+  {
+    "id": "sij-dysfunction",
+    "slug": "sij-dysfunction",
+    "title": "Sacroiliac Joint Dysfunction & Pelvic Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing SIJ ligamentous and articular pain from gluteus maximus, piriformis, and quadratus lumborum trigger points in buttock and low back pain"
+  },
+  {
+    "id": "sleep-apnea-mps",
+    "slug": "sleep-apnea-mps",
+    "title": "Sleep Apnea & MPS",
+    "summary": "How obstructive sleep apnea and myofascial pain can aggravate each other — and why both often need treatment"
+  },
+  {
+    "id": "sleep-ergonomics",
+    "slug": "sleep-ergonomics",
+    "title": "Sleep Ergonomics & Mattress Science",
+    "summary": "How pillow choice, mattress firmness, sleep position, and positional supports can influence persistent myofascial pain"
+  },
+  {
+    "id": "sleep-modulators",
+    "slug": "sleep-modulators",
+    "title": "Sleep Architecture Modulators for Myofascial Pain",
+    "summary": "Trazodone, Z-drugs, and sleep restoration as a treatment strategy for MPS"
+  },
+  {
+    "id": "sleep-optimization",
+    "slug": "sleep-optimization",
+    "title": "Sleep Optimization",
+    "summary": "Why sleep quality strongly affects chronic myofascial pain — and how to improve it safely and systematically"
+  },
+  {
+    "id": "sleep-position",
+    "slug": "sleep-position",
+    "title": "Sleep Position Optimization for Myofascial Pain",
+    "summary": "How pillow height, body support, and sleeping position can be adjusted more precisely for common myofascial pain patterns"
+  },
+  {
+    "id": "small-fiber-neuropathy",
+    "slug": "small-fiber-neuropathy",
+    "title": "Small Fiber Neuropathy",
+    "summary": "How burning, prickling pain from small nerve fibers differs from trigger point pain, how it is tested, what causes it, and what trials found for treatment."
+  },
+  {
+    "id": "spondylolisthesis",
+    "slug": "spondylolisthesis",
+    "title": "Spondylolisthesis & Lumbar Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding vertebral slippage, lumbar segment instability, and how multifidus, erector spinae, and iliopsoas trigger points interact with…"
+  },
+  {
+    "id": "strategic-clinical-insights",
+    "slug": "strategic-clinical-insights",
+    "title": "Strategic Clinical Insights",
+    "summary": "Where clinicians often miss — a higher-level treatment strategy for myofascial pain"
+  },
+  {
+    "id": "strength-hypermobility",
+    "slug": "strength-hypermobility",
+    "title": "Strength Training for Hypermobility Spectrum",
+    "summary": "EDS, HSD, and generalized joint hypermobility — how to build stability and load tolerance without overloading unstable joints"
+  },
+  {
+    "id": "strength-training",
+    "slug": "strength-training",
+    "title": "Strength Training for Pain Recovery",
+    "summary": "How strategic resistance training can reduce recurrence, improve load tolerance, and build more resilient muscles"
+  },
+  {
+    "id": "stress-pain-connection",
+    "slug": "stress-pain-connection",
+    "title": "The Stress-Pain Connection",
+    "summary": "Stress is not just emotional — it changes muscle tone, pain sensitivity, breathing, and recovery. Understanding that link can help break the cycle."
+  },
+  {
+    "id": "stretching-fundamentals",
+    "slug": "stretching-fundamentals",
+    "title": "Stretching Fundamentals",
+    "summary": "Static vs. dynamic, when each is useful, and how to stretch more safely with myofascial pain"
+  },
+  {
+    "id": "subacromial-pain-syndrome",
+    "slug": "subacromial-pain-syndrome",
+    "title": "Subacromial Pain Syndrome & Shoulder Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding the subacromial pain spectrum and how rotator cuff and scapular trigger points can contribute to shoulder symptoms"
+  },
+  {
+    "id": "supplements",
+    "slug": "supplements",
+    "title": "Supplements & Nutrition",
+    "summary": "A cautious, evidence-aware overview of nutritional strategies that may support recovery in myofascial pain"
+  },
+  {
+    "id": "tai-chi",
+    "slug": "tai-chi",
+    "title": "Tai Chi for Myofascial Pain",
+    "summary": "A gentle mind-body movement practice that may help pain, balance, stress regulation, and recovery"
+  },
+  {
+    "id": "talking-to-doctor",
+    "slug": "talking-to-doctor",
+    "title": "Talking to Your Doctor About Myofascial Pain",
+    "summary": "How to describe your symptoms clearly, ask focused questions, and make the visit more productive."
+  },
+  {
+    "id": "tecar-therapy",
+    "slug": "tecar-therapy",
+    "title": "TECAR Therapy (Capacitive and Resistive Electric Transfer)",
+    "summary": "A radiofrequency modality studied for symptom relief in myofascial pain and rehabilitation"
+  },
+  {
+    "id": "tennis-elbow-forearm-patterns",
+    "slug": "tennis-elbow-forearm-patterns",
+    "title": "Tennis Elbow, Forearm Pain & Myofascial Trigger Points",
+    "summary": "How forearm extensors, the supinator, and nearby muscles can contribute to lateral elbow pain and grip weakness"
+  },
+  {
+    "id": "tens",
+    "slug": "tens",
+    "title": "TENS",
+    "summary": "TENS — Transcutaneous Electrical Nerve Stimulation (Electrotherapy)."
+  },
+  {
+    "id": "tension-headache",
+    "slug": "tension-headache",
+    "title": "Tension Headache & Myofascial Connections",
+    "category": "Start Here",
+    "summary": "How trigger points in neck and jaw muscles can contribute to common headache patterns"
+  },
+  {
+    "id": "thoracic-kyphosis",
+    "slug": "thoracic-kyphosis",
+    "title": "Thoracic Kyphosis & Thoracic Myofascial Pain — Differential Diagnosis",
+    "summary": "Understanding hyperkyphosis, vertebral compression-fracture risk, and how thoracic myofascial pain may coexist with postural or structural thoracic…"
+  },
+  {
+    "id": "thoracic-outlet-syndrome",
+    "slug": "thoracic-outlet-syndrome",
+    "title": "Thoracic Outlet Syndrome & Scalene / Pectoralis Minor Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing vascular and neurogenic thoracic outlet presentations from scalene, pectoralis minor, and related myofascial pain patterns"
+  },
+  {
+    "id": "thumb-wrist-pain-patterns",
+    "slug": "thumb-wrist-pain-patterns",
+    "title": "Thumb-Side Wrist Pain",
+    "summary": "Pain at the base of the thumb and that side of the wrist: tendon, joint, nerve or muscle, which muscles send pain there and what helps."
+  },
+  {
+    "id": "tizanidine",
+    "slug": "tizanidine",
+    "title": "Tizanidine vs. Other Muscle Relaxants",
+    "summary": "Choosing the right muscle relaxant for myofascial pain — mechanisms, evidence, and practical prescribing"
+  },
+  {
+    "id": "tmj-pain-patterns",
+    "slug": "tmj-pain-patterns",
+    "title": "TMJ Pain & Myofascial Connections",
+    "summary": "How jaw, face, and neck muscles can contribute to temporomandibular pain and dysfunction"
+  },
+  {
+    "id": "topical-compounding",
+    "slug": "topical-compounding",
+    "title": "Topical Compounding for Myofascial Pain",
+    "summary": "Custom topical formulations — when standard commercial topicals are not enough"
+  },
+  {
+    "id": "treatment-decision-guide",
+    "slug": "treatment-decision-guide",
+    "title": "Treatment Decision Guide",
+    "summary": "With many treatment options available, choosing where to start can feel overwhelming. This guide helps narrow the conversation based on your situation."
+  },
+  {
+    "id": "treatment-framework",
+    "slug": "treatment-framework",
+    "title": "Treatment Framework",
+    "summary": "One way of organizing the different aspects of myofascial pain treatment — from symptom management through longer-term care."
+  },
+  {
+    "id": "triceps-tendinopathy",
+    "slug": "triceps-tendinopathy",
+    "title": "Triceps Tendinopathy & Posterior Arm Myofascial Pain — Differential Diagnosis",
+    "summary": "Distinguishing load-related distal triceps pain from rupture, bursitis, joint symptoms and regional arm pain"
+  },
+  {
+    "id": "trigger-point-injections",
+    "slug": "trigger-point-injections",
+    "title": "Trigger Point Injections",
+    "summary": "Trigger point injections for myofascial pain: when clinicians consider them, ultrasound guidance, local anesthetic options, risks, and rehab follow-up."
+  },
+  {
+    "id": "ultrasound-muscle-pain",
+    "slug": "ultrasound-muscle-pain",
+    "title": "Ultrasound for Muscle Pain",
+    "summary": "What an ultrasound scan shows in trigger points, how far it helps the diagnosis, what else it finds, and when it guides a needle, with the studies behind…"
+  },
+  {
+    "id": "upper-arm-pain-patterns",
+    "slug": "upper-arm-pain-patterns",
+    "title": "Upper Arm Pain",
+    "summary": "Which muscles send pain between the shoulder and the elbow, how to tell them apart and what helps."
+  },
+  {
+    "id": "upper-trapezius",
+    "slug": "upper-trapezius",
+    "title": "Upper Trapezius Trigger Points: Neck Pain and Headache",
+    "category": "Learn",
+    "summary": "A guide to upper trapezius anatomy, referred pain and treatment evidence. Muscle tenderness can accompany a headache; assessment considers the full symptom pattern."
+  },
+  {
+    "id": "vagus-nerve",
+    "slug": "vagus-nerve",
+    "title": "Vagus Nerve Stimulation & Autonomic Neuromodulation for Pain",
+    "summary": "A cautious overview of vagal regulation, autonomic balance, and why vagus-related approaches are being explored in chronic pain care"
+  },
+  {
+    "id": "vitamin-b-complex",
+    "slug": "vitamin-b-complex",
+    "title": "B Vitamins for Neuropathic Pain: Evidence & Dosing",
+    "summary": "B1, B6, B12 and benfotiamine in myofascial and neuropathic pain management — mechanisms, clinical evidence, and prescribing protocols"
+  },
+  {
+    "id": "walking",
+    "slug": "walking",
+    "title": "Walking for Myofascial Health",
+    "summary": "Not just “go for a walk” — how pace, form, environment, and consistency shape whether walking helps or hurts"
+  },
+  {
+    "id": "what-is-mps",
+    "slug": "what-is-mps",
+    "title": "What Is Myofascial Pain Syndrome?",
+    "category": "Start Here",
+    "summary": "Myofascial pain syndrome (MPS) explained: how active trigger points refer regional muscle pain, diagnostic criteria, mimics, and evidence-based care."
+  },
+  {
+    "id": "where-do-i-start",
+    "slug": "where-do-i-start",
+    "title": "Where Do I Start?",
+    "category": "Start Here",
+    "summary": "Where Do I Start? — A short guide to help you find resources that fit your situation (Getting Started)."
+  },
+  {
+    "id": "why-pain-spreads",
+    "slug": "why-pain-spreads",
+    "title": "Why Does My Pain Spread?",
+    "summary": "Understanding referred pain — why symptoms are sometimes felt away from their source, and why pressure on one area can reproduce pain somewhere else."
+  },
+  {
+    "id": "women-pain",
+    "slug": "women-pain",
+    "title": "Women & Myofascial Pain",
+    "summary": "How hormonal change, pelvic pain, headache, TMJ symptoms, and diagnostic bias can complicate the way myofascial pain presents in women"
+  },
+  {
+    "id": "yoga",
+    "slug": "yoga",
+    "title": "Yoga for Myofascial Pain",
+    "summary": "Gentle poses, breathing, and mindful movement — one possible support tool for persistent trigger point patterns"
+  }
+]

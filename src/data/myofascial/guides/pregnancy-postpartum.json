@@ -1,0 +1,324 @@
+{
+  "id": "pregnancy-postpartum",
+  "slug": "pregnancy-postpartum",
+  "title": "Pregnancy & Postpartum Myofascial Pain",
+  "summary": "Trigger points across pregnancy and postpartum — safer treatment, postural strategies, and recovery principles",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Pregnancy & Postpartum Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pregnancy-overview.jpg",
+      "alt": "Pregnancy Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy Myofascial Pain Postural Changes and Trigger Point Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy changes load distribution, ligament support, breathing mechanics, and daily posture. These changes can increase the work that muscles must do and make trigger points more likely in certain regions."
+    },
+    {
+      "kind": "p",
+      "text": "As the abdomen grows, the spine, pelvis, hips, and ribcage all adapt. Some of that adaptation is normal and painless; some of it creates persistent overload in muscles such as QL, iliopsoas, gluteals, and thoracic postural muscles."
+    },
+    {
+      "kind": "p",
+      "text": "Postpartum introduces a different cluster of stressors: feeding posture, carrying, scar recovery, sleep disruption, and the challenge of returning to movement while still recovering from pregnancy and birth."
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic floor symptoms deserve specific attention. Vaginal delivery, cesarean recovery, and postpartum pelvic pain can all have myofascial components that need more than general reassurance."
+    },
+    {
+      "kind": "p",
+      "text": "A useful principle: Pregnancy and postpartum pain should not be dismissed as “just normal,” but they also should not be approached with non-pregnant assumptions. The care plan needs to be adapted to the stage, symptoms, and obstetric context."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MediusGluteus Medius 4 trigger points mappedPiriformisPiriformis 4 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRectus AbdominisRectus Abdominis 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While myofascial pain is common during the childbearing year, some symptoms reflect obstetric, vascular, wound-related, or neurological problems that need more urgent review. The first five signs below are emergencies during pregnancy and for a full year after birth (CDC, Hear Her)."
+    },
+    {
+      "kind": "p",
+      "text": "Bleeding, leaking fluid, or a baby moving lessRed Flag Severity: 5 of 5Vaginal bleeding or leaking fluid during pregnancy, movements that stop or slow down, or heavy bleeding after birth: obstetric emergency care now."
+    },
+    {
+      "kind": "p",
+      "text": "A headache that does not go away, vision changes, or swelling of the face and handsRed Flag Severity: 5 of 5These can be signs of pre-eclampsia, which can also begin after birth. The same applies to severe belly pain, severe vomiting, dizziness or fainting: obstetric emergency care now."
+    },
+    {
+      "kind": "p",
+      "text": "Chest pain, trouble breathing, a racing heart, or a swollen, red or painful leg or armRed Flag Severity: 5 of 5The risk of blood clots rises in pregnancy and after birth, and heart disease can first appear in this period. Call 911 or your local emergency number, and leave the limb unmassaged."
+    },
+    {
+      "kind": "p",
+      "text": "Fever of 38 °C (100.4 °F) or more, or a wound that is red, open or drainingRed Flag Severity: 5 of 5Infection in pregnancy or after birth can worsen fast: medical assessment right away."
+    },
+    {
+      "kind": "p",
+      "text": "Thoughts of harming yourself or the baby, or overwhelming sadness or exhaustionRed Flag Severity: 5 of 5Depression and anxiety in this period are common and treatable. Thoughts of harm need help now: in the US, call or text 988, or call the National Maternal Mental Health Hotline at 1-833-852-6262."
+    },
+    {
+      "kind": "p",
+      "text": "Marked pelvic instability or severe pubic painRed Flag Severity: 5 of 5This warrants obstetric or specialist review before routine manual therapy or exercise progression continues."
+    },
+    {
+      "kind": "p",
+      "text": "Persistent pelvic instability or major pain with basic movement postpartumCaution Severity: 3 of 5This suggests the need for a more structured postpartum rehabilitation plan rather than unsupervised progression."
+    },
+    {
+      "kind": "p",
+      "text": "Thoracic outlet–type symptoms in feeding or carrying positionsCaution Severity: 3 of 5Significant arm tingling, weakness, or vascular-type symptoms should be assessed more carefully rather than assumed to be simple muscle pain."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy & Postpartum Safety PrinciplePositioning, medications, needling choices, and exercise intensity should all be adapted to trimester, postpartum stage, obstetric history, and symptom pattern. When in doubt, escalate the question rather than assuming standard musculoskeletal rules apply unchanged."
+    },
+    {
+      "kind": "p",
+      "text": "Commoncommon clinical realityLow-back, pelvic, and upper-quarter pain are common in pregnancy and postpartum, and myofascial contributors are often part of the picture"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Different regions become vulnerable at different points across the childbearing year: pelvic stabilizers, hip flexors, upper-quarter muscles, scar-adjacent tissues, and pelvic floor all deserve attention depending on the stage and presentation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Quadratus Lumborum (QL)Pregnancy low-back and pelvic painQL overload is common in pregnancy as posture, gait, and pelvic load change. Symptoms may include low-back, sacroiliac, lateral hip, and groin-region pain.",
+        "Pectoralis Minor & Upper TrapeziusBreastfeeding and carrying posturePostpartum feeding posture, breast-related weight changes, and forward-head positioning often contribute to anterior chest tightness, upper-back aching, and neck/shoulder trigger points.",
+        "IliopsoasAnterior pelvic tilt and hip-flexor guardingAs lumbar lordosis and pelvic mechanics shift during pregnancy, the iliopsoas can become shortened or guarded, contributing to low-back, groin, and anterior-thigh discomfort.",
+        "Pelvic Floor (Levator Ani)Pelvic pain and postpartum recoveryPregnancy load and delivery can contribute to pelvic floor tenderness, overactivity, weakness, pressure sensations, and pain that may refer to the pelvis, perineum, lower abdomen, or inner thigh.",
+        "SCM & SuboccipitalsBaby-carrying and sleep-deprived postureInfant carrying, feeding posture, and poor sleep often contribute to unilateral neck pain, suboccipital tension, headache, and referral into the face or temple region."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mother-and-child.avif",
+      "alt": "A mother carries her child in her arms."
+    },
+    {
+      "kind": "p",
+      "text": "A mother carries her child in her arms. Doing this all day is real work for the back, the shoulders and the wrists.Pierre-Auguste Renoir, 1886. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy-related myofascial pain often follows regional patterns: low back, sacroiliac area, groin, lateral hip, upper thorax, and neck are especially common."
+    },
+    {
+      "kind": "p",
+      "text": "Postpartum patterns often shift upward into the chest, shoulders, neck, and head because feeding and carrying postures repeatedly load those areas. Pelvic floor symptoms may coexist and need direct assessment when relevant."
+    },
+    {
+      "kind": "p",
+      "text": "A large share of pregnancy and postpartum pain is mechanical and myofascial — not imaginary, not trivial, and often very treatable when assessed well."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "QL & Iliopsoascommon low-back and pelvic contributors",
+        "Pec Minor & Upper Trapcommon postpartum feeding/carrying contributors",
+        "Pelvic Flooroften overlooked when symptomatic"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Why pain can feel diffuse: Hormonal changes, altered joint support, sleep disruption, and repeated daily feeding/carrying positions can make trigger point referral feel broader and more persistent than in non-pregnant populations."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Assessment should consider stage of pregnancy or postpartum recovery, pelvic girdle stability, feeding posture, scar healing status, and pelvic floor symptoms when relevant."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Posterior Pelvic Pain Provocation (P4) TestSIJ / posterior pelvic pain screenThis test may help differentiate posterior pelvic girdle pain from other low-back presentations during pregnancy or postpartum. It should be interpreted as part of a broader exam rather than as a stand-alone diagnosis.",
+        "Active Straight Leg Raise (ASLR)Lumbopelvic load-transfer assessmentThe ASLR can help identify whether load transfer through the pelvis and trunk feels difficult, painful, or unstable. It is commonly used in pregnancy-related pelvic girdle assessment.",
+        "Nursing / Feeding Posture AssessmentUpper-quarter load screenObserve whether feeding posture is creating prolonged forward-head, rounded-shoulder, or unsupported trunk positions that repeatedly aggravate the neck, chest, and upper back.",
+        "Pelvic Floor Tension AssessmentPelvic floor evaluation by an appropriately trained clinicianWhen pelvic pain, pressure, dyspareunia, urinary urgency, or postpartum recovery concerns are present, pelvic floor assessment by a qualified pelvic health clinician may be important."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Safer Treatment PositioningSide-lying, supported seated, and appropriately reclined positions are often more comfortable and more practical than forcing standard treatment positions. Comfort, circulation, and symptom response should guide positioning choices."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/easy-chair-pregnancy.avif",
+      "alt": "A padded chair with a sloping back, armrests and a raised footrest stands on small wheels."
+    },
+    {
+      "kind": "p",
+      "text": "A padded chair with a sloping back, armrests and a raised footrest stands on small wheels. The old book plate presents it as an easy chair for pregnancy and the weeks after birth.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment works best when it balances safety, symptom relief, movement confidence, and realistic daily-function strategies rather than relying on a single technique."
+    },
+    {
+      "kind": "h",
+      "text": "Safe Manual Therapy in Pregnancy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hands-on treatment can often be helpful in pregnancy when positioning and intensity are modified appropriately for gestational stage, symptoms, and obstetric context."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use pregnancy-appropriate positioning",
+        "Treat common overload areas such as QL, gluteals, and upper quarter gently",
+        "Use comfort and symptom response to guide dosage",
+        "Avoid turning treatment into prolonged pain provocation",
+        "Coordinate with prenatal or obstetric care when needed"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Posture & Ergonomics",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Postural adjustment is often one of the highest-yield interventions in pregnancy and postpartum because many pain generators are repeatedly reloaded by daily positions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use lumbar and feeding support where helpful",
+        "Adjust feeding height to reduce forward-head and shoulder strain",
+        "Alternate carrying positions regularly",
+        "Use footwear and walking strategies that reduce unnecessary strain",
+        "Support pelvic girdle comfort with appropriate positioning and load management"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Medication & Safety Review",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pain treatment in pregnancy and lactation needs a medication-safety lens. Exact choices should be individualized with the appropriate obstetric or medical clinician."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Review all medication decisions with the appropriate prescribing clinician",
+        "Avoid assuming common non-pregnant pain strategies automatically apply",
+        "Consider non-pharmacologic strategies first when reasonable",
+        "Use supplements and topical products only with appropriate review when needed",
+        "Escalate uncertainty rather than guessing during pregnancy or breastfeeding"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Postpartum Recovery",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Postpartum recovery often requires attention to scar mobility, feeding posture, pelvic floor function, sleep disruption, and gradual return to movement rather than assuming recovery will happen automatically."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Rebuild movement gradually rather than all at once",
+        "Assess pelvic floor function when symptoms suggest it",
+        "Address scar-related restriction if relevant and medically appropriate",
+        "Optimize baby-carrying and feeding ergonomics early",
+        "Use progressive loading rather than prolonged deconditioning"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pregnancy and postpartum create real biomechanical and hormonal conditions that can increase myofascial vulnerability.",
+        "Low-back, pelvic, chest, neck, shoulder, and pelvic floor symptoms often have meaningful myofascial contributors during the childbearing year.",
+        "Feeding posture, carrying strategy, sleep disruption, and deconditioning are major postpartum perpetuating factors.",
+        "Many treatments remain possible during pregnancy and postpartum, but positioning, intensity, and medication decisions must be adapted.",
+        "Pelvic floor symptoms deserve proper assessment rather than being dismissed as a “normal” postpartum inconvenience."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCat-cow View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoWalking program View steps & dosage",
+        "Play demoClamshells View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Quantitative ultrasound evaluation of the thoracolumbar fascia after manual and acupuncture therapies: an exploratory mechanistic randomized controlled trial with a sequential within-subject phaseRandomized trial · European Radiology Experimental",
+        "2026Effects of extracorporeal shockwave therapy on pain and pelvic floor function in women with pelvic floor myofascial pain: a retrospective cohort analysisClinical study · BMC Women's Health",
+        "2026Pelvic Floor Myofascial Dysfunction and Lower Urinary Tract Symptoms: A Mechanism-Based Narrative Review and Proposed Neuro-Musculoskeletal ModelReview · Medicina",
+        "2026Ultrasonographic identification of pelvic floor myofascial trigger points and their correlation with clinical symptoms in patients with pelvic floor myofascial painClinical study · Quantitative Imaging in Medicine and Surgery"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pregnancy-postpartum/"
+}

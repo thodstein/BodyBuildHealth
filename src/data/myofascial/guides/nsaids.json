@@ -1,0 +1,659 @@
+{
+  "id": "nsaids",
+  "slug": "nsaids",
+  "title": "NSAIDs Non-Steroidal Anti-Inflammatory Drugs",
+  "summary": "The most widely used class of analgesics worldwide — their role, limitations, and practical prescribing for myofascial trigger point pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Overview",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nsaids-overview.jpg",
+      "alt": "N S A I Ds"
+    },
+    {
+      "kind": "p",
+      "text": "N S A I Ds Mechanism of Action Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Non-steroidal anti-inflammatory drugs (NSAIDs) are the most commonly used medications for pain management worldwide, spanning over-the-counter agents like ibuprofen and naproxen to prescription formulations like celecoxib and indomethacin. They work by inhibiting cyclooxygenase (COX) enzymes, which reduces the synthesis of prostaglandins — key mediators of inflammation, pain sensitization, and fever."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain syndrome (myofascial pain) and trigger point pain, NSAIDs provide moderate benefit. They reduce inflammation and raise the pain threshold at peripheral nociceptors, which helps alleviate the soreness and tenderness associated with active trigger points. However, they do not directly resolve the proposed motor-endplate dysfunction, sustained muscle overload, or local sensitization mechanisms associated with myofascial trigger points."
+    },
+    {
+      "kind": "p",
+      "text": "While NSAIDs reduce inflammation effectively, myofascial trigger points involve more than inflammation — which is why NSAIDs alone rarely resolve the problem."
+    },
+    {
+      "kind": "p",
+      "text": "NSAIDs are most useful for acute flares of myofascial pain and as part of a multimodal treatment strategy. They can reduce pain enough to facilitate participation in physical therapy, stretching programs, and other active interventions that directly address the trigger point. Used alone as chronic daily therapy, they offer incomplete relief and expose the patient to cumulative gastrointestinal, cardiovascular, and renal risks without resolving the underlying cause of pain."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical bottom line: NSAIDs are a useful adjunct for Myofascial Pain Syndrome, not a definitive treatment. They reduce pain and inflammation but do not deactivate the trigger point. Think of them as a bridge to active treatment — reducing pain enough to participate in rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedSupraspinatusSupraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "GI, Cardiovascular & Renal Risks",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Absolute ContraindicationsAvoid oral NSAIDs in patients with: chronic kidney disease (GFR below 30 mL/min), active GI bleeding or untreated peptic ulcer disease, pregnancy at 20 weeks gestation or later (risk of fetal renal injury/oligohydramnios and, in the third trimester, premature ductus arteriosus closure), decompensated heart failure, advanced cirrhosis, known NSAID hypersensitivity or aspirin-exacerbated respiratory disease, and immediately post-CABG surgery."
+    },
+    {
+      "kind": "p",
+      "text": "Peptic Ulceration & GI BleedingGastrointestinal Risks Severity: 4 of 5The most clinically significant GI risk. Chronic NSAID users carry a low but clinically important annual risk of a serious GI event (symptomatic ulcer, GI bleeding, perforation), rising with age, duration, and concurrent medications. COX-1 inhibition reduces protective prostaglandin production in the gastric mucosa (PGE2, PGI2), impairing mucus secretion, bicarbonate production, and mucosal blood flow. This can lead to erosion, ulceration, and potentially life-threatening hemorrhage.Risk Factors for GI ToxicityAge over 65, prior history of peptic ulcer disease or GI bleeding, concurrent Helicobacter pylori infection, concurrent corticosteroid use, concurrent anticoagulant or antiplatelet therapy, high-dose or long-duration NSAID use, and use of multiple NSAIDs simultaneously (including aspirin). Patients with two or more risk factors have a substantially elevated risk.GI Risk Mitigation StrategiesCo-prescribe a proton pump inhibitor (PPI) such as omeprazole 20 mg daily for at-risk patients. Use COX-2 selective agents (celecoxib) when GI risk is high. Use topical NSAIDs whenever possible to avoid systemic GI exposure. Limit duration of oral NSAID courses. Test for and eradicate H. pylori before chronic NSAID use."
+    },
+    {
+      "kind": "p",
+      "text": "Increased Risk of MI and StrokeCardiovascular Risks Severity: 4 of 5All NSAIDs (except low-dose aspirin) are associated with a dose-dependent and duration-dependent increase in the risk of myocardial infarction and ischemic stroke. The mechanism involves COX-2 inhibition in vascular endothelium, which reduces PGI2 (prostacyclin) production. PGI2 is a potent vasodilator and inhibitor of platelet aggregation. With PGI2 suppressed but TXA2 (a platelet aggregant and vasoconstrictor) preserved (in the case of coxibs) or only partially suppressed, the prothrombotic/antithrombotic balance shifts unfavorably.Comparative CV SafetyNaproxen is generally considered to have the most favorable cardiovascular safety profile among NSAIDs, likely due to its sustained antiplatelet effect (long half-life provides near-continuous COX-1 inhibition in platelets, similar to low-dose aspirin). Diclofenac has the highest cardiovascular risk among commonly used non-selective NSAIDs. Celecoxib at a mean dose of 209 mg per day showed non-inferior CV safety to naproxen and ibuprofen in the PRECISION trial.CV Risk MitigationUse the lowest effective dose for the shortest duration necessary. Prefer naproxen for patients with CV risk factors. Use topical formulations whenever appropriate. Avoid NSAIDs entirely in patients with established cardiovascular disease (prior MI, stroke, heart failure) unless no alternatives exist and the clinical need is compelling."
+    },
+    {
+      "kind": "p",
+      "text": "Renal ImpairmentRenal & Other Risks Severity: 3 of 5Prostaglandins (PGE2, PGI2) play a critical role in maintaining renal blood flow, especially in states of reduced effective circulating volume. NSAID use can cause reduced glomerular filtration rate (GFR), sodium and water retention, hypertension, hyperkalemia, and in susceptible patients, acute kidney injury. Risk is highest in patients with pre-existing chronic kidney disease (CKD), dehydration, heart failure, and those concurrently taking ACE inhibitors, ARBs, or diuretics (the \"triple whammy\" combination).HepatotoxicityRare but clinically important. All NSAIDs can cause transaminase elevation, and rarely, clinically significant hepatotoxicity. Diclofenac has the highest reported incidence of liver enzyme elevation among commonly used NSAIDs. Monitor liver function tests (LFTs) periodically with chronic use. Discontinue if transaminases rise to more than 3 times the upper limit of normal.Platelet Inhibition & BleedingAll non-selective NSAIDs inhibit platelet aggregation by blocking COX-1-dependent TXA2 synthesis in platelets. Unlike aspirin, this inhibition is reversible and resolves when the drug is cleared. This antiplatelet effect increases bleeding risk, particularly in patients on concurrent anticoagulants (warfarin, DOACs) or antiplatelet agents. COX-2 selective NSAIDs (celecoxib) do not significantly affect platelet function."
+    },
+    {
+      "kind": "p",
+      "text": "Long-Term NSAID Use WarningChronic daily oral NSAID use for myofascial pain is a clinical red flag. Rather than escalating dose or duration, pursue active rehabilitation (progressive exercise, load management, and addressing perpetuating factors), using manual therapy, dry needling, or injections only as targeted short-term adjuncts when appropriate. Co-prescribe a PPI when GI risk factors or >10-day oral courses apply."
+    },
+    {
+      "kind": "p",
+      "text": "NSAID Gastrointestinal & Cardiovascular Risks"
+    },
+    {
+      "kind": "p",
+      "text": "All NSAIDs carry risks of GI bleeding, ulceration, renal impairment, and cardiovascular events. Use the lowest effective dose for the shortest duration necessary. Consider gastroprotection (PPI) for patients with risk factors. Naproxen has the most favorable cardiovascular profile among oral NSAIDs."
+    },
+    {
+      "kind": "p",
+      "text": "3–7 daysTypical response checkAssess analgesic response within several days and keep oral courses as short as needed (typically 5–10 days for acute flares) to limit GI, renal, and cardiovascular risk."
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "NSAIDs exert their therapeutic effects through inhibition of cyclooxygenase enzymes, blocking the conversion of arachidonic acid to prostaglandins. Understanding the distinction between COX-1 and COX-2 inhibition is essential for both therapeutic use and risk management."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "COX-1 InhibitionCOX-1 is a constitutive enzyme expressed in nearly all tissues, including the gastrointestinal mucosa, kidneys, and platelets. It maintains protective prostaglandin production for gastric mucosal integrity (PGE2, PGI2), renal blood flow regulation, and platelet aggregation via thromboxane A2 (TXA2). Inhibition of COX-1 is primarily responsible for the adverse effects of NSAIDs — gastric erosion, impaired renal perfusion, and antiplatelet activity — rather than their therapeutic benefit in pain management.",
+        "COX-2 Inhibition (Primary Therapeutic Target)COX-2 is an inducible enzyme upregulated at sites of tissue injury and inflammation. It is the primary therapeutic target of NSAIDs for pain relief. At trigger point sites, inflammatory mediators stimulate COX-2 expression, which drives the production of pronociceptive prostaglandins. By selectively blocking COX-2, NSAIDs reduce prostaglandin synthesis at the source of pain without — in theory — the same degree of GI and platelet side effects (though selectivity varies by agent).",
+        "Prostaglandin Synthesis PathwayThe pathway begins with membrane phospholipids being cleaved by phospholipase A2 to release arachidonic acid. COX enzymes then convert arachidonic acid to PGG2, which is subsequently reduced to PGH2. PGH2 is the common precursor for all prostanoids: PGE2 (pain sensitization, inflammation, fever), PGI2 / prostacyclin (vasodilation, gastric protection), and TXA2 / thromboxane (platelet aggregation, vasoconstriction). NSAIDs block the conversion of arachidonic acid to PGG2, shutting down the entire downstream cascade.",
+        "Peripheral Nociceptor Sensitization ReversalPGE2 is the key prostaglandin responsible for peripheral pain sensitization. It binds to EP receptors on nociceptor terminals, activating protein kinase A (PKA) and protein kinase C (PKC) signaling cascades that phosphorylate tetrodotoxin-resistant sodium channels (Nav1.8, Nav1.9) and TRPV1 receptors. This lowers the firing threshold of nociceptors, causing previously non-painful stimuli to become painful (allodynia) and painful stimuli to be amplified (hyperalgesia). NSAIDs reverse this sensitization by reducing PGE2 levels.",
+        "Central COX-2 InhibitionCOX-2 is also expressed in the spinal cord dorsal horn, where it contributes to central sensitization — a state of amplified pain processing in the central nervous system. Persistent nociceptive input from trigger points induces spinal COX-2 expression, leading to elevated PGE2 in the cerebrospinal fluid. This enhances excitatory glutamatergic transmission and reduces inhibitory glycinergic transmission in dorsal horn neurons. NSAIDs that cross the blood-brain barrier (most lipophilic NSAIDs do) can reduce this central sensitization component.",
+        "Additional Non-COX MechanismsSome NSAIDs exert effects beyond COX inhibition. Diclofenac and aspirin can inhibit NF-kappaB, a transcription factor that drives expression of inflammatory cytokines (TNF-alpha, IL-1beta, IL-6). Certain NSAIDs reduce substance P release from sensory nerve terminals and may modulate nitric oxide production. These pleiotropic effects contribute variably to the overall analgesic profile but are not the primary mechanism of action for most NSAIDs in clinical use."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Why only moderate for myofascial pain: Myofascial trigger point pain is not purely an inflammatory condition. Proposed models involve motor-endplate dysfunction, sustained local contraction, metabolic stress, and sensitized nociceptors. NSAIDs can ease inflammatory and peripheral pain components but do not correct mechanical overload or perpetuating factors, which is why lasting improvement usually combines active rehabilitation, targeted local care, and risk-factor management."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/willow.avif",
+      "alt": "Willow branches in a botanical print."
+    },
+    {
+      "kind": "p",
+      "text": "Willow branches in a botanical print. Willow bark contains salicin, a relative of aspirin.W. Dickes, 1855. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Non-Selective COX Inhibitors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Non-selective NSAIDs inhibit both COX-1 and COX-2. They are the most widely available and commonly used class, with several members available over the counter. Their lack of COX selectivity means they provide effective anti-inflammatory and analgesic effects but carry a higher risk of GI side effects compared to COX-2 selective agents."
+    },
+    {
+      "kind": "h",
+      "text": "Ibuprofen",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Advil, Motrin"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing200–800 mg every 6–8 hoursMax Daily Dose3,200 mg/dayHalf-Life2 hours"
+    },
+    {
+      "kind": "p",
+      "text": "The most commonly used NSAID worldwide. Available OTC (200–400 mg) and Rx (600–800 mg). Short half-life requires frequent dosing for sustained relief. Rapid onset (30–60 minutes). Generally preferred as first-line oral NSAID for acute trigger point pain due to extensive safety data and wide availability."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Acute Myofascial Pain Syndrome flares"
+    },
+    {
+      "kind": "h",
+      "text": "Naproxen",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Aleve, Naprosyn"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing250–500 mg every 12 hoursMax Daily Dose1,250 mg/day (first day may be 1,500 mg)Half-Life12–17 hours"
+    },
+    {
+      "kind": "p",
+      "text": "The long half-life allows convenient twice-daily dosing, which improves adherence. Naproxen is generally considered to have the most favorable cardiovascular safety profile among all NSAIDs, making it the preferred choice for patients with cardiovascular risk factors. Slightly higher GI risk compared to ibuprofen due to longer duration of COX-1 suppression."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Sustained relief with once or twice daily dosing. Considered the safest NSAID for cardiovascular risk."
+    },
+    {
+      "kind": "h",
+      "text": "Diclofenac",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Voltaren, Cataflam"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing50–75 mg every 8–12 hours (oral)Max Daily Dose150 mg/dayHalf-Life1.2–2 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Available in oral, topical gel (1%), topical patch, and suppository formulations. The topical form is especially valuable for myofascial pain because it delivers therapeutic concentrations directly to superficial musculoskeletal tissues while minimizing systemic exposure. Oral diclofenac has a somewhat higher hepatic and cardiovascular risk compared to ibuprofen and naproxen."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Localized myofascial pain"
+    },
+    {
+      "kind": "h",
+      "text": "Piroxicam",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Feldene"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing20 mg once dailyMax Daily Dose20 mg/dayHalf-Life50 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Rarely used as first-line for myofascial pain due to its very long half-life and correspondingly higher GI risk. The prolonged COX-1 suppression increases the likelihood of peptic ulceration, especially in elderly patients. May be considered when once-daily dosing is essential and shorter-acting agents have failed."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Once-daily dosing for chronic use. Very long half-life provides steady-state coverage."
+    },
+    {
+      "kind": "h",
+      "text": "Indomethacin",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Indocin"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing25–50 mg every 8 hoursMax Daily Dose200 mg/dayHalf-Life4.5 hours"
+    },
+    {
+      "kind": "p",
+      "text": "A very potent COX inhibitor with significant central nervous system penetration. Known for more frequent CNS side effects (headache, dizziness, confusion) compared to other NSAIDs. Reserved for cases where other NSAIDs have failed. Higher GI toxicity. Not a first-line choice for typical trigger point pain."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Refractory cases"
+    },
+    {
+      "kind": "h",
+      "text": "Ketoprofen",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Non-Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Orudis, Oruvail"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing50–75 mg every 6–8 hoursMax Daily Dose300 mg/dayHalf-Life2–4 hours"
+    },
+    {
+      "kind": "p",
+      "text": "While the oral form is available in the US, the topical gel formulation (available in Europe and other markets) has demonstrated excellent tissue penetration for musculoskeletal pain. Some studies suggest superior skin permeation compared to topical diclofenac. Oral ketoprofen has a similar efficacy and side effect profile to ibuprofen."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available as topical gel in many countries outside the US. Good tissue penetration when applied topically."
+    },
+    {
+      "kind": "h",
+      "text": "COX-2 Selective Inhibitors (Coxibs)",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Coxibs were developed to provide the anti-inflammatory and analgesic benefits of NSAIDs while sparing COX-1, thereby reducing GI toxicity. While they achieve this goal, concerns about cardiovascular safety emerged after rofecoxib (Vioxx) was withdrawn from the market in 2004 due to increased risk of myocardial infarction."
+    },
+    {
+      "kind": "h",
+      "text": "Celecoxib",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "COX-2 Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Celebrex"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing100–200 mg every 12 hoursMax Daily Dose400 mg/dayHalf-Life11 hours"
+    },
+    {
+      "kind": "p",
+      "text": "The only COX-2 selective inhibitor remaining on the US market after the withdrawal of rofecoxib (Vioxx) and valdecoxib (Bextra). Provides anti-inflammatory and analgesic efficacy comparable to non-selective NSAIDs with a substantially lower risk of serious GI events. Cardiovascular risk is dose-dependent — the 200 mg twice daily dose carries higher CV risk than lower doses. The PRECISION trial showed non-inferiority to naproxen and ibuprofen for CV safety at a mean dose of 209 mg per day."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Patients at higher GI risk who need an oral NSAID"
+    },
+    {
+      "kind": "h",
+      "text": "Etoricoxib",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "COX-2 Selective"
+    },
+    {
+      "kind": "p",
+      "text": "Arcoxia"
+    },
+    {
+      "kind": "p",
+      "text": "Dosing60–90 mg once dailyMax Daily Dose120 mg/dayHalf-Life22 hours"
+    },
+    {
+      "kind": "p",
+      "text": "Not available in the United States (the FDA did not approve it), but widely used in Europe, Asia, Latin America, and other markets. Has the highest COX-2 selectivity among available coxibs. The long half-life allows convenient once-daily dosing. Provides effective analgesia for musculoskeletal pain. Cardiovascular profile similar to other coxibs — dose-dependent risk increase."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Once-daily dosing with strong COX-2 selectivity"
+    },
+    {
+      "kind": "h",
+      "text": "Topical NSAIDs (Often Best for myofascial pain)",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Topical NSAIDs deserve special emphasis for myofascial pain syndrome because they deliver drug directly to the affected musculoskeletal tissue with minimal systemic absorption. For superficial trigger points — which account for a large proportion of clinically relevant trigger points — topical NSAIDs can achieve tissue concentrations comparable to oral dosing while exposing the patient to a fraction of the systemic risk."
+    },
+    {
+      "kind": "h",
+      "text": "Diclofenac 1% Gel (Voltaren Gel)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "4 times daily: 2 g on hand, wrist or elbow; 4 g on foot, ankle or knee (US label)"
+    },
+    {
+      "kind": "p",
+      "text": "Bioavailability6–17% of oral bioavailability"
+    },
+    {
+      "kind": "p",
+      "text": "The most extensively studied topical NSAID option for localized musculoskeletal pain. Delivers therapeutic drug concentrations to underlying superficial tissue while achieving plasma levels that are a small fraction of those from equivalent oral doses. This substantially reduces GI, CV, and renal risk. Available OTC in many countries. The gel penetrates through skin into subcutaneous tissue and superficial muscles. Multiple RCTs demonstrate efficacy for localized musculoskeletal pain."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Superficial trigger points accessible by topical application, such as the upper trapezius, rhomboids, forearm extensors or tibialis anterior"
+    },
+    {
+      "kind": "h",
+      "text": "Diclofenac Patch (Flector Patch)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Apply 1 patch to affected area every 12 hours"
+    },
+    {
+      "kind": "p",
+      "text": "BioavailabilityVery low systemic absorption"
+    },
+    {
+      "kind": "p",
+      "text": "Contains 180 mg diclofenac epolamine per patch (13 cm x 10 cm). Provides sustained local drug delivery over 12 hours. The patch format ensures consistent dosing and can be applied directly over the trigger point area. Systemic absorption is minimal. Particularly useful for workplace or athletic settings where repeated gel application is impractical."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Targeted delivery to a specific trigger point region"
+    },
+    {
+      "kind": "h",
+      "text": "Ketoprofen Gel (2.5%)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Apply 2–4 g to affected area 2–3 times daily"
+    },
+    {
+      "kind": "p",
+      "text": "BioavailabilityLow systemic absorption"
+    },
+    {
+      "kind": "p",
+      "text": "Not available in the United States but widely used internationally. Ketoprofen has favorable lipophilic properties that promote skin permeation and tissue penetration. Some comparative studies suggest it achieves higher concentrations in deep musculoskeletal tissues than topical diclofenac. The 2.5% concentration is the most commonly prescribed formulation in Europe. Ketoprofen gel can cause a strong skin reaction in the sun, even on a cloudy day. Keep the area protected from the sun while you use it and for two weeks after you stop, and wash your hands after applying it. If your skin reacts, stop and see a doctor."
+    },
+    {
+      "kind": "p",
+      "text": "Best For: Available in Europe and many other markets"
+    },
+    {
+      "kind": "p",
+      "text": "Why topical is often better for myofascial pain: Most clinically relevant trigger points are in muscles accessible to topical application (upper trapezius, cervical paraspinals, forearm extensors). In the US the gel is labelled for arthritis pain in the hand, wrist, elbow, foot, ankle and knee, so its use on these muscles is off-label. Topical delivery achieves therapeutic tissue concentrations while producing plasma levels that are a small fraction of those from oral dosing, substantially reducing — though not eliminating — systemic GI, CV, and renal risk. This allows longer treatment courses with a dramatically improved safety profile."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Moderate Evidence — Symptomatic relief, not definitive treatment"
+    },
+    {
+      "kind": "p",
+      "text": "The evidence for NSAIDs in myofascial pain syndrome is best characterized as moderate. While multiple studies demonstrate statistically significant pain reduction compared to placebo, the magnitude of benefit is modest — a meaningful but limited improvement in pain intensity on visual analogue scales for many patients. NSAIDs consistently outperform placebo for acute musculoskeletal pain but show diminishing returns with chronic use."
+    },
+    {
+      "kind": "p",
+      "text": "The strongest evidence supports the use of topical diclofenac for localized musculoskeletal pain, with multiple high-quality RCTs demonstrating efficacy with minimal systemic side effects. For oral NSAIDs, the evidence base primarily supports short-term use (less than two weeks) for acute flares rather than long-term maintenance therapy."
+    },
+    {
+      "kind": "p",
+      "text": "The work of Shah and colleagues, who measured the biochemical milieu at active trigger points, provides a compelling rationale for anti-inflammatory treatment: active trigger points have elevated levels of inflammatory mediators including prostaglandins, bradykinin, substance P, CGRP, TNF-alpha, and interleukins. These findings support the biological plausibility of NSAIDs for trigger point pain but also highlight that inflammation is only one component of the trigger point pathophysiology."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Modest Pain ReductionMeaningful but limited improvement on VAS in clinical studies",
+        "Best for Acute FlaresShort courses more effective than chronic daily use",
+        "Topical DiclofenacStrongest evidence for localized musculoskeletal pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Practical Prescribing for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "First-Line: Topical Diclofenac for Localized Trigger PointsFor localized trigger point pain in accessible muscles (upper trapezius, cervical paraspinals, forearm extensors, tibialis anterior), topical diclofenac is often the first drug considered: 1% gel 4 times daily, or a patch every 12 hours, over the painful area. In the US, using the gel on these muscles is off-label. This provides local anti-inflammatory and analgesic benefit with minimal systemic risk.",
+        "Oral NSAIDs: Short Courses for Acute FlaresWhen oral NSAIDs are needed, prescribe short courses of 5 to 10 days for acute flares. Ibuprofen 400 to 600 mg three times daily or naproxen 250 to 500 mg twice daily are reasonable first-line oral options. The goal is to reduce pain enough to participate in active rehabilitation (physical therapy, stretching, trigger point interventions) rather than long-term pain suppression.",
+        "Avoid Chronic Daily UseChronic daily oral NSAID use for myofascial pain is a clinical red flag that the underlying trigger points are not being adequately treated. Rather than escalating to higher doses or longer courses, reassess the diagnosis and combine short-term symptom-modulating therapies (manual therapy, needling, or injections when appropriate) with progressive rehabilitation and correction of perpetuating factors (ergonomics, postural dysfunction, sleep, nutritional deficiencies).",
+        "GI Protection When IndicatedCo-prescribe a proton pump inhibitor (e.g., omeprazole 20 mg daily) when risk factors are present: age over 65, prior ulcer or GI bleed, concurrent corticosteroids or anticoagulants, or when oral NSAID use will exceed 10 days. Consider celecoxib as an alternative with inherently lower GI risk in patients who require ongoing oral NSAID therapy.",
+        "Cardiovascular Risk: Prefer NaproxenFor patients with cardiovascular risk factors (hypertension, diabetes, hyperlipidemia, smoking, family history of CVD), naproxen is the preferred oral NSAID due to its more favorable CV safety profile. Avoid all oral NSAIDs in patients with established cardiovascular disease unless the clinical benefit clearly outweighs the risk and no alternatives are available."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "NSAIDs vs Other Pain Medications for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "NSAIDs",
+        "Acetaminophen",
+        "Muscle Relaxants",
+        "Topical Lidocaine",
+        "Opioids"
+      ],
+      "rows": [
+        [
+          "Mechanism",
+          "COX inhibition, reduces prostaglandin synthesis",
+          "Central COX inhibition, weak peripheral action. No anti-inflammatory effect.",
+          "CNS depression (cyclobenzaprine), alpha-2 agonism (tizanidine)",
+          "Sodium channel blockade, local nerve conduction inhibition",
+          "Mu-opioid receptor agonism, central pain pathway modulation"
+        ],
+        [
+          "Anti-inflammatory",
+          "Yes — primary mechanism",
+          "No (or negligible)",
+          "No",
+          "No",
+          "No"
+        ],
+        [
+          "Pain Reduction for myofascial pain",
+          "Moderate",
+          "Mild",
+          "Moderate (muscle spasm component)",
+          "Moderate (localized)",
+          "Strong but inappropriate for chronic myofascial pain"
+        ],
+        [
+          "Addresses Trigger Point",
+          "No — symptom management only",
+          "No",
+          "Partially — reduces taut band tension",
+          "Partially — blocks local nociception",
+          "No — masks pain, no structural benefit"
+        ],
+        [
+          "GI Risk",
+          "Moderate to high (chronic use)",
+          "Low",
+          "Low",
+          "None",
+          "Low (constipation common)"
+        ],
+        [
+          "CV Risk",
+          "Dose- and duration-dependent",
+          "Low",
+          "Low",
+          "None",
+          "Low"
+        ],
+        [
+          "Dependence / Abuse",
+          "None",
+          "None",
+          "Low (sedation tolerance)",
+          "None",
+          "High — not recommended for myofascial pain"
+        ],
+        [
+          "Best Use in myofascial pain",
+          "Acute flares, multimodal regimen adjunct",
+          "Mild pain, NSAID contraindicated",
+          "Sleep disruption, acute spasm",
+          "Localized trigger point pain",
+          "Avoid — rarely if ever appropriate"
+        ],
+        [
+          "OTC Available",
+          "Yes (ibuprofen, naproxen, topical diclofenac)",
+          "Yes",
+          "No (prescription only)",
+          "Yes (4% patches/creams)",
+          "No"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Low but realAnnual serious GI event riskChronic NSAID users face a low but clinically important annual risk of symptomatic ulcer, GI bleeding, or perforation — risk increases with age, duration, and concurrent medications"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "NSAIDs provide moderate benefit for myofascial trigger point pain — they reduce inflammation and pain sensitization but do not resolve the underlying trigger point contracture, motor endplate dysfunction, or local ischemia.",
+        "Topical NSAIDs (diclofenac gel, diclofenac patch) are often a reasonable first option for localized trigger point pain because they deliver drug to the affected area with much lower systemic exposure, and lower GI, CV, and renal risk, than oral NSAIDs.",
+        "Oral NSAIDs are best used in short courses (5–10 days) for acute myofascial pain flares, not as chronic daily therapy. The goal is to reduce pain enough to participate in active rehabilitation — physical therapy, stretching, and trigger point interventions.",
+        "Naproxen has the most favorable cardiovascular safety profile among oral NSAIDs and should be preferred in patients with any CV risk factors. Celecoxib offers a better GI profile at the cost of requiring a prescription.",
+        "NSAIDs are not a standalone treatment for myofascial pain. They are most effective as part of a multimodal approach that includes physical therapy, trigger point dry needling or injections, ergonomic correction, and addressing perpetuating factors.",
+        "GI protection with a PPI (proton pump inhibitor) should be co-prescribed for patients at risk: age over 65, history of peptic ulcer disease, concurrent corticosteroid or anticoagulant use, or any patient requiring more than 10 days of oral NSAID therapy.",
+        "The \"triple whammy\" of NSAIDs combined with ACE inhibitors/ARBs and diuretics significantly increases acute kidney injury risk. Always review the full medication list before prescribing oral NSAIDs.",
+        "Chronic daily NSAID use for myofascial pain is a red flag — reassess the plan and pursue active rehabilitation (progressive exercise, load management, and addressing perpetuating factors), using manual therapy, dry needling, or injections only as targeted short-term adjuncts when appropriate."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "High-quality guidelines (mean AGREE II 89%) frame medications strictly as brief symptom-modulating adjuncts—weighing gastrointestinal, renal, and sedation risks—while active rehab drives recovery.Systematic review · 9 clinical guidelinesSource: Price MR, Cupler ZA, Hawk C et al. · Chiropractic & Manual Therapies (2022) · 9 clinical practice guidelines (10 drug classes)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Medicine (2021)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2021Myofascial Release for Chronic Low Back Pain: A Systematic Review and Meta-AnalysisSystematic review · Frontiers in Medicine",
+        "2016Myofascial Release Therapy in the Treatment of Occupational Mechanical Neck Pain: A Randomized Parallel Group StudyRandomized trial · American Journal of Physical Medicine & Rehabilitation",
+        "2015Pain intensity and cervical range of motion in women with myofascial pain treated with acupuncture and electroacupuncture: a double-blinded, randomized clinical trialRandomized trial · Brazilian Journal of Physical Therapy",
+        "2014Repetitive transcranial magnetic stimulation (rTMS) increases the corticospinal inhibition and the brain-derived neurotrophic factor (BDNF) in chronic myofascial pain syndrome (MPS): an explanatory double-blinded, randomized, sham-controlled trialRandomized trial · Journal of Pain"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/nsaids/"
+}

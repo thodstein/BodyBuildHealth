@@ -1,0 +1,178 @@
+{
+  "id": "myths-truths",
+  "slug": "myths-truths",
+  "title": "Myths vs. Truths",
+  "summary": "Separating common misconceptions from evidence-informed clinical understanding of trigger points and myofascial pain",
+  "blocks": [
+    {
+      "kind": "list",
+      "items": [
+        "Trigger points can change how a muscle feels, moves, and functions",
+        "Pain can sometimes be felt away from the actual source muscle",
+        "Stress can contribute to muscle tension and pain flare-ups",
+        "Trigger points may contribute to weakness without true muscle wasting",
+        "Latent trigger points may be present without constant pain",
+        "Myofascial contributors are common in chronic pain populations"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/myths-mri-vs-muscle.webp",
+      "alt": "Myths vs. Truths"
+    },
+    {
+      "kind": "h",
+      "text": "Common Myths Debunked",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "Myth",
+        "Truth"
+      ],
+      "rows": [
+        [
+          "Nature of Trigger Points",
+          "“Trigger points are just muscle knots that will go away on their own.”",
+          "Some minor trigger points may improve without formal treatment, but persistent trigger points often continue when the underlying drivers — such as overload, posture, poor sleep, stress, or repetitive activity — remain in place."
+        ],
+        [
+          "Diagnosis",
+          "“If you can't see it on an X-ray or MRI, it's not real.”",
+          "Trigger point pain usually is not identified on standard imaging, but that does not make it imaginary. Many musculoskeletal pain problems are assessed mainly through history, examination, and symptom response rather than scan findings alone."
+        ],
+        [
+          "Conditions",
+          "“Trigger point pain is the same as fibromyalgia.”",
+          "They can overlap, but they are not the same thing. Trigger point pain is usually more focal and muscle-specific, while fibromyalgia is a broader pain-processing condition with widespread symptoms."
+        ],
+        [
+          "Treatment",
+          "“You should avoid all activity when you have trigger point pain.”",
+          "Complete rest often makes persistent pain worse. In most cases, gentle movement and gradual return to activity are more helpful than total avoidance."
+        ],
+        [
+          "Treatment",
+          "“More pressure is always better when treating trigger points.”",
+          "Too much pressure can increase guarding or soreness. Good treatment usually uses tolerable pressure and a clear clinical goal rather than brute force."
+        ],
+        [
+          "Risk Factors",
+          "“Trigger points only affect athletes or people with physical jobs.”",
+          "Anyone can develop trigger points. Repetitive load, poor recovery, prolonged sitting, stress, poor sleep, and reduced conditioning can all contribute."
+        ],
+        [
+          "Treatment",
+          "“Pain medication will cure trigger points.”",
+          "Medication may reduce pain temporarily, but it does not usually correct the mechanical, behavioral, and functional factors that keep trigger points active."
+        ],
+        [
+          "Prognosis",
+          "“Once treated, trigger points never come back.”",
+          "Trigger points can recur, especially if the original loading pattern or perpetuating factors are still present. Long-term success usually depends on self-management and prevention."
+        ],
+        [
+          "Treatment",
+          "“Dry needling and acupuncture are the same thing.”",
+          "They overlap in the use of thin needles, but they are based on different clinical frameworks and treatment goals. In practice, technique and clinician training matter more than a simple label."
+        ],
+        [
+          "Symptoms",
+          "“Trigger points can't cause symptoms like dizziness or visual discomfort.”",
+          "Some neck and jaw muscle trigger points can contribute to broader symptoms such as dizziness, head pressure, tinnitus, or visual discomfort. These symptoms still require careful differential diagnosis rather than automatic assumptions."
+        ],
+        [
+          "Treatment",
+          "“Surgery is the best option for chronic myofascial pain.”",
+          "Surgery is rarely a primary treatment for myofascial pain itself. Conservative care is usually the first and most appropriate treatment direction unless another structural diagnosis clearly requires surgery."
+        ],
+        [
+          "Demographics",
+          "“Children don't get trigger points.”",
+          "Children and adolescents can develop trigger points too. Sports overload, jaw clenching, stress, and long periods in one position may contribute."
+        ]
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/health-belt.avif",
+      "alt": "A nurse shows two electric belts to a seated woman and a man behind her."
+    },
+    {
+      "kind": "p",
+      "text": "A nurse shows two electric belts to a seated woman and a man behind her. The belt was sold for a long list of troubles, from rheumatism to poor sleep.Medical Battery Company. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Informed Facts",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger points are described clinically as tender spots within taut or irritable muscle tissueThis description is widely used in clinical practice and the trigger point literature, although examination reliability depends on clinician skill and context.",
+        "Trigger points may produce recognizable referred pain patternsMany classic muscle referral maps are based on longstanding clinical observation, though individual patterns vary and should not be treated as perfectly rigid.",
+        "Some studies have found altered electrical activity at trigger point sitesEMG and related physiological studies have reported abnormal local activity in some trigger point regions, though interpretation remains more complex than a simple yes/no test.",
+        "Trigger point treatment can improve pain and function in selected patientsTrials support several conservative and needling-based treatments, but outcomes vary by technique, diagnosis, and the broader treatment plan.",
+        "Painful trigger point regions may show local biochemical differencesSome studies report changes in inflammatory mediators, pH, and local tissue chemistry in active trigger point areas, though this remains an evolving research area."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where evidence is clear — and where researchers still debate",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Scientific context · Ongoing debate"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points are diagnosed clinically through history and physical examination because no single blood test or standard imaging scan confirms them. Systematic reviews (Lucas et al., Clin J Pain, 2009) note that inter-examiner agreement on individual palpatory signs varies across studies, though standardized criteria and clinician training improve reliability."
+    },
+    {
+      "kind": "p",
+      "text": "Researchers also continue to refine the underlying neurobiology — comparing the integrated motor-endplate model (Shah et al., PM&R, 2015) with critical appraisals that emphasize peripheral and central sensitization rather than a purely primary muscle lesion (Quintner, Bove & Cohen, Rheumatology, 2015). Regardless of the theoretical model, clinical care prioritizes ruling out serious conditions and combining targeted symptom relief with active rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Key reviews"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lucas N, Macaskill P, Irwig L, Moran R, Bogduk N. Reliability of physical examination for diagnosis of myofascial trigger points: a systematic review. Clin J Pain. 2009.",
+        "Quintner JL, Bove GM, Cohen ML. A critical evaluation of the trigger point phenomenon. Rheumatology (Oxford). 2015.",
+        "Shah JP, Thaker N, Heimur J, Aredo JV, Sikdar S, Gerber L. Myofascial trigger points then and now: a historical and scientific perspective. PM&R. 2015."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Controversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Knowledge Helps You Choose Better Care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding trigger point myths and realities can help you ask better questions, seek the right kind of assessment, and avoid unnecessary fear or unnecessary treatment."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Evidence-Informed",
+        "Patient-Centered",
+        "Clinically Grounded"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/myths-truths/"
+}

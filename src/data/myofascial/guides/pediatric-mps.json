@@ -1,0 +1,304 @@
+{
+  "id": "pediatric-mps",
+  "slug": "pediatric-mps",
+  "title": "Pediatric & Adolescent Myofascial Pain",
+  "summary": "How to recognize myofascial pain in children and adolescents, and how school, screens, sports, sleep, and stress can shape it",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "MPS in Children — The Often Overlooked Population",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pediatric-mps-overview.jpg",
+      "alt": "Pediatric MPS"
+    },
+    {
+      "kind": "p",
+      "text": "Pediatric MPS Risk Factors and Common Presentations"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain in children and adolescents is frequently under-recognized, often because clinicians and families assume pain at this age must be “growing pains,” posture, stress, or sport soreness without further examination."
+    },
+    {
+      "kind": "p",
+      "text": "Modern childhood environments create real musculoskeletal load: prolonged device use, poorly fitted desks, heavy backpacks, reduced movement variety, sleep disruption, and organized sport overuse. These are legitimate ingredients for persistent pain."
+    },
+    {
+      "kind": "p",
+      "text": "The pediatric evidence base is thinner than the adult one, which means treatment often depends on adapted clinical reasoning rather than pediatric-specific randomized trials. That should lead to humility and careful monitoring — not dismissal of the condition."
+    },
+    {
+      "kind": "p",
+      "text": "Communication with pediatricians and families matters. The most useful approach is collaborative: rule out serious pathology, identify the musculoskeletal contributors, and then address the child’s environment, movement, and stress load systematically."
+    },
+    {
+      "kind": "p",
+      "text": "A common mistake: Applying the label “growing pains” without checking whether the pain is unilateral, activity-related, reproducible, or palpably muscular often delays the right treatment."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When It Is Not MPS",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Children and adolescents have a broader differential diagnosis than adults. That makes red-flag screening especially important before a myofascial explanation is accepted."
+    },
+    {
+      "kind": "p",
+      "text": "Fever plus musculoskeletal painRed Flag Severity: 5 of 5This raises concern for infection or systemic disease and requires urgent medical evaluation before a myofascial explanation is pursued."
+    },
+    {
+      "kind": "p",
+      "text": "Persistent morning stiffness with joint swellingRed Flag Severity: 5 of 5This pattern raises concern for inflammatory or rheumatologic pathology rather than uncomplicated myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "A vague pain label without a proper musculoskeletal examinationCaution Severity: 3 of 5A child should not be labeled with “growing pains” or “muscle pain” without an actual physical examination of the painful region and appropriate screening for non-muscular causes."
+    },
+    {
+      "kind": "p",
+      "text": "Parent or family anxiety strongly driving pain behaviorCaution Severity: 3 of 5When family responses are clearly amplifying fear, avoidance, or disability, parent-focused education or family-based care may be necessary."
+    },
+    {
+      "kind": "p",
+      "text": "Age-Specific Treatment ConsiderationsChildren and teens usually need lighter pressure, shorter sessions, more explanation, and more family involvement than adults. The goal is to make treatment effective without making it frightening or overwhelming."
+    },
+    {
+      "kind": "p",
+      "text": "Modifiablecommon pediatric realityBackpack load, screen posture, sport repetition, poor sleep, and psychosocial stress are all important modifiable contributors in pediatric musculoskeletal pain"
+    },
+    {
+      "kind": "h",
+      "text": "Key Pediatric Risk Factors",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pediatric myofascial pain usually reflects a combination of mechanical load, environmental habits, recovery problems, and psychosocial stressors rather than one single cause."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Backpack OverloadingA common modifiable risk factorHeavy backpacks can increase postural strain in children and adolescents, especially when the load is high, the pack is worn asymmetrically, or the fit is poor. This can contribute to trapezius, levator scapulae, and upper-back overload patterns over time.",
+        "Screen Time & Forward Head PostureA common modern contributorLong periods of device use often encourage forward-head posture, rounded shoulders, and reduced movement variety. In susceptible children and teens, this may contribute to upper-crossed-type patterns with tight pectorals, scalenes, upper trapezius, and cervical extensor overload.",
+        "Sports Specialization & OveruseOveruse trigger point developmentRepetitive sport-specific loading can contribute to predictable myofascial pain patterns in young athletes. The risk rises when recovery is poor, technique is off, or a child is doing very high volumes of one activity without enough variation.",
+        "Growing Pains MisdiagnosisA common source of missed diagnosis\"Growing pains\" is a valid benign syndrome in the right pattern, but it should remain a diagnosis of exclusion. Persistent, unilateral, activity-related, or palpably reproducible pain deserves a more complete musculoskeletal examination rather than being dismissed automatically.",
+        "Psychosocial Stressors and School PressureOften overlooked perpetuating factorsAcademic stress, sleep disruption, perfectionism, social pressure, and family stress can all amplify pain, muscle tension, and symptom persistence in children and adolescents. These factors should be addressed without implying that the pain is “just psychological.”"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/toy-soldiers.avif",
+      "alt": "A boy in bed plays with toy soldiers on the quilt."
+    },
+    {
+      "kind": "p",
+      "text": "A boy in bed plays with toy soldiers on the quilt. Playing is also part of getting better.Jessie Willcox Smith, 1906. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Prevalence & Clinical Reality",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Recurrent musculoskeletal pain is common in school-age children and adolescents. What is often missed is that some of these cases have a clear myofascial component when examined properly."
+    },
+    {
+      "kind": "p",
+      "text": "The lack of pediatric-specific trigger point trials does not mean the condition is absent. It means clinicians should communicate honestly about the evidence while still treating the child’s real and observable pain pattern thoughtfully."
+    },
+    {
+      "kind": "p",
+      "text": "A child can have a real myofascial pain problem even if the literature is less developed than it is for adults."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "School-Age Pain Is CommonMusculoskeletal pain is not rare in youth",
+        "Backpacks + Screens + SportOften act together rather than alone",
+        "Sleep + Stress MatterThey often amplify physical pain"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical gap: One of the biggest problems is not that pediatric MPS is impossible — it is that many children never receive a focused musculoskeletal examination in the first place."
+    },
+    {
+      "kind": "h",
+      "text": "Pediatric Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Assessment in children should emphasize function, sleep, activity tolerance, and gentle hands-on examination rather than relying only on pain scales."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pediatric Taut Band PalpationChild-Adapted Musculoskeletal ExaminationExamination in children should be gentler, slower, and more relationship-based than in adults. Rapport, permission, and clear explanation matter. The goal is to determine whether palpation reproduces familiar pain in a meaningful way, not to force an adult-style trigger point exam onto a child who is guarded or frightened.",
+        "Functional Activity AssessmentSchool, Sport, and Daily-Life ImpactPain intensity alone is not enough in pediatric care. School attendance, concentration, sports participation, sleep, and peer/social participation are often the most meaningful outcome measures. Asking what the child has stopped doing is often more useful than asking for a pain score alone.",
+        "Sleep Quality ScreeningSleep as a Perpetuating FactorSleep is one of the most important perpetuating factors in pediatric pain. Assessment should include bedtime routine, total sleep time, device use, awakenings, daytime fatigue, and whether pain is affecting sleep or poor sleep is worsening pain.",
+        "Developmental Red Flag ScreenWhen to Suspect Non-MPS PathologyBefore treating a child’s pain as myofascial, screen for fever, weight loss, persistent night pain, joint swelling, prolonged morning stiffness, rash, neurological changes, and pain clearly unrelated to movement. These features require medical review before a myofascial explanation is accepted."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Age-Appropriate Treatment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The best pediatric plans usually combine gentle treatment, environmental correction, movement support, and family/school coordination rather than focusing on one intervention alone."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pediatric-mps-treatment.jpg",
+      "alt": "Pediatric MPS"
+    },
+    {
+      "kind": "p",
+      "text": "Pediatric MPS Age-Appropriate Treatment Strategies"
+    },
+    {
+      "kind": "h",
+      "text": "Pediatric-Adapted Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Manual treatment in children and adolescents needs to be lighter, shorter, and more relationship-centered than in adults. The goal is effective treatment without creating fear, overprotection, or unnecessary soreness."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use lighter pressure and shorter treatment blocks than in adults",
+        "Explain each step in age-appropriate language",
+        "Use comfort, trust, and cooperation as part of the treatment plan",
+        "Teach simple parent-supported home strategies where appropriate",
+        "Avoid turning treatment into something the child dreads"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Postural and Ergonomic Correction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Environmental correction is often a high-yield intervention in pediatric pain because the same school, desk, backpack, and device habits may be reproducing the problem daily."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Review backpack load and fit",
+        "Improve desk, chair, and screen setup",
+        "Encourage regular movement breaks during study or screen time",
+        "Reduce prolonged head-forward phone use where possible",
+        "Build realistic school-day habits rather than idealized rules"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Active Recovery Programme",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Most children and teens do better with modified activity than with total rest. The goal is load management, not blanket avoidance."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Keep the child moving within a tolerable range",
+        "Modify sport intensity and volume before removing sport completely",
+        "Use sport-specific warm-up and recovery when relevant",
+        "Reintroduce full activity gradually",
+        "Track school, sport, and play participation as outcomes"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Family and School Psychosocial Support",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Children exist within a family system and a school system. Good care often includes parent guidance, school communication, and sometimes psychological support when pain, stress, avoidance, and fear are interacting strongly."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Help parents respond supportively without unintentionally reinforcing disability",
+        "Use school accommodations when clearly needed",
+        "Address sleep, stress, and anxiety as real pain amplifiers",
+        "Escalate to child psychology when fear, school avoidance, or mood issues are prominent",
+        "Treat the child and the system around the child together"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Assessing Pain in ChildrenUse simple language, gentle examination, and functional questions. In younger children, facial expression, guarding, and activity change are often more informative than detailed symptom description."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Myofascial pain can occur in children and adolescents and should not be dismissed simply because of age.",
+        "\"Growing pains\" should remain a diagnosis of exclusion, not a shortcut label for any pediatric musculoskeletal pain.",
+        "Backpacks, screens, repetitive sport loading, poor sleep, and psychosocial stress are all meaningful pediatric perpetuating factors.",
+        "Treatment must be adapted for age, communication style, tolerance, and family context.",
+        "School, sport, and family systems often matter as much as hands-on treatment in this population."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBird-dog View steps & dosage",
+        "Play demoCat-cow View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effect of photobiomodulation on trapezius myofascial pain: a randomized, sham-controlled, double-blind clinical trialRandomized trial · Lasers in Medical Science",
+        "2026Effectiveness of Percutaneous Needle Electrolysis (PNE) and Intramuscular Electrical Stimulation (IMES) in the Management of Myofascial Pain Syndrome and Tendinopathies: A Systematic ReviewSystematic review · Journal of Clinical Medicine",
+        "2025Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trialRandomized trial · Scientific Reports",
+        "2024Efficacy and safety of low-intensity ultrasound therapy for myofascial pain syndrome: a systematic review and meta-analysisMeta-analysis · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/pediatric-mps/"
+}

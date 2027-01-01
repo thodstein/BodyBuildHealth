@@ -1,0 +1,269 @@
+{
+  "id": "history",
+  "slug": "history",
+  "title": "History of Trigger Points",
+  "summary": "From ancient Chinese Ah Shi points to modern elastography — 2,000+ years of understanding myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "A Story Spanning Millennia",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The history of myofascial pain spans independent observations across cultures and centuries, with clinical descriptions repeatedly lost, reframed, and debated as anatomy and neuroscience evolved."
+    },
+    {
+      "kind": "p",
+      "text": "Chinese physicians described Ah Shi points; European clinicians wrote of \"rheumatic nodules,\" \"fibrositis,\" and eventually \"myofascial trigger points.\" Terminology shifted, yet the core clinical puzzle stayed familiar: focal muscle tenderness paired with distant referred pain."
+    },
+    {
+      "kind": "p",
+      "text": "Janet Travell went from treating JFK's back pain to becoming the first female White House physician."
+    },
+    {
+      "kind": "p",
+      "text": "This timeline traces that path from the Huangdi Neijing and Sun Simiao's Ah Shi points through 19th- and 20th-century clinical mapping to contemporary research — where imaging, reliability studies, and sham-controlled trials continue testing how myofascial pain works."
+    },
+    {
+      "kind": "p",
+      "text": "The pain that changed its name"
+    },
+    {
+      "kind": "p",
+      "text": "1942Travell's landmark publicationDr. Janet Travell's landmark JAMA paper on intramuscular procaine infiltration for shoulder and arm pain (1942) is widely credited as launching the modern field of myofascial pain medicine"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/muscle-statuette.avif",
+      "alt": "A bearded man holds a small statue that shows the muscles of the body, and points to it with a slim rod."
+    },
+    {
+      "kind": "p",
+      "text": "A bearded man holds a small statue that shows the muscles of the body, and points to it with a slim rod. The statue follows a wax model made in Florence, and copies of it were popular for a long time.Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Ancient Chinese Medicine & Ah Shi Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "More than two millennia before Dr. Janet Travell coined \"trigger point,\" Chinese medical texts described tender muscle sites — Ah Shi points — that provoked recognizable pain on palpation and were treated locally with needles, heat, or manual pressure."
+    },
+    {
+      "kind": "p",
+      "text": "“Take the painful place as the point.”— Ling Shu, the chapter on the sinews"
+    },
+    {
+      "kind": "p",
+      "text": "The recurring overlap between historical Eastern and modern Western descriptions of tender muscular spots reflects a long-standing clinical observation across cultures and eras, even though anatomical frameworks and diagnostic models have evolved substantially."
+    },
+    {
+      "kind": "p",
+      "text": "Substantial overlap — Studies since Melzack et al. (1977) have noted considerable spatial overlap between classical acupuncture and Ah Shi point locations and clinically identified trigger points, though exact percentages vary by methodology and remain debated in the literature."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ah Shi (阿是穴) PointsOrigin & MeaningDescribed by Sun Simiao (Tang Dynasty, 581–682 CE) in Qian Jin Yao Fang. The name is often explained as the patient's cry, “Ah, that's it!”. Scholars of the old texts still debate what the two syllables first meant. In practice it is any tender point found by pressing, whether or not it lies on a classical meridian.",
+        "Huangdi NeijingYellow Emperor's Classic (~200 BCE)One of the oldest surviving medical texts in the world, the Yellow Emperor's Classic described painful muscle points, their relationship to organ systems, and their treatment with stone needles (bian shi) and moxibustion. It established that tender areas in muscles could influence health far beyond their local site.",
+        "Ling Shu (Spiritual Pivot)Tender Point MappingThe Ling Shu, a companion text to the Huangdi Neijing, contains descriptions of tender muscular spots that overlap in several anatomical regions with modern trigger-point maps. Its systematic mapping of body points and their therapeutic significance predates Travell's work by over two millennia.",
+        "Meridian ConnectionsAcupuncture OverlapMany Ah Shi points correspond closely to known acupuncture points along classical meridian lines. Researchers since Melzack and colleagues (1977) have noted substantial spatial overlap between acupuncture points and trigger points, though the precise percentage varies by study and methodology and has been re-examined in later reviews.",
+        "Qi Stagnation TheoryAncient \"Energy Crisis\" ModelAncient Chinese medicine attributed tender muscle points to Qi stagnation — blocked energy flow causing pain and dysfunction. Clinicians have often compared this historical concept with the modern Integrated Hypothesis (energy crisis model), which describes trigger points as areas of sustained contraction with restricted blood flow and metabolic distress.",
+        "Ancient Treatment MethodsNeedling, Moxibustion & Tui NaAncient Chinese practitioners treated these painful points with acupuncture needling (using stone, bone, or metal needles), moxibustion (burning moxa herb over points to generate warming stimulation), and Tui Na (therapeutic pressure and massage techniques). All three approaches have modern analogues in dry needling, thermal therapy, and manual trigger point release."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "East Meets West: A Convergence of Knowledge",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The convergence between ancient Chinese Ah Shi points and modern Western trigger points is one of the most compelling stories in the history of pain medicine. Two entirely independent medical traditions, separated by thousands of miles and hundreds of years, described closely overlapping tender muscular sites and local pain-referral observations."
+    },
+    {
+      "kind": "p",
+      "text": "Historians often draw parallels between classical Qi-stagnation language and the modern Integrated Hypothesis (a proposed model of local metabolic stress and referred pain). Both reflect similar bedside observations of focal muscle tenderness, though underlying biology remains under active study."
+    },
+    {
+      "kind": "h",
+      "text": "Pain in old pictures",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/exercise-headache-1513.avif",
+      "alt": "Chinese woodcut of a seated man seen from behind, both hands behind his head."
+    },
+    {
+      "kind": "p",
+      "text": "An exercise for headache: seated, with the hands around the back of the head. From a book published in China in 1513. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/cupping-1568.avif",
+      "alt": "Woodcut of a bath house, where an attendant works on the back of a seated man."
+    },
+    {
+      "kind": "p",
+      "text": "Cupping at the bath house. Woodcut by Jost Amman, 1568. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sitting-1741.avif",
+      "alt": "Two engravings of a woman reading in a chair: upright above, slumped below."
+    },
+    {
+      "kind": "p",
+      "text": "The good and the bad way to sit, according to Nicolas Andry in 1741. The word orthopedics comes from this book. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/anatomy-1748.avif",
+      "alt": "Engraving of a skeleton seen from the back, with a rhinoceros behind it."
+    },
+    {
+      "kind": "p",
+      "text": "Anatomy with a rhinoceros, after Bernhard Siegfried Albinus, 1748. She is Clara, who was touring Europe at the time. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/headache-1835.avif",
+      "alt": "Colored print of a man in an armchair while small devils hammer and drill at his head."
+    },
+    {
+      "kind": "p",
+      "text": "Headache, as George Cruikshank drew it in 1835. Wellcome Collection"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/syringe-1855.avif",
+      "alt": "Old syringes and needles beside a silver case and a small box lined in red."
+    },
+    {
+      "kind": "p",
+      "text": "The syringe of Alexander Wood, a physician in Edinburgh. In 1855 he described treating neuralgia by injecting the painful point itself. Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vibration-1900s.avif",
+      "alt": "Leaflet with a photograph of a vibration machine on a stand."
+    },
+    {
+      "kind": "p",
+      "text": "A vibration machine sold to doctors in London in the 1900s, long before the massage gun. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Historical Timeline",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "~200 BCEHuangdi Neijing (Yellow Emperor's Classic)One of the oldest surviving medical texts, the Yellow Emperor's Classic first documented painful muscle points and their treatment with needles and moxibustion. It described tender areas in muscle that, when stimulated, could relieve pain in distant body regions.",
+        "~652 CESun Simiao's Ah Shi PointsTang Dynasty physician Sun Simiao described the Ah Shi (阿是穴) method in Qian Jin Yao Fang: press the body, and where the person feels relief or pain, treat there, even if no chart shows a point at that place. It is often considered an early description of what we now call trigger points.",
+        "1816Early Western DescriptionsBritish physician Balfour described \"rheumatic nodules\" in muscles, providing early Western documentation of what we now call trigger points. His observations marked the beginning of modern medical interest in myofascial pain.",
+        "1843Froriep's ObservationsGerman anatomist Robert Froriep described painful muscle hardenings (Muskelschwiele) and their relationship to referred pain patterns, noting that pressure on these hardenings could reproduce the patient's distant symptoms.",
+        "1904Gowers' ContributionSir William Gowers coined the term \"fibrositis\" to describe painful muscle nodules, bringing wider medical attention to the phenomenon and sparking decades of debate about the nature of muscular pain.",
+        "1938Kellgren's Referred Pain StudiesDr. J.H. Kellgren injected hypertonic saline into muscles and demonstrated that muscle irritation could produce predictable referred pain patterns, laying the scientific groundwork for understanding trigger point referral.",
+        "1942Travell & Rinzler's Groundbreaking WorkDr. Janet Travell and Dr. Seymour Rinzler published their seminal work on myofascial pain and trigger point injection techniques, establishing that specific muscle points could cause predictable patterns of referred pain.",
+        "1952Pistor Develops MesotherapyFrench physician Dr. Michel Pistor developed mesotherapy, an intradermal microinjection technique for pain treatment. His principle of \"peu, rarement, au bon endroit\" (little, rarely, in the right place) influenced minimally invasive pain approaches.",
+        "1950s-80sThe Golden Era of Trigger Point ResearchDr. Janet Travell, along with Dr. David Simons, conducted extensive decades-long research and systematically mapped referred pain patterns for a large number of muscles in the human body.",
+        "1979Karel Lewit's \"Needle Effect\"Czech physician Karel Lewit proposed the \"needle effect,\" observing that needling itself — even without injected medication — often produced comparable short-term relief, helping launch modern dry needling research.",
+        "1983The Trigger Point ManualPublication of the first comprehensive Trigger Point Manual by Travell and Simons, establishing standardized diagnostic criteria, treatment protocols, and a detailed mapping of referred pain patterns.",
+        "1990sThe Integrated HypothesisDr. David Simons proposed the Integrated Hypothesis, the energy crisis model explaining trigger point pathophysiology. This theory describes a self-sustaining cycle of abnormal acetylcholine release, sustained sarcomere contraction, and local ischemia.",
+        "2005–2008Shah's Biochemical Milieu StudyIn small NIH microdialysis samples (n = 3 per group), Dr. Jay Shah's team reported lower pH and higher substance P and CGRP near active upper-trapezius sites — while also detecting elevated mediators in the uninvolved calf, fueling ongoing debate.",
+        "2010sExploratory Imaging StudiesExploratory ultrasound elastography and MR elastography studies reported localized stiffness signals near some active trigger points, though sample sizes remain small, methods vary, and neither is a validated routine diagnostic test.",
+        "2020sModels put to the testImaging studies, reviews of how reliable the examination is, and sham-controlled trials keep testing where the pain of trigger points comes from: the muscle, the nerves or the central nervous system. In care, Eastern and Western approaches are combined more and more often."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/mesmer-tub.avif",
+      "alt": "People in fine clothes gather around a large wooden tub, some of them holding bent metal rods."
+    },
+    {
+      "kind": "p",
+      "text": "People in fine clothes gather around a large wooden tub, some of them holding bent metal rods. They are patients in Paris, trying what Franz Mesmer called animal magnetism.Claude Louis Desrais. Wellcome Collection, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Pioneers in Trigger Point Research",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Sun Simiao581–682 CETang Dynasty physician who codified Ah Shi (阿是穴) points. Called the \"King of Medicine\" in China, his work in Qian Jin Yao Fang predates Western trigger point descriptions by over 1,200 years. He established that tender points eliciting patient reactions were clinically significant and treatable.",
+        "Dr. Janet Travell1901–1997Pioneer of trigger point therapy and personal physician to President John F. Kennedy. Co-authored the definitive Trigger Point Manual with David Simons, systematically mapping referred pain patterns for a large number of muscles across the body.",
+        "Dr. David Simons1922–2010Collaborated with Travell on the Trigger Point Manual and proposed the Integrated Hypothesis (the energy crisis), a widely cited model of trigger point pathophysiology.",
+        "Dr. J.H. Kellgren1911–2002Pioneering researcher who injected hypertonic saline into muscles to map referred pain patterns, establishing the scientific foundation for the concept that muscle irritation produces predictable distant pain.",
+        "Dr. Michel PistorDied 2003French physician who developed mesotherapy in 1952. His principle \"peu, rarement, au bon endroit\" (little, rarely, in the right place) influenced minimally invasive pain treatment and demonstrated that targeted microinjections could be effective.",
+        "Karel Lewit1916–2014Czech physician whose 1979 paper on the \"needle effect\" observed that dry needling could yield short-term relief comparable to local injections, prompting decades of comparative needling research.",
+        "Dr. Jay ShahActive researcherNIH researcher whose biochemical milieu studies (2005–2008) explored the local biochemical milieu around active trigger points. In small in vivo microdialysis samples of the upper trapezius, his team reported lower local pH and higher substance P and CGRP concentrations than at latent or control sites."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Did You Know?",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Presidential ConnectionDr. Janet Travell was President John F. Kennedy's personal physician and treated his chronic back pain with trigger point injections. She was the first female White House physician.",
+        "Ancient RecognitionWhile modern terminology is recent, the Huangdi Neijing (~200 BCE) described painful muscle points and their treatment with needles over 2,200 years ago — establishing that ancient physicians recognized the same phenomenon we study today.",
+        "Exploratory ElastographySmall pilot studies using ultrasound and MR elastography have reported localized stiffness changes near some active trigger points, though standardized diagnostic criteria and large-scale validation remain lacking.",
+        "Global RecognitionTrigger point therapy is now practiced worldwide and integrated into physical therapy, chiropractic, osteopathic, and medical treatments in many countries.",
+        "Biochemical SoupSmall in vivo microdialysis studies have reported lower local pH and higher concentrations of substance P, CGRP, bradykinin, interleukins, serotonin, and norepinephrine at active upper-trapezius trigger-point sites than at latent or control sites, though replication across muscles remains limited.",
+        "Cross-Cultural ConvergenceTraditional Chinese Ah Shi points, Japanese shiatsu pressure points, and Travell's trigger points were developed independently across different centuries and cultures — yet they describe a strikingly similar clinical phenomenon. The exact degree of anatomical overlap remains debated in the literature, but the conceptual convergence is widely recognized.",
+        "The Lewit ObservationKarel Lewit observed broadly comparable short-term relief whether injecting saline, lidocaine, or inserting a dry needle — prompting research into mechanical and neurophysiological needling mechanisms alongside contextual effects."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Milestones in MPS History",
+      "level": 4
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Ancient China (~652 CE)Sun Simiao documents Ah-Shi points — tender spots that reproduce pain when pressed, closely overlapping with modern clinical descriptions of trigger points.",
+        "1843 — FroriepGerman physician Robert Froriep publishes a clinical description of painful hardenings in muscle and links them to pain elsewhere.",
+        "1942 — Janet TravellDr. Janet Travell begins systematic mapping of trigger points and their referred pain patterns, establishing the foundation of modern MPS understanding.",
+        "1983 — Trigger Point ManualTravell and Simons publish their landmark textbook, providing comprehensive trigger point maps that are still widely used.",
+        "2000s–Present — Modern Debate & ResearchExploratory imaging, microdialysis, reliability meta-analyses, and sham-controlled trials continue to test peripheral versus neurogenic and central models of myofascial pain."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Legacy InsightsClassical Ah-Shi palpation and modern myofascial exams share one practical habit: listening to the patient while examining tissue directly rather than relying only on fixed charts. Because palpation reliability is modest, findings are always weighed alongside history and differential diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "In this exploratory cohort, zone size did not correlate directly with tenderness intensity, suggesting both tissue mechanics and local nerve sensitivity shape symptoms.Blinded clinical imaging cohortSource: Ballyns JJ, Shah JP, Hammond J et al. · Journal of Ultrasound in Medicine (2011) · 44 adults (169 muscle sites)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Criteria Used for the Diagnosis of Myofascial Trigger Points in Clinical Trials on Physical Therapy: Updated Systematic ReviewSystematic review · Clinical Journal of Pain",
+        "2018The prevalence of myofascial trigger points in neck and shoulder-related disorders: a systematic review of the literatureSystematic review · BMC Musculoskeletal Disorders",
+        "2023Can Myofascial Trigger Points Involve Nociplastic Pain? A Scoping Review on Animal ModelsReview · Journal of Pain Research",
+        "2022Intramuscular Electrical Stimulation to Trigger Points: Insights into Mechanisms and Clinical Applications—A Scoping ReviewReview · Journal of Clinical Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/history/"
+}

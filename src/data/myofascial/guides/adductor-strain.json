@@ -1,0 +1,401 @@
+{
+  "id": "adductor-strain",
+  "slug": "adductor-strain",
+  "title": "Adductor Strain & Groin Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing adductor muscle strains from adductor and iliopsoas trigger point referral to the groin and inner thigh",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Adductor Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Groin pain presents a complex diagnostic challenge, with adductor muscle strains representing a significant proportion of these injuries in both athletic and general populations. The adductor group, comprising the longus, brevis, magnus, pectineus, and gracilis, functions to stabilize the pelvis and adduct the thigh during dynamic movement. Epidemiological data suggest that the adductor longus is implicated in the majority of acute groin strains, often occurring during rapid changes of direction or forceful kicking. Differentiating between a true musculotendinous tear, chronic tendinopathy, and referred myofascial pain is critical, as the management strategies and prognostic timelines for these conditions diverge significantly."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome (MPS) frequently overlaps with adductor pathology, either as a primary source of nociception or as a secondary consequence of altered biomechanics following an acute strain. Trigger points within the adductor belly or the adjacent iliopsoas can refer pain directly to the groin crease, closely mimicking the symptoms of an acute strain or tendinopathy. Furthermore, chronic groin pain often involves elements of central sensitization, where persistent nociceptive input from unresolved trigger points or tendinopathic tissue lowers the local pain threshold. Recognizing this overlap is essential, as isolated treatment of the tendon may fail to provide lasting relief if concurrent myofascial pain is not addressed."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating an acute adductor strain from myofascial referral requires precise palpation; the location of maximal tenderness often dictates the primary pain generator."
+    },
+    {
+      "kind": "p",
+      "text": "A meticulous clinical examination is required to differentiate these overlapping conditions. Palpation plays a central role; tenderness localized precisely at the pubic insertion or musculotendinous junction typically suggests strain or tendinopathy, whereas exquisite tenderness over a taut band in the muscle belly points toward MPS. Clinicians generally utilize provocation tests, such as the adductor squeeze test, alongside hip range of motion assessments to isolate the involved structures. When clinical uncertainty persists, or when conservative management fails, imaging modalities like ultrasound or MRI may be employed to rule out structural tears, osteitis pubis, or intra-articular hip pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: When evaluating groin pain, always assess the iliopsoas and pectineus muscles. Trigger points in these structures frequently refer pain to the anterior groin, often leading to a misdiagnosis of a primary adductor longus strain."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation While many cases of groin pain are musculoskeletal in origin, the region shares nerve pathways with the genitourinary and gastrointestinal systems. The following signs warrant prompt medical investigation to rule out severe pathology. If any of them feels like an emergency, call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "Suspected Avulsion FractureUrgent Severity: 4 of 5In adolescent athletes, sudden, severe groin pain accompanied by a \"pop\" and inability to bear weight may indicate an avulsion fracture of the ischial tuberosity or pubis. This requires immediate radiographic evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Complete Tendon RuptureUrgent Severity: 4 of 5A palpable defect or significant bruising (ecchymosis) in the medial thigh following an acute trauma suggests a high-grade tear or complete rupture, necessitating prompt orthopedic assessment."
+    },
+    {
+      "kind": "p",
+      "text": "Intra-articular Hip PathologyInvestigate Severity: 3 of 5Mechanical symptoms such as clicking, catching, or locking within the hip joint, especially when accompanied by deep groin pain, may indicate a labral tear or advanced osteoarthritis rather than a simple muscle strain."
+    },
+    {
+      "kind": "p",
+      "text": "Inguinal HerniaUrgent Severity: 4 of 5A visible or palpable bulge in the groin region that increases with coughing or bearing down (Valsalva maneuver) suggests an inguinal hernia, which requires surgical evaluation. A painful, firm bulge that cannot be pushed back in, especially with nausea or vomiting, may indicate an incarcerated hernia and requires urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Genitourinary SymptomsEmergency Severity: 5 of 5Groin pain accompanied by urinary changes, testicular or scrotal pain, colicky pain that spreads, or fever may indicate genitourinary pathology (e.g., an infection such as epididymitis, or kidney stones) and warrants immediate medical attention. If it feels like an emergency, call your local emergency number."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic Signs or Progressive PainInvestigate Severity: 3 of 5Night pain that is getting worse, persistent fever, unexplained weight loss, immunosuppression, a history of cancer, or pain that worsens despite rest and appropriate care needs investigation for infection, inflammatory disease, a tumor, or a cause outside the musculoskeletal system."
+    },
+    {
+      "kind": "p",
+      "text": "Acute Testicular or Scrotal PainEmergency Severity: 5 of 5Sudden, severe pain in the testicle or scrotum, especially with swelling or nausea, needs urgent assessment to rule out testicular torsion. Torsion is an emergency: seek emergency care rather than waiting to see whether the pain settles like a strain."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic OverlapStudies suggest that a significant percentage of chronic groin pain cases involve secondary myofascial trigger points that perpetuate symptoms long after the initial tissue healing phase."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The medial compartment of the thigh contains the adductor muscle group, which originates on the pubis and ischium and inserts along the medial femur. The depth and orientation of these muscles directly affect how reliably each can be reached and distinguished on palpation."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DAdductor LongusAdductor Longus 3 trigger points mappedAdductor MagnusAdductor Magnus 3 trigger points mappedAdductor BrevisAdductor Brevis 2 trigger points mappedGracilisGracilis 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adductor LongusThe adductor longus is the most frequently injured muscle in the adductor group, particularly during activities requiring rapid changes of direction. In the context of myofascial pain, trigger points within the muscle belly can develop secondary to acute strain or chronic overload. Clinical presentation often involves localized tenderness at the musculotendinous junction during acute injury, whereas myofascial pain typically presents with taut bands in the mid-substance.Pain typically refers upward deep into the groin and downward along the anteromedial thigh, occasionally extending to the medial knee.",
+        "Adductor MagnusAs the largest and most powerful of the adductors, the magnus has both an adductor and a hamstring part. Strains here are less common than in the longus but can be more debilitating due to the muscle's role in pelvic stabilization. Trigger points in the adductor magnus are frequently overlooked and can mimic deep pelvic or hip joint pathology.Refers pain deep into the groin, the anteromedial thigh, and occasionally into the internal pelvic region, sometimes mimicking pelvic floor dysfunction.",
+        "Adductor BrevisSituated deep to the adductor longus, the brevis is rarely strained in isolation but is often co-involved in significant adductor injuries. Because of its deep anatomical position, differentiating brevis pathology from longus pathology via palpation can be clinically challenging. Myofascial trigger points here often perpetuate chronic groin aching.Pain referral is generally localized to the proximal medial thigh and the groin crease.",
+        "GracilisThe gracilis is the most superficial medial thigh muscle and the only adductor that crosses both the hip and knee joints. While acute strains are relatively uncommon, it frequently develops satellite trigger points in response to primary adductor longus pathology or medial compartment knee osteoarthritis. Its superficial nature makes it highly accessible for manual assessment.Pain typically refers along the medial aspect of the thigh, often concentrating as a superficial stinging or aching sensation.",
+        "IliopsoasThough primarily a hip flexor, the iliopsoas is a critical structure in the differential diagnosis of groin pain. Iliopsoas tendinopathy or bursitis can present with symptoms nearly identical to proximal adductor strains. Furthermore, iliopsoas trigger points are a primary source of referred groin pain and are frequently activated by the altered gait mechanics following an adductor injury.Refers pain strongly to the anterior thigh and groin crease, as well as vertically along the ipsilateral lumbar spine.",
+        "PectineusThe pectineus is a short, flat muscle located in the proximal medial thigh. It acts as both a hip flexor and adductor. Injuries to the pectineus are difficult to isolate clinically and are often grouped under the umbrella of \"groin strain.\" Trigger points in this muscle are a potent, yet frequently missed, source of deep groin pain.Pain is referred deeply into the groin crease, often described by patients as an ache situated directly within the hip joint."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Differential Mechanisms of Groin Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Acute Muscle StrainMacroscopic or microscopic tearing of muscle fibers, typically at the musculotendinous junction, resulting in sudden onset pain, localized swelling, and weakness.",
+        "Myofascial ReferralReferred pain from hyperirritable nodules (trigger points) within taut bands of muscle, often presenting as a deep, poorly localized ache without acute trauma.",
+        "TendinopathyDegenerative changes within the tendon due to chronic overload, characterized by pain at the bony insertion that warms up with activity but worsens afterward.",
+        "Intra-articular PathologyIssues within the hip joint itself, such as femoroacetabular impingement (FAI) or labral tears, often presenting with mechanical symptoms and restricted internal rotation."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ice-rink.avif",
+      "alt": "Poster of an ice rink in Paris."
+    },
+    {
+      "kind": "p",
+      "text": "Poster of an ice rink in Paris. On skates, the adductors bring the leg back to the center at each stride.Jules Chéret, 1893. Cleveland Museum of Art"
+    },
+    {
+      "kind": "h",
+      "text": "Pain Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the pelvic and thigh musculature often project pain to the groin. Recognizing these specific referral maps helps differentiate myofascial pain from true joint or tendon pathology."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adductor Longus and BrevisTrigger points in these muscles frequently refer pain upward into the groin crease and downward along the medial aspect of the thigh. Patients may describe a deep, aching sensation that intensifies during weight-bearing or sudden lateral movements.",
+        "Adductor MagnusReferral from the adductor magnus is often experienced as a deep, generalized pelvic or medial thigh ache. Due to its extensive origin along the ischial tuberosity, pain may also radiate toward the gluteal fold, complicating the differential diagnosis with hamstring pathology.",
+        "Iliopsoas and PectineusThese muscles typically refer pain directly to the anterior groin and upper thigh. Iliopsoas referral is unique in that it frequently includes a concurrent vertical band of pain in the ipsilateral lumbar spine, which can help differentiate it from primary adductor pathology."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical assessment of groin pain involves a combination of strength testing, flexibility assessment, and precise palpation. These tests help isolate the specific tissues contributing to the patient's symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Adductor Squeeze Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile lying supine with knees bent and feet flat on the floor, place a firm ball or fist between the knees. Gently squeeze inward against the resistance, gradually increasing force. Note the location and character of any provoked pain. Do not force it; stop before the pain becomes strong.PositiveReproduction of familiar groin pain, which may indicate adductor tendinopathy, acute strain, or active myofascial trigger points depending on the pain's exact location."
+    },
+    {
+      "kind": "h",
+      "text": "Palpation of the Musculotendinous Junction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueIn a seated or supine position, gently palpate the inner thigh starting from the pubic bone and moving downward along the prominent tendon of the adductor longus. Compare the sensitivity of the tendon insertion to the softer muscle belly below.PositiveSharp, localized pain at the bony insertion suggests tendinopathy or strain, whereas a deep ache provoked by pressing the mid-muscle belly is more characteristic of myofascial trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "FABER (Patrick's) Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLie supine and place the ankle of the affected leg just above the knee of the opposite straight leg, forming a \"figure-4.\" Allow the bent knee to gently fall outward toward the table. Do not force the movement.PositivePain in the anterior groin may suggest hip joint pathology (such as osteoarthritis or labral tear) or iliopsoas spasm, while tightness or pain in the medial thigh suggests adductor restriction."
+    },
+    {
+      "kind": "h",
+      "text": "Thomas Test Position",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSit at the very edge of a sturdy bed or table. Pull one knee tightly to your chest and slowly lie back, letting the other leg hang freely off the edge. Observe the resting position of the hanging leg.PositiveIf the hanging thigh remains elevated off the table, it suggests restricted length in the iliopsoas or rectus femoris, which frequently coexists with and complicates adductor pain."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocation tests should be performed gently and progressively. Aggressive testing, such as forcing the range of motion or using a maximal contraction, in the presence of an acute strain can exacerbate tissue damage. If you have severe pain, cannot bear weight, or notice a deformity, fever, a groin bulge, or urinary or testicular symptoms, stop the test and seek medical care."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of adductor-related groin pain requires a multimodal approach. Current evidence generally supports a progression from acute symptom management to targeted manual therapy and, ultimately, progressive tissue loading."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Relative rest and modification of pain-provoking activities",
+        "Application of ice during the acute inflammatory phase (first 48-72 hours)",
+        "Gentle, pain-free active range of motion exercises",
+        "Avoidance of aggressive or end-range stretching in the early stages",
+        "Gradual reintroduction of daily activities as tolerated"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of identified trigger points in the adductor belly",
+        "Soft tissue mobilization to address fascial restrictions",
+        "Myofascial release targeting the iliopsoas and pectineus",
+        "Joint mobilization of the hip to ensure adequate capsular mobility",
+        "Friction massage at the musculotendinous junction for chronic tendinopathy, only once an acute injury or a significant tear has been ruled out"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of active trigger points in the adductor group",
+        "Ultrasound-guided corticosteroid injections for recalcitrant bursitis or severe tendinopathy (used judiciously)",
+        "No corticosteroid injection into the tendon itself, because it can weaken the tendon",
+        "Platelet-rich plasma (PRP) injections, which some studies suggest may aid chronic tendinopathy",
+        "Diagnostic local anesthetic blocks to differentiate joint versus extra-articular pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive isometric loading of the adductor musculature",
+        "Implementation of the Copenhagen adduction exercise protocol",
+        "Core and pelvic stabilization exercises",
+        "Eccentric strengthening to improve musculotendinous resilience",
+        "Sport-specific biomechanical retraining and return-to-play progression"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Self-Care ProtocolCease activities that provoke sharp or worsening groin pain.Apply ice for 15-20 minutes several times a day during the first 48 hours of an acute injury. To avoid an ice burn, do not put ice directly on the skin.Perform gentle, pain-free active range of motion of the hip to maintain mobility.Avoid aggressive stretching of the inner thigh, which can irritate healing tissue.Consider a compression wrap to provide support and reduce swelling in acute cases.Gradually reintroduce walking and light cycling as pain allows."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Adductor longus strains are among the most common causes of acute groin pain, but myofascial trigger points frequently mimic or complicate this presentation.",
+        "Precise palpation is critical; tenderness at the bony insertion suggests tendinopathy or strain, while mid-belly tenderness often indicates myofascial involvement.",
+        "The iliopsoas and pectineus muscles are potent sources of referred groin pain and must be evaluated in any patient presenting with adductor symptoms.",
+        "Current guidelines generally recommend a graded, progressive loading program (such as the Copenhagen protocol) for the rehabilitation of adductor-related groin pain.",
+        "Clinicians must maintain a high index of suspicion for overlapping conditions, including athletic pubalgia, hip joint pathology, and inguinal hernias.",
+        "Aggressive stretching during the acute phase of an adductor strain is generally discouraged, as it may exacerbate tissue damage and provoke reactive muscle spasm.",
+        "Severe pain, inability to bear weight, mechanical hip symptoms, a suspected hernia, or genitourinary symptoms call for a medical assessment before the pain is assumed to be a muscle strain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Adductor Strain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises progress the groin from pain-free isometric holds to the dynamic medial-hip loading needed for return to sport — isometric squeezes reduce pain early, while Copenhagen planks and sliding lunges build the adductor strength that protects against re-strain. Start with 2–3 and progress as tolerated. In the acute phase, deep stretching and Copenhagen planks can make the injury worse."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/butterfly-stretch-3d6a1021da5e.jpg",
+      "alt": "Butterfly stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Butterfly stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/copenhagen-planks-a08d1379d9ea.jpg",
+      "alt": "Copenhagen planks"
+    },
+    {
+      "kind": "h",
+      "text": "Copenhagen planks",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-adductor-squeeze-fca252ac1ec1.jpg",
+      "alt": "Isometric adductor squeeze"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric adductor squeeze",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sliding-lateral-lunges-596c8d76bc21.jpg",
+      "alt": "Sliding lateral lunges"
+    },
+    {
+      "kind": "h",
+      "text": "Sliding lateral lunges",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supine-wall-straddle-ad4c8d8e150e.jpg",
+      "alt": "Supine wall straddle"
+    },
+    {
+      "kind": "h",
+      "text": "Supine wall straddle",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoCopenhagen planks View steps & dosage",
+        "Play demoIsometric adductor squeeze View steps & dosage",
+        "Play demoSliding lateral lunges View steps & dosage",
+        "Play demoButterfly stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2024Effects of Myofascial Release Techniques on Joint Range of Motion of Athletes: A Systematic Review and Meta-Analysis of Randomized Controlled TrialsSystematic review · Sports",
+        "2023Effects of Myofascial Release Using Finding-Oriented Manual Therapy Combined with Foam Roller on Physical Performance in University Athletes. A Randomized Controlled StudyRandomized trial · International Journal of Environmental Research and Public Health",
+        "2025Dry Needling in Sports and Sport Recovery: A Systematic Review with an Evidence Gap MapSystematic review · Sports Medicine",
+        "2026Optimizing Performance and Recovery: Dry Needling of Myofascial Trigger Points in Sports MedicineReview · Quality in Sport"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/adductor-strain/"
+}

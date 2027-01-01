@@ -1,0 +1,401 @@
+{
+  "id": "electroacupuncture",
+  "slug": "electroacupuncture",
+  "title": "Electroacupuncture",
+  "summary": "Pulsed electrical current through acupuncture needles as a structured way to augment analgesia and trigger point treatment",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Electroacupuncture?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/electroacu-overview.jpg",
+      "alt": "Electroacupuncture Treatment"
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture Treatment Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture (EA) combines acupuncture needle insertion with pulsed electrical current delivered between pairs of needles. After filiform needles are inserted into target points — whether myofascial trigger points, motor points, or traditional acupuncture points — an EA stimulator is connected to the needle handles via clips. The device then delivers controlled electrical pulses at selected frequencies and intensities through the underlying tissue."
+    },
+    {
+      "kind": "p",
+      "text": "The technique developed as a way to make acupuncture stimulation more reproducible. Manual needle techniques such as twirling, lifting, and thrusting vary more by practitioner style and fatigue. EA allows more precise control over frequency, pulse pattern, and intensity, which is one reason it became important in both research and clinical practice."
+    },
+    {
+      "kind": "p",
+      "text": "In myofascial pain care, EA serves as an optional short-term symptom-modulating adjunct rather than a standalone fix — any temporary pain relief is best used to support active rehabilitation, progressive exercise, and load management."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction from TENS: Both EA and TENS use electrical current for analgesia, but EA delivers current through inserted needles into deeper tissue, while TENS delivers current through surface electrodes on the skin. That deeper access is one of EA’s main clinical advantages."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedInfraspinatusInfraspinatus 3 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cardiac pacemaker or implanted defibrillatorabsolute Severity: 5 of 5Because electrical stimulation may interfere with implanted cardiac devices, EA is generally avoided in these patients unless a specialist has clearly approved it and the treatment setup is compatible with device safety."
+    },
+    {
+      "kind": "p",
+      "text": "Epilepsy or seizure disordersrelative Severity: 3 of 5Electrical stimulation warrants caution in patients with seizure disorders. This is often a relative rather than absolute contraindication, depending on seizure control, medical supervision, and the region being treated."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy (certain areas)relative Severity: 3 of 5EA is commonly avoided over the lumbosacral region, abdomen, and certain traditionally cautioned points during pregnancy. Other body areas may sometimes be treated with appropriate clinical judgment."
+    },
+    {
+      "kind": "p",
+      "text": "Over or near metallic implantsrelative Severity: 3 of 5Needling near metallic hardware requires caution, but blanket statements about thermal injury are often stronger than the evidence allows in routine outpatient EA. The safer principle is to avoid creating an unnecessary current path through or immediately around major hardware unless you are confident in the anatomy and device setup."
+    },
+    {
+      "kind": "p",
+      "text": "Across the heart (transthoracic placement)absolute Severity: 5 of 5Avoid electrode pairings that drive current across the chest from one side to the other. This is a standard safety principle even in patients without implanted cardiac devices."
+    },
+    {
+      "kind": "p",
+      "text": "Broken or inflamed skin at needle siterelative Severity: 3 of 5Needling through infected, inflamed, or broken skin increases risk and should be avoided. Use alternative sites instead."
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulation therapyrelative Severity: 3 of 5Patients on anticoagulants may have increased bruising or hematoma risk. Treatment may still be possible in selected cases with conservative technique and anatomical caution."
+    },
+    {
+      "kind": "p",
+      "text": "Severe needle phobia or inability to communicaterelative Severity: 3 of 5Patients should be able to report discomfort and intensity during EA. Severe needle phobia, major anxiety, or inability to communicate reliably may make treatment inappropriate or unsafe."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects & Safety Profile",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture has a generally favorable safety profile when performed by trained practitioners who respect contraindications and anatomy. Most side effects are mild and self-limiting, while serious adverse events are uncommon."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Post-treatment sorenessCommonLocalized soreness at needle sites for 24–48 hours is common. This usually resembles mild post-exercise soreness and settles without intervention.",
+        "Minor bruisingOccasionalSmall bruises or superficial hematomas may occur, especially in vascular tissue or in patients taking antiplatelet or anticoagulant medication.",
+        "Temporary symptom exacerbationOccasionalSome patients experience a brief symptom flare after treatment before improvement develops. This should be monitored, but is not uncommon in needling-based therapies.",
+        "Fatigue or drowsinessCommonSome patients feel deeply relaxed or tired after treatment. Advise caution with driving only when the patient actually feels impaired or drowsy.",
+        "Vasovagal responseRareLightheadedness, nausea, or fainting can occur during needling or stimulation, especially in anxious, dehydrated, or fasted patients. This is usually managed by stopping treatment and positioning the patient safely.",
+        "Skin irritation at electrode clipsRareMild skin irritation where clips contact the needle handle or nearby skin can occur, but is usually transient.",
+        "Pneumothorax (thoracic, cervical, or scapular needling)Very Rare (Serious)Deep or misdirected needling over the chest wall, upper back, scapular region, or lower neck carries a rare risk of pleural puncture. New chest pain, shortness of breath, or persistent cough after treatment requires urgent emergency evaluation and chest imaging.",
+        "Peripheral nerve injury or local infectionVery RareDirect needle trauma near neurovascular structures can cause persistent numbness, shooting pain, or weakness, and lapses in sterile technique can cause infection. Sterile single-use needles and careful anatomical depth control reduce these risks; report worsening redness, fever, or new neurological symptoms promptly."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "2-100 HzCommon therapeutic frequency rangeDifferent frequency ranges are used to emphasize different clinical effects and stimulation styles"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture likely works through several overlapping neurophysiological mechanisms rather than through a single pathway. Frequency-dependent opioid engagement is one important model, but spinal gating, descending inhibition, local tissue effects, and broader pain-modulation pathways probably all contribute."
+    },
+    {
+      "kind": "p",
+      "text": "Electroacupuncture combines the precision of needle placement with the reproducibility of device-controlled stimulation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Frequency-Dependent Opioid ReleaseA substantial body of experimental work suggests that stimulation frequency influences which endogenous opioid systems are engaged most strongly. Low frequency stimulation has been associated more with beta-endorphin and enkephalin pathways, while higher frequency stimulation has been associated more with dynorphin-related pathways. Alternating frequencies such as 2/100 Hz are commonly used because they may broaden the analgesic response and may reduce adaptation to a single stimulation pattern.",
+        "Segmental Spinal InhibitionEA likely contributes to segmental analgesia through activation of afferent fibers that influence dorsal horn processing. In practical terms, this fits with gate-control style models in which non-nociceptive and mixed afferent input can reduce the transmission of pain signals at the spinal level.",
+        "Descending Inhibitory PathwaysEA is also thought to engage supraspinal pain-modulating networks, including brainstem pathways involved in descending inhibition. This helps explain why clinical benefit may extend beyond the exact local needle site and why some patients report broader analgesic effects after treatment.",
+        "Anti-Inflammatory EffectsPreclinical and some clinical research suggests EA may influence inflammatory signaling, including mediators such as COX-2, PGE2, and pro-inflammatory cytokines. These effects are not certain, but they offer a plausible mechanism for reduced peripheral sensitization around painful tissues.",
+        "Local Blood Flow RestorationEA may improve local circulation and autonomic regulation in the treated region. In trigger point practice, this is often cited as one reason tissue sensitivity, stiffness, or aching may improve after treatment, especially in areas that feel chronically tight or underperfused.",
+        "Motor Point Muscle RelaxationWhen stimulation is delivered through needles placed near motor points or within a taut band, visible rhythmic contraction may occur. These repeated contraction-relaxation cycles may help alter local muscle tone, reduce guarding, and improve tolerance to movement in selected patients.",
+        "Neuroplastic AdaptationsRepeated EA sessions may produce longer-term changes in pain modulation and symptom sensitivity. This may reflect cumulative neuroplastic adaptation, but a progressive effect is not guaranteed in every patient.",
+        "Standardized vs. Manual StimulationA major practical advantage of EA is that frequency, pulse pattern, and intensity can be delivered in a more standardized way than manual needle manipulation alone. This does not automatically make EA superior in every case, but it does make the dose more reproducible and easier to study."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Frequency Selection — A Key Variable",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Frequency is one of the most important EA parameters because it influences the type of stimulation delivered and the dominant analgesic profile clinicians are trying to achieve. Han Ji-Sheng’s work remains a major reference point for this model, even though real-world physiology is more complex than a simple one-frequency-one-opioid rule."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note — Alternating frequency: Alternating frequency modes such as dense-disperse are commonly used in chronic pain because they may broaden the response and reduce adaptation to a single stimulation pattern over repeated sessions."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2 Hz — Low FrequencyCommonly Associated PathwaysCommonly associated with beta-endorphin + enkephalin pathwaysReceptor TargetsMu (μ) and Delta (δ) opioid receptor systems are often emphasizedAnalgesia ProfileOften described as deeper, slower-onset analgesiaOnset / DurationUsually slower onset — May persist longer in some patientsBest ForChronic pain presentations and more persistent myofascial patterns",
+        "15 Hz — Medium FrequencyCommonly Associated PathwaysMixed opioid and non-opioid effects are often proposedReceptor TargetsBroader but less specifically characterized profileAnalgesia ProfileBalanced stimulation profileOnset / DurationModerate onset — Moderate durationBest ForGeneral musculoskeletal pain when a middle-range setting is preferred",
+        "100 Hz — High FrequencyCommonly Associated PathwaysOften associated more with dynorphin-related pathwaysReceptor TargetsKappa (κ) opioid receptor systems are often emphasizedAnalgesia ProfileOften described as faster-onset, more segmental analgesiaOnset / DurationUsually faster onset — May fade sooner than low-frequency effectsBest ForAcute flares, sharper localized pain, or shorter-term symptom control",
+        "2/100 Hz — Dense-Disperse (Alternating)Commonly Associated PathwaysBroader endogenous opioid engagement is commonly proposedReceptor TargetsMay recruit multiple opioid receptor systems across the sessionAnalgesia ProfileMixed widespread and localized analgesic profileOnset / DurationCombined onset profile — Often chosen when a broader and more durable response is desiredBest ForMyofascial pain syndrome and mixed chronic-plus-flare presentations"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Protocol for Myofascial Pain Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/electroacu-protocol.jpg",
+      "alt": "Treatment Protocol for Myofascial Pain Syndrome"
+    },
+    {
+      "kind": "p",
+      "text": "Treatment Protocol for Myofascial Pain Syndrome Step-by-Step Illustration"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Point SelectionIdentify active myofascial trigger points through palpation of taut bands, tenderness, local irritability, and referred pain patterns when present. Local trigger points may be paired with nearby local or segmentally related points, depending on the treatment model being used. Because EA requires a circuit between needles, point selection should account for the likely current path through the target tissue.",
+        "2Needle InsertionInsert sterile, single-use filiform needles into the selected points. In trigger point practice, the clinician may seek a taut band response or local twitch when appropriate, but an obvious twitch is not mandatory for treatment to be useful. Needle depth should match the anatomy and the target tissue.",
+        "3Electrode ConnectionAttach EA device leads to 2–4 needle pairs per session depending on the region and treatment plan. Each pair forms an electrical circuit. In myofascial treatment, clinicians often pair needles within the same muscle, across a taut band, or within the same symptomatic region rather than using a purely formulaic setup.",
+        "4Parameter SettingSelect frequency, waveform, and intensity based on the clinical goal. For myofascial pain syndrome, dense-disperse settings such as 2/100 Hz are commonly used, though they are not the only acceptable approach. Increase intensity gradually until the patient feels a strong but tolerable sensation, often with visible rhythmic muscle twitching in some regions.",
+        "5Treatment DurationMaintain stimulation for roughly 20–30 minutes in many routine sessions. Intensity may need small adjustments during treatment as the tissue accommodates. The expected sensation is strong but tolerable pulling, tapping, or twitching rather than sharp or burning pain.",
+        "6Treatment CourseA common starting course is 1–2 sessions per week for several weeks, then reassessment based on symptom response. Some patients improve within a few sessions, while others require a longer course. Maintenance treatment, when used, should be individualized; it is not automatic monthly care."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needle Size",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Needle Size0.25–0.30 mm × 25–40 mmNeedle Pairs2–4 pairs per sessionDurationOften 20–30 minutes per sessionCourseOften 1–2×/week for several weeks"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cummings & White (2001)Systematic ReviewThis systematic review of needling therapies for myofascial trigger point pain supported direct needling as a potentially useful treatment approach. It is often cited to support the importance of the needle stimulus itself, which EA may augment with electrical current.",
+        "Itoh et al. (2007)RCTA small randomized trial suggested that trigger point acupuncture may outperform standard or sham acupuncture for chronic neck pain outcomes in older patients. The study used manual needle stimulation rather than electrical current, but it is often cited to support the importance of accurate trigger point targeting, which EA can build on.",
+        "Ga et al. (2007)Comparative TrialA comparative trial suggested that intramuscular needle stimulation at upper trapezius trigger points produced greater improvements in pain and cervical range of motion than 0.5% lidocaine injection in selected patients. The technique used was needle-based stimulation rather than electroacupuncture, but the result is often cited to support the value of mechanical-plus-stimulation approaches over injection alone.",
+        "Broader needling and EA literatureReviewsSeveral systematic reviews and meta-analyses across acupuncture, electroacupuncture, and dry needling suggest these techniques can reduce pain in selected musculoskeletal conditions, with improvements compared with sham or no-treatment controls in many included studies. Heterogeneity across conditions, protocols, and study quality remains important when interpreting any single pooled estimate.",
+        "Vickers et al. (2018)IPD Meta-AnalysisThis large individual-patient-data meta-analysis supported acupuncture-based treatments for chronic musculoskeletal pain overall. While not specific to myofascial pain syndrome alone, it strengthens the broader rationale for acupuncture and EA in chronic pain care."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain ReductionSupported in several trials and reviews, though effect sizes vary",
+        "Comparable in Some StudiesEA can perform similarly to injection or other needling approaches in selected settings",
+        "Potential Cumulative BenefitRepeated sessions may provide more durable improvement in some patients"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "EA vs Manual Acupuncture vs Dry Needling vs TENS",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Electroacupuncture",
+        "Manual Acupuncture",
+        "Dry Needling",
+        "TENS"
+      ],
+      "rows": [
+        [
+          "Stimulation type",
+          "Pulsed electrical current through inserted needles",
+          "Manual needle manipulation (twirling, lifting-thrusting)",
+          "Needle insertion only, sometimes with manual pistoning",
+          "Surface electrical current through skin electrodes"
+        ],
+        [
+          "Needle required",
+          "Yes — filiform acupuncture needles",
+          "Yes — filiform acupuncture needles",
+          "Yes — filiform needles",
+          "No — surface electrodes"
+        ],
+        [
+          "Depth of stimulation",
+          "Deep — directly in target tissue",
+          "Deep — directly in target tissue",
+          "Deep — directly in trigger point",
+          "Superficial — cutaneous and subcutaneous"
+        ],
+        [
+          "Standardization",
+          "High — precise frequency, intensity, duration control",
+          "Lower — depends more on practitioner technique",
+          "Moderate — depends on clinician skill and style",
+          "High — device-controlled parameters"
+        ],
+        [
+          "Endogenous opioid release",
+          "Often emphasized as one of its key mechanisms",
+          "Likely present, though less precisely parameterized",
+          "Probably less central than local mechanical and neurophysiological effects",
+          "Frequency-dependent and clinically relevant"
+        ],
+        [
+          "Evidence for Myofascial Pain Syndrome",
+          "Low–Moderate (short-term adjunct)",
+          "Low–Moderate (short-term adjunct)",
+          "Short-term benefit; varies by condition",
+          "Mixed / Low certainty (limited by surface depth)"
+        ],
+        [
+          "Tolerance prevention",
+          "Alternating frequencies may reduce adaptation in repeated treatment",
+          "Not typically framed this way",
+          "Not typically framed this way",
+          "Adaptation can occur with repeated use"
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How Electroacupuncture Works",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Opioid EngagementDifferent stimulation frequencies are associated with different endogenous analgesic pathways.",
+        "Spinal ModulationAfferent stimulation may reduce nociceptive transmission at the dorsal horn.",
+        "Descending InhibitionBrainstem pain-modulating systems may be recruited during treatment.",
+        "Local Tissue EffectsNeedle-based electrical stimulation may alter local circulation, tone, and tissue sensitivity."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Frequency SelectionFor chronic myofascial pain, many clinicians start with dense-disperse modes such as 2/100 Hz because they provide a broad stimulation profile. Low-frequency and high-frequency settings can also be useful depending on whether the clinical goal is slower, more diffuse analgesia or faster, more segmental symptom control."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Electroacupuncture combines needle placement with controlled electrical stimulation, giving the clinician a more standardized stimulation dose than manual needle manipulation alone.",
+        "Frequency matters: it influences the dominant analgesic profile, but it does not determine one exact biochemical outcome every time.",
+        "Dense-disperse settings such as 2/100 Hz are commonly used in chronic myofascial pain because they may broaden the analgesic response and reduce adaptation to a single stimulation pattern.",
+        "For myofascial pain syndrome, EA is an optional short-term symptom-modulating adjunct to active exercise, progressive strengthening, and load management, not a standalone passive treatment.",
+        "Some studies suggest EA can perform similarly to lidocaine injection or manual needling in selected patients, but it is not universally superior.",
+        "Cardiac implanted devices and transthoracic current paths remain major safety considerations.",
+        "Treatment is usually delivered as a short course over several weeks, with reassessment based on response rather than a fixed maintenance rule.",
+        "EA sits at an interesting overlap between acupuncture, electrotherapy, and trigger point treatment, which is why it appeals to both traditional and medically oriented practitioners."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Both groups improved over 4 weeks with only minor needle-site spotting; outcomes were not tracked after session 10, so pairing needling with trunk rehabilitation remains key.Randomized clinical trialSource: Pham Bui MM, Pham HM, Le NC, Trinh DTT · Integrative Medicine Research (2026) · 60 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Segmental gating & descending pain inhibition pathways",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Afferent activationTargeted electrical or needle input recruits Aβ and Aδ fibersCalibrated peripheral stimulation engages large-diameter sensory fibers within the painful myotome.Comfortably strong non-painful intensity is typically required for robust gating.",
+        "2Spinal gatingDorsal horn inhibitory interneurons dampen pain transmissionSegmental inhibition reduces nociceptive gain before signals ascend to higher brain centers.Useful when muscles are too irritable for vigorous manual pressure.",
+        "3Descending controlBrainstem centers release endogenous opioids and monoaminesActivation of PAG and RVM pathways modulates widespread hyperalgesia and autonomic tone.Some responders experience short-term relief that opens a window for active rehabilitation.",
+        "4Active carryoverLower pain sensitivity enables graded movement retrainingCombining neuromodulation with exercise helps convert short-term analgesia into lasting disability reduction.Track function and tolerance over weeks rather than single-session pain alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Integrative Medicine Research (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Analgesic Efficacy of Electroacupuncture at Trigger Points in Patients with Chronic Low Back Pain: A Randomized Controlled TrialRandomized trial · Integrative Medicine Research",
+        "2024Dry needling, trigger point electroacupuncture and motor point electroacupuncture for the treatment of myofascial pain syndrome involving the trapezius: a randomised clinical trialRandomized trial · Acupuncture in Medicine",
+        "2026Ultrasound-guided percutaneous electrolysis versus dry needling in patients with chronic low back pain a double-blind randomized clinical trialRandomized trial · Scientific Reports",
+        "2017Acupuncture for Myofascial Pain Syndrome: A Network Meta-Analysis of 33 Randomized Controlled TrialsMeta-analysis · Pain Physician"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/electroacupuncture/"
+}

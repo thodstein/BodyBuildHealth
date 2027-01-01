@@ -1,0 +1,396 @@
+{
+  "id": "breathing-mechanics",
+  "slug": "breathing-mechanics",
+  "title": "Breathing Mechanics & Respiratory Muscles in MPS",
+  "summary": "How breathing pattern, rib cage movement, and respiratory muscle overuse may contribute to cervical, shoulder, and chest myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Breathing Pattern in MPS",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Breathing is one of the few bodily functions that is both automatic and modifiable. In some patients with chronic myofascial pain — especially in the neck, shoulder girdle, upper thorax, or chest wall — breathing pattern appears to be part of the perpetuating picture. A common pattern is upper-chest or accessory-muscle-dominant breathing, in which the scalenes, SCM, and upper chest muscles work harder than they need to during routine breathing."
+    },
+    {
+      "kind": "p",
+      "text": "This can matter mechanically because muscles used repeatedly as breathing assistants may also become overloaded as postural or movement muscles. If the diaphragm and lower rib cage contribute less effectively, accessory muscles may stay busy throughout the day. Over time, this may help explain why some cervico-thoracic trigger points keep recurring unless breathing mechanics are also addressed."
+    },
+    {
+      "kind": "p",
+      "text": "Breathing pattern is not only mechanical. It also interacts with stress physiology, autonomic arousal, pain vigilance, and movement guarding. Some people breathe faster, higher, or more shallowly when in pain or under stress, and that pattern can become habitual. In those cases, breathing retraining may help by reducing unnecessary effort, improving tolerance of breathing sensations, and reducing accessory-muscle load."
+    },
+    {
+      "kind": "p",
+      "text": "Breathing retraining is appealing because it is inexpensive, accessible, and relevant to several common perpetuating factors at once. At the same time, it has limits. Not every patient with myofascial pain has meaningful breathing dysfunction, and not every symptom pattern is primarily respiratory in origin. This page helps you see when breathing deserves attention as part of a broader treatment plan."
+    },
+    {
+      "kind": "p",
+      "text": "An often overlooked perpetuating factor: When neck, chest, shoulder, or upper thoracic symptoms improve temporarily but recur quickly, it may be worth assessing whether breathing pattern, thoracic stiffness, stress-related overbreathing, or accessory-muscle overuse is part of the picture."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DDiaphragmDiaphragm 1 trigger point mappedScalenesScalenes 3 trigger points mappedSternocleidomastoidSternocleidomastoid 3 trigger points mappedIntercostal MusclesIntercostal Muscles 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Breathing retraining is often safe, but some respiratory or chest-related symptoms require medical evaluation before self-directed exercises are emphasized. The following features deserve caution or escalation."
+    },
+    {
+      "kind": "p",
+      "text": "Severe shortness of breath at rest, chest pain, cyanosis, or clear respiratory distressCaution Severity: 5 of 5These require urgent medical assessment rather than breathing retraining. Cardiac, pulmonary, thromboembolic, or other acute causes must be considered."
+    },
+    {
+      "kind": "p",
+      "text": "Marked paradoxical breathing in acute illness or progressive weaknessCaution Severity: 5 of 5This may suggest respiratory muscle fatigue, neuromuscular disease, or another serious medical problem rather than a simple habitual breathing pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Dizziness, tingling, or significant distress during breathing exercisesCaution Severity: 3 of 5These symptoms can occur during early retraining, especially in people sensitive to breathing changes, but they mean the drill is too intense or too fast for the current stage. Reduce intensity and reassess rather than pushing through."
+    },
+    {
+      "kind": "p",
+      "text": "History of panic disorder or severe health anxietyCaution Severity: 3 of 5Breathing-focused work may need to be introduced gradually and, in some cases, coordinated with psychological support. Some patients become more distressed when attention is directed too intensely toward breathing sensations."
+    },
+    {
+      "kind": "p",
+      "text": "Selected casesBreathing pattern mattersIn selected cervico-thoracic myofascial pain cases, changing breathing mechanics can reduce unnecessary accessory-muscle load and support longer-term improvement"
+    },
+    {
+      "kind": "h",
+      "text": "Respiratory Muscles & MPS",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several muscle groups sit at the intersection of breathing mechanics and myofascial pain. Understanding their roles helps explain why a person can have both breathing-pattern dysfunction and persistent trigger point activity in the neck, shoulder girdle, chest wall, or upper back."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalenes (Anterior, Middle, Posterior)Accessory breathing musclesWhen the scalenes are recruited excessively during habitual upper-chest breathing, they may become overloaded and irritable over time. This is one reason they are often discussed in persistent neck, shoulder, and upper chest myofascial pain. Symptoms may extend into the chest, shoulder girdle, arm, or hand, which can overlap with other diagnostic patterns. In some patients, breathing retraining meaningfully reduces the load on these muscles and may reduce recurrence of symptoms.",
+        "Sternocleidomastoid (SCM)Accessory breathing muscle in increased respiratory effortThe SCM is typically recruited more heavily during increased ventilatory effort rather than quiet diaphragmatic breathing. In some people with chronic stress, panic, upper-chest breathing, or persistent respiratory overuse, SCM tenderness and trigger point activity may become clinically relevant. Symptoms may include head, face, jaw, or neck-related discomfort, though these patterns are not specific to SCM alone.",
+        "Pectoralis MinorChest wall/accessory breathing contributorPectoralis minor may contribute to altered chest wall mechanics, especially in people with prolonged rounded-shoulder posture, upper-chest breathing, or sustained desk posture. It is often discussed together with shoulder girdle mechanics because shortening and overactivity in this region may coexist with cervical and thoracic myofascial symptoms. Symptoms can involve the anterior chest, anterior shoulder, axillary region, or arm.",
+        "DiaphragmPrimary breathing muscleThe diaphragm is the principal muscle of quiet breathing. In some patients with pain, stress, thoracic stiffness, abdominal bracing, or dysfunctional breathing patterns, diaphragmatic movement appears reduced and accessory muscles work more than they should. This does not mean the diaphragm is always “inhibited” in a strict pathological sense, but improving diaphragmatic contribution is often a useful goal in breathing retraining. Some clinicians also describe diaphragmatic myofascial pain patterns involving the lower chest, upper abdomen, or mid-thoracic region, though these symptoms require appropriate differential consideration.",
+        "Intercostal MusclesRib cage expansion and chest wall controlIntercostal muscle irritability may contribute to chest wall pain, discomfort on deep inspiration, or pain with rib movement. This can occur after coughing, post-viral illness, chest wall strain, prolonged bracing, or restricted thoracic mobility. Because chest pain has a wide differential diagnosis, intercostal or chest wall myofascial pain should be considered only after more serious causes have been appropriately evaluated when indicated."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diaphragm.avif",
+      "alt": "Ultrasound with the diaphragm as a bright curved line"
+    },
+    {
+      "kind": "p",
+      "text": "The diaphragm on ultrasound: the bright curved line between the liver and the lung. The examination shows how it moves with each breath.Leote et al., J Imaging, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Common Breathing Pattern Themes",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper Chest BreathingAccessory muscles work more than necessary, which may increase load in the neck and upper thorax over time.",
+        "Diaphragm-Led BreathingThe usual target pattern in retraining — quieter lower-rib and abdominal contribution with less unnecessary upper-chest effort.",
+        "Breath HoldingCommon during pain, effort, or stress; may increase chest wall and accessory-muscle tension.",
+        "Paradoxical BreathingMay range from a benign habitual pattern to a sign of more significant respiratory dysfunction depending on context."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Respiratory and accessory breathing muscles can produce symptom patterns that overlap with many other musculoskeletal and non-musculoskeletal conditions. Scalene-related symptoms may extend into the chest, shoulder, arm, or hand. SCM-related symptoms may be experienced in the head, face, or jaw. Pectoralis minor and intercostal symptoms can contribute to chest wall pain and breathing discomfort. None of these patterns are specific enough to stand alone as a diagnosis, which is why context and differential assessment remain important."
+    },
+    {
+      "kind": "p",
+      "text": "One useful clinical clue is that respiratory-muscle-related symptoms sometimes change with breathing depth, rib cage movement, thoracic posture, or breathing pattern. That does not prove a breathing-driven cause, but it can justify looking more carefully at breathing mechanics as part of the assessment."
+    },
+    {
+      "kind": "p",
+      "text": "When breathing relies too heavily on the neck and upper chest, those muscles may eventually become part of the pain problem rather than just part of the breathing pattern."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Scalene ReferralMay involve chest, shoulder, arm, or hand symptoms",
+        "SCM ReferralMay overlap with head, face, jaw, or dizziness-related complaints",
+        "Chest Wall InvolvementIntercostals and pectoral region may influence breathing-related pain"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical clue: If pain changes with breathing depth, thoracic position, or upper-chest effort, breathing mechanics may deserve assessment alongside other contributing factors."
+    },
+    {
+      "kind": "h",
+      "text": "Breathing Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These assessments can help identify whether breathing pattern, breathing rate, chest wall mobility, or breath-hold intolerance might be relevant. They are best used as part of a broader clinical picture rather than as stand-alone tests."
+    },
+    {
+      "kind": "h",
+      "text": "Hi-Lo Hand Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal vs. Chest Breathing Dominance"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePlace one hand on the upper chest and one on the abdomen. In quiet relaxed breathing, the abdomen and lower rib cage usually move more than the upper chest. If the upper chest rises first or disproportionately, this may suggest a more apical or accessory-muscle-dominant breathing pattern. This is a screening observation, not a stand-alone diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Breathing Rate at Rest",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Resting Breaths Per Minute"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCount resting breaths per minute when calm and seated. Many healthy adults breathe roughly 12-20 breaths per minute at rest, though context matters. A persistently fast breathing rate may suggest overbreathing, anxiety, pain-related arousal, or poor efficiency, but it should always be interpreted in context rather than as a diagnosis by itself."
+    },
+    {
+      "kind": "h",
+      "text": "BOLT Score",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Buteyko Oxygen Level Test (Control Pause)"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueAfter a normal exhale, hold the breath and count seconds until the first definite urge to breathe. Some breathing retraining approaches use this as a rough measure of breath-hold tolerance and CO2 sensitivity. It can be useful as a tracking tool within that specific model, but it should not be treated as a universal or validated stand-alone test for myofascial pain."
+    },
+    {
+      "kind": "h",
+      "text": "Thoracic Mobility Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Chest Expansion Observation"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueObserve chest and rib motion during breathing or measure chest expansion if clinically relevant. Reduced thoracic expansion may coexist with stiff thoracic segments, guarded breathing, post-viral chest wall symptoms, or rib-related restriction. In some patients, improving thoracic mobility makes breathing retraining easier and more comfortable."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/spirometer.avif",
+      "alt": "An old spirometer, the device that measures how much air the lungs move."
+    },
+    {
+      "kind": "p",
+      "text": "An old spirometer, the device that measures how much air the lungs move.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Breathing retraining usually works best as a gradual progression rather than a forceful correction. In practice, many patients do better when they first learn an easier pattern, then slowly integrate it into posture, movement, and everyday activities."
+    },
+    {
+      "kind": "h",
+      "text": "Diaphragmatic Breathing Practice",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "For many patients, the most useful starting point is practicing slower, lower-rib and abdominal breathing in a comfortable position. The goal is not perfect technique immediately, but gradually reducing unnecessary accessory-muscle overuse."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Begin supine or semi-reclined with knees bent if that feels easiest",
+        "Inhale gently through the nose, allowing the abdomen and lower rib cage to expand without forcing the chest upward",
+        "Use a slightly longer exhale if comfortable; some patients find this calming and easier to sustain",
+        "Practice briefly but consistently rather than forcing long sessions early on",
+        "Avoid exaggerated “belly pushing” or breath-holding — the aim is quieter, easier breathing rather than performance"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Breathing Rate and CO2 Tolerance Work",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Some patients with overbreathing, anxiety-related breathing dysregulation, or strong accessory-muscle dominance benefit from gradual work on slower breathing and better tolerance of normal respiratory sensations. Buteyko-style strategies are one example of this approach, not the only correct method."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Encourage nasal breathing when practical and comfortable, especially during quiet breathing",
+        "Use brief breath-awareness drills or light pause-based work only if they are well tolerated",
+        "Slowing breathing should feel manageable, not forced or alarming",
+        "Track symptoms such as dizziness, air hunger, or panic rather than pushing for arbitrary numbers",
+        "If a BOLT-style score is used, treat it as a rough internal tracking measure rather than a universal target"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Postural Breathing Integration",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Breathing pattern often interacts with posture, rib cage position, thoracic mobility, and shoulder girdle mechanics. In some patients, retraining works better when breathing practice is paired with posture and movement work rather than treated as an isolated exercise."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Practice easier lower-rib breathing in upright postures, not only lying down",
+        "Use thoracic extension or rib mobility work when stiffness clearly limits comfortable breathing",
+        "Some people respond well to “360-degree” or lateral rib expansion cues rather than only abdominal cues",
+        "If scalenes or pectoralis minor are highly irritable, symptom reduction in those areas may make retraining easier",
+        "Gradually bring breathing awareness into daily activities rather than limiting it to drills only"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Progressive Breathing Training",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Lasting change usually comes from gradual integration rather than a quick correction. Breathing retraining tends to work best when it progresses from simple practice to real-life use over time."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Start with a position that feels easiest and least threatening",
+        "Progress to seated and standing practice when the pattern becomes more comfortable",
+        "Later, integrate breathing during light movement such as walking or easy exercise",
+        "Advance gradually based on tolerance rather than a rigid timeline",
+        "Expect breathing pattern change to take repetition and consistency rather than immediate perfection"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Daily Breathing PracticeStart with a brief daily breathing drill in a position that feels easy and safeAim for quieter, less effortful breathing rather than exaggerated abdominal movementUse a longer exhale only if it feels calming rather than stressfulNotice whether breathing changes during pain flares, computer work, or stressful situationsTreat breathing practice as repetition-based retraining, not as a performance test"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Breathing pattern can be an important perpetuating factor in some cervico-thoracic and chest-wall myofascial pain presentations.",
+        "When accessory muscles such as the scalenes and SCM are recruited excessively during routine breathing, they may become overworked and irritable over time.",
+        "Improving diaphragmatic contribution, rib cage movement, and breathing efficiency may help reduce load on accessory muscles in selected patients.",
+        "Breathing retraining is low-cost and often practical, but it should be treated as one supportive part of care rather than a universal cure.",
+        "Progress is usually better judged by comfort, function, reduced overuse, and easier breathing rather than by rigid numerical targets alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Segmental gating & descending pain inhibition pathways",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Afferent activationTargeted electrical or needle input recruits Aβ and Aδ fibersCalibrated peripheral stimulation engages large-diameter sensory fibers within the painful myotome.Comfortably strong non-painful intensity is typically required for robust gating.",
+        "2Spinal gatingDorsal horn inhibitory interneurons dampen pain transmissionSegmental inhibition reduces nociceptive gain before signals ascend to higher brain centers.Useful when muscles are too irritable for vigorous manual pressure.",
+        "3Descending controlBrainstem centers release endogenous opioids and monoaminesActivation of PAG and RVM pathways modulates widespread hyperalgesia and autonomic tone.Some responders experience short-term relief that opens a window for active rehabilitation.",
+        "4Active carryoverLower pain sensitivity enables graded movement retrainingCombining neuromodulation with exercise helps convert short-term analgesia into lasting disability reduction.Track function and tolerance over weeks rather than single-session pain alone."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Frontiers in Pain Research (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChest wall mobility View steps & dosage",
+        "Play demoOpen book rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026The stress-fascia-pain axis in myofascial pain syndrome: a mechanistic integrative review and conceptual synthesisSystematic review · Frontiers in Pain Research",
+        "2026Comparative effects of static, classical, and sham dry needling on muscle properties and autonomic nervous system activity in cervical myofascial pain syndromeRandomized trial · Complementary Therapies in Medicine",
+        "2026Pelvic Floor Myofascial Dysfunction and Lower Urinary Tract Symptoms: A Mechanism-Based Narrative Review and Proposed Neuro-Musculoskeletal ModelReview · Medicina",
+        "2024Acute self‑myofascial release modulates cardiac autonomic function and hemodynamic parameters at rest and reduces cardiovascular stress reactionRandomized trial · European Journal of Applied Physiology"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/breathing-mechanics/"
+}

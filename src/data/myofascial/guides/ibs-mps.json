@@ -1,0 +1,381 @@
+{
+  "id": "ibs-mps",
+  "slug": "ibs-mps",
+  "title": "IBS & Myofascial Pain — The Viscero-Somatic Connection",
+  "summary": "Shared central sensitization, viscero-somatic reflexes, and the gut-muscle pain cycle — and why it can help to assess and treat both together",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Gut-Muscle Pain Connection",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ibs-mps-overview.jpg",
+      "alt": "IBS & MPS"
+    },
+    {
+      "kind": "p",
+      "text": "IBS & MPS The Viscero-Somatic Connection Overview"
+    },
+    {
+      "kind": "p",
+      "text": "The gut and the abdominal muscle wall share the same pain pathways — a neuroanatomical reality that explains one of the most clinically confusing overlaps in medicine. Visceral afferents from the gut and somatic afferents from the abdominal musculature converge on the same second-order neurons in the dorsal horn of the spinal cord. When the gut is chronically inflamed or sensitized — as in IBS — these shared neurons become hyperexcitable, lowering the threshold for pain arising from the abdominal wall muscles. The result: an IBS patient develops abdominal trigger points not because of direct muscle injury, but because their gut has sensitized their spinal cord."
+    },
+    {
+      "kind": "p",
+      "text": "The gut-brain axis — the bidirectional communication network between the enteric nervous system, the central nervous system, and the immune system — perpetuates myofascial pain in IBS patients. Gut microbiome dysbiosis, which is increasingly recognized in IBS, elevates systemic inflammatory markers that lower pain thresholds throughout the body. Stress activates both the HPA axis (driving cortisol release and muscle tension) and the enteric nervous system (altering gut motility and visceral sensitivity). This creates the stress-gut-muscle triangle: a vicious cycle in which psychological stress worsens IBS symptoms, IBS symptoms worsen central sensitization, and central sensitization amplifies both gut and muscle pain."
+    },
+    {
+      "kind": "p",
+      "text": "One of the most commonly missed diagnoses in IBS is abdominal wall myofascial pain syndrome. Trigger points in the rectus abdominis, internal and external obliques, and iliopsoas can produce pain that is difficult to distinguish from visceral pain — cramping, bloating-like discomfort, and urgency. Clinical experience suggests that a substantial proportion of patients with IBS have clinically significant abdominal wall trigger points, though precise prevalence estimates vary across studies. Many IBS patients who have undergone extensive GI investigations without a structural explanation for their pain may have an abdominal wall MPS component — a condition that often responds well to trigger point release once correctly identified using the simple Carnett's test."
+    },
+    {
+      "kind": "p",
+      "text": "A key shift in IBS-MPS management is recognizing that integrated care — combining gastroenterology medical management, physiotherapy assessment of abdominal-wall tenderness, dietitian-guided dietary care, and psychological support — can address both gut and musculoskeletal contributors together. Dietary management such as a low FODMAP trial can calm IBS gut symptoms (though direct trial proof that diet reduces abdominal-wall trigger points is lacking), targeted physical care addresses abdominal-wall sensitivity, and gut-directed hypnotherapy or CBT addresses shared central pain amplification."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical opportunity: A Carnett's test is warranted in every IBS patient. Because abdominal wall trigger points appear to be common in IBS, many IBS patients carry a treatable somatic component that is rarely assessed in standard gastroenterology care. Identifying and treating abdominal wall MPS in IBS patients — even partially — can meaningfully reduce overall symptom burden and improve quality of life."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DRectus AbdominisRectus Abdominis 4 trigger points mappedExternal ObliquesExternal Obliques 3 trigger points mappedInternal ObliquesInternal Obliques 3 trigger points mappedIliopsoasIliopsoas 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Distinguishing IBS-MPS from Serious GI Disease",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "IBS is a diagnosis of exclusion. Before attributing abdominal pain to the IBS-MPS overlap, organic pathology must be excluded with appropriate clinical judgment. The following presentations require immediate medical evaluation and must not be attributed to IBS or abdominal wall MPS without appropriate investigation."
+    },
+    {
+      "kind": "p",
+      "text": "IBS symptoms + rectal bleeding, unintentional weight loss >5%, fever, or nocturnal diarrhea in patient over 50Urgent Severity: 5 of 5Requires colonoscopy to exclude IBD and colorectal cancer before any MPS treatment is initiated. Do not proceed with abdominal trigger point treatment until organic pathology is excluded."
+    },
+    {
+      "kind": "p",
+      "text": "Abdominal MPS with Carnett's positive → signs of acute abdomen: guarding or rebound tendernessUrgent Severity: 5 of 5Guarding and rebound tenderness indicate peritoneal irritation — surgical emergency. Carnett's test is only appropriate in non-acute presentations. Acute abdomen requires immediate hospital assessment."
+    },
+    {
+      "kind": "p",
+      "text": "New abdominal pain with right iliac fossa tenderness in a patient with known IBS historyUrgent Severity: 5 of 5Appendicitis must be excluded before attributing right iliac fossa pain to trigger points or IBS. History of IBS is not protective against appendicitis. When in doubt, refer urgently."
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic MPS + IBS-like symptoms in a woman of reproductive ageCaution Severity: 3 of 5Endometriosis must be considered — it can produce both visceral pelvic pain and pelvic floor MPS that closely mimic IBS. Gynaecology referral is appropriate before attributing symptoms to the IBS-MPS overlap."
+    },
+    {
+      "kind": "p",
+      "text": "Commonand often missedAbdominal wall trigger points appear to be a common and under-recognized component of IBS symptom burden, identifiable with a simple bedside test"
+    },
+    {
+      "kind": "h",
+      "text": "The Gut-Muscle Connection",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Viscero-Somatic ConvergenceGut and muscle pain signals converge on the same spinal cord neurons, causing cross-sensitization.",
+        "Local Gut SensitizationIntestinal mucosal mast-cell mediators sensitize local gut afferents, increasing visceral input to shared spinal pathways.",
+        "Central SensitizationShared spinal amplification lowers pain thresholds in both the gut and the abdominal muscles simultaneously.",
+        "Stress-Gut-Muscle TrianglePsychological stress worsens IBS, IBS worsens sensitization, and sensitization amplifies muscle pain."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/organ-gymnastics.avif",
+      "alt": "Cartoon organs with little arms and legs exercise along a red path, with the stomach and the intestines in front."
+    },
+    {
+      "kind": "p",
+      "text": "Cartoon organs with little arms and legs exercise along a red path, with the stomach and the intestines in front. The poster advertised a French school of physical culture.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Mechanisms",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Five mechanisms explain the biological link between IBS and myofascial pain syndrome. Understanding them helps justify integrated treatment to patients and guides selection of the correct intervention at each stage of the gut-muscle pain cycle."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ibs-mps-anatomy.jpg",
+      "alt": "Viscero-Somatic Convergence"
+    },
+    {
+      "kind": "p",
+      "text": "Viscero-Somatic Convergence Spinal Cord Dorsal Horn Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "The viscero-somatic cascade",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Viscero-Somatic ConvergenceShared neural pathwaysVisceral afferents from gut and somatic afferents from muscles converge on the same dorsal horn neurons in the spinal cord; sensitization of one system lowers the threshold for the other; explains why IBS pain is referred to the abdominal wall (and vice versa), why abdominal trigger points are so prevalent in IBS patients, and why gut inflammation triggers abdominal wall MPS; the convergence-projection theory applied to gut-muscle pain.",
+        "Central Sensitization as Common GroundThe amplification system shared by bothBoth IBS and MPS are commonly described as central sensitization conditions; IBS patients tend to show heightened visceral pain sensitivity (visceral hypersensitivity) and often heightened somatic pain sensitivity (lower pressure pain thresholds at remote sites); clinical observation suggests that IBS patients with comorbid MPS report higher overall pain intensity and more widespread trigger points; treatments targeting central sensitization can benefit both conditions simultaneously.",
+        "The Gut-Brain-Muscle AxisBidirectional microbiome influenceGut microbiome dysbiosis (common in IBS) elevates systemic inflammation markers → lowers pain thresholds → amplifies MPS; stress activates both HPA axis (cortisol → muscle tension) and enteric nervous system (motility changes → IBS); explaining to patients why IBS flares worsen their muscle pain and vice versa; the stress-gut-muscle triangle.",
+        "Abdominal Wall MPSThe most under-recognized MPS presentationTrigger points in rectus abdominis, obliques, and iliopsoas mimic visceral pain so convincingly that patients undergo extensive GI workups; Carnett's test: pain worsens with abdominal wall tensed → suggests wall origin vs. visceral (visceral pain improves with tension); iliopsoas trigger points and IBS-D (cramping, urgency); specific palpation of abdominal wall in IBS patients; recognizing and treating an abdominal-wall component can meaningfully reduce overall symptom burden in selected patients.",
+        "Mucosal Mast Cells & Spinal ConvergenceVisceral-to-spinal signalingIntestinal mucosal mast-cell mediators (histamine, prostaglandins, tryptase) can sensitize local gut afferents in IBS. Because visceral gut afferents and somatic abdominal-wall afferents converge on shared spinal dorsal-horn neurons (viscerosomatic convergence), heightened gut signaling can lower pain thresholds in the overlying abdominal wall — though whether dietary therapy directly reduces abdominal-wall trigger points has not been established in clinical trials."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The Integrated ApproachIBS-MPS care usually combines gastroenterology care, physiotherapy trigger point release, dietary management (low FODMAP), and psychological support. Ask your gastroenterologist about abdominal wall trigger points and request a Carnett test — this simple bedside assessment identifies the somatic component that standard GI evaluation often misses."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence & Epidemiology",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The epidemiological overlap between IBS and MPS is striking. IBS is one of the most common functional GI disorders, with global prevalence estimates ranging from roughly 4% to 10% depending on diagnostic criteria, and a higher prevalence in women. Studies of IBS cohorts consistently show elevated rates of widespread musculoskeletal pain, fibromyalgia, and trigger point sensitivity — consistent with shared central sensitization. Patients with both IBS and MPS tend to report higher pressure pain sensitivity at remote sites (the hand, the leg) than patients with either condition alone, suggesting additive central nervous system amplification. The economic burden of the IBS-MPS overlap is substantial: these patients tend to have higher healthcare utilization, more missed workdays, and lower quality of life scores than patients with either condition in isolation."
+    },
+    {
+      "kind": "p",
+      "text": "Intestinal mucosal mast-cell mediators (histamine, prostaglandins, and tryptase) can sensitize local gut afferents in IBS. Rather than reaching the abdominal wall via mesenteric blood flow (mesenteric venous blood drains via the portal vein to the liver), heightened visceral gut signaling interacts with abdominal-wall pain processing through spinal viscerosomatic convergence on shared dorsal-horn neurons, which can lower pain thresholds in the overlying abdominal wall. While calming IBS symptoms with approaches such as a guided low FODMAP diet can improve overall abdominal comfort, whether dietary therapy directly reduces abdominal-wall trigger points has not been established in clinical trials."
+    },
+    {
+      "kind": "p",
+      "text": "The gut does not hurt in isolation — it sensitizes the entire abdominal wall. Treating IBS without assessing abdominal trigger points is leaving the most common somatic component of the condition untreated."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence base",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CommonIBS is one of the most prevalent functional GI disorders worldwide, with estimates varying by diagnostic criteria",
+        "CommonAbdominal wall trigger points are frequently identified in IBS patients on clinical examination",
+        "SharedCentral sensitization — the common amplifier underlying both IBS and MPS"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical evidence: IBS patients with comorbid MPS score significantly higher on global pain intensity scales and have lower pressure pain thresholds at remote sites (the forearm, the leg) than IBS patients without MPS. This widespread hyperalgesia is the fingerprint of central sensitization — not of peripheral tissue damage — and it is why treatments targeting the central nervous system (gut-directed hypnotherapy, low-dose tricyclics) benefit both conditions simultaneously."
+    },
+    {
+      "kind": "h",
+      "text": "Assessment Tools",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These four assessment tools allow systematic evaluation of the IBS-MPS overlap. Carnett's test is the essential starting point in every patient. The IBS-SSS provides objective severity tracking. The FODMAP response assessment shows whether gut symptoms and abdominal wall pain change with the diet. And psychological screening identifies the subgroup requiring integrated gastroenterology-psychology-physiotherapy care."
+    },
+    {
+      "kind": "h",
+      "text": "Carnett's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Distinguishing Abdominal Wall from Visceral Pain"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueIdentify tender point on abdomen, have patient tense abdomen (raise head/legs), retest tenderness. Carnett's positive (pain worsens): abdominal wall origin (MPS, hernia, nerve entrapment). Carnett's negative (pain improves): visceral origin. The test has been described as a useful clinical sign for distinguishing abdominal wall pain from visceral pain. Use in every IBS patient with focal abdominal tenderness.Positive SignFindings that change the differential or treatment plan."
+    },
+    {
+      "kind": "h",
+      "text": "IBS Symptom Severity Scale",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "IBS-SSS — Correlating Gut with Muscle Symptoms"
+    },
+    {
+      "kind": "p",
+      "text": "Technique5 questions: abdominal pain severity, days with pain, bowel habit satisfaction, life interference, abdominal bloating. Score 0-500; severe: >300. Correlating monthly IBS-SSS with trigger point PPT measurements shows strong inverse correlation. Use alongside body map for tracking visceral-somatic interaction.Positive SignFindings that change the differential or treatment plan."
+    },
+    {
+      "kind": "h",
+      "text": "Low FODMAP Diet Response Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Food-Triggered MPS Flare Identification"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueFood diary linking IBS symptoms to MPS flare timing. FODMAP trigger foods and abdominal MPS timing correlation. 6-week elimination followed by systematic reintroduction. Measuring abdominal trigger point reactivity before vs. during low FODMAP. Shows whether bowel symptoms and abdominal wall pain change with the diet. Dietitian referral for proper implementation.Positive SignFindings that change the differential or treatment plan."
+    },
+    {
+      "kind": "h",
+      "text": "Psychological Comorbidity Screen",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anxiety and Depression in IBS-MPS Overlap"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquePHQ-9 + GAD-7 standard tools. IBS + MPS + anxiety/depression = highest complexity group; this triad requires integrated gastroenterology + pain + psychology approach. Identifying the predominant driver for treatment priority. Measuring quality of life with IBS-QoL alongside MPS disability.Positive SignFindings that change the differential or treatment plan."
+    },
+    {
+      "kind": "h",
+      "text": "Integrated Treatment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Integrated treatment of IBS and MPS follows a logical sequence that addresses gut sensitization, local trigger point burden, central amplification, and medical management simultaneously. No single intervention addresses all four components — combined treatment is a reasonable approach for this overlap condition."
+    },
+    {
+      "kind": "h",
+      "text": "Integrated Diet and Trigger Point Protocol",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Combining low FODMAP diet with concurrent abdominal wall MPS assessment and treatment — a combined approach that aims to address both gut sensitization and trigger point burden at the same time."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "6-week low FODMAP diet to see whether gut symptoms settle",
+        "Concurrent abdominal wall MPS assessment: Carnett's test and systematic palpation",
+        "Abdominal trigger point release after first 3 weeks of diet (as gut sensitization reduces, abdominal wall becomes accessible)",
+        "Reintroduce foods while monitoring abdominal trigger point reactivity to identify culprit foods",
+        "The combined approach: calming the gut and releasing trigger points may work better together than either alone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Abdominal MPS-Specific Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Specialized manual therapy addressing the abdominal wall trigger points that perpetuate and are perpetuated by IBS — techniques requiring specific training and patient positioning."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diaphragm release at the viscero-somatic junction",
+        "Iliopsoas trigger point release via abdominal approach",
+        "Rectus abdominis trigger point technique (Carnett's-guided)",
+        "Internal oblique and transverse abdominis release",
+        "Visceral manipulation by trained practitioner (specialized training required — not standard physiotherapy)",
+        "Abdominal self-massage protocol for home use between treatments"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Brain-Gut-Muscle Psychological Intervention",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Psychological interventions targeting the shared central sensitization underlying both IBS and MPS — gut-directed hypnotherapy has good support in IBS, though evidence for the overlap itself is limited."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gut-directed hypnotherapy (Manchester protocol) — best evidence for IBS, also reduces overall pain sensitivity",
+        "CBT for IBS-pain overlap — addressing catastrophizing about both gut and somatic symptoms",
+        "Mindfulness-based stress reduction: simultaneous effects on gut motility and MPS central sensitization",
+        "Digital therapeutics for gut-brain axis: Mahana and Nerva apps for between-session support",
+        "How to find gut-directed hypnotherapy practitioners — specialist referral pathways"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Medical Management Integration",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Coordinating gastroenterology medical management with MPS physiotherapy — several IBS medications have dual benefit for the gut-muscle pain overlap."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Low-dose amitriptyline 10-25mg at night addresses both IBS and MPS simultaneously — dual mechanism",
+        "Mirtazapine for IBS-D with comorbid MPS — particularly useful with poor sleep and appetite",
+        "Rifaximin (for SIBO if present) and mebeverine for gut spasm — reducing visceral afferent bombardment",
+        "Avoiding opioids which worsen gut motility and paradoxically increase central sensitization",
+        "Gastroenterology partnership: coordinating medical IBS treatment with physiotherapy trigger point management"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/raised-hands-1513.avif",
+      "alt": "Sitting with crossed legs, a man lifts his joined hands above his head."
+    },
+    {
+      "kind": "p",
+      "text": "Sitting with crossed legs, a man lifts his joined hands above his head. The Chinese book of exercises gave this movement for a weak and swollen belly.1513. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "IBS and MPS share central sensitization as a common biological mechanism — treating one condition improves the other through shared neural pathways.",
+        "Carnett's test is the key clinical tool to identify abdominal wall MPS in IBS patients — it is quick, reliable, and should be performed in every IBS patient with focal abdominal tenderness.",
+        "A dietitian-guided low FODMAP diet can ease IBS gut symptoms in responsive patients; whether dietary therapy directly reduces abdominal-wall trigger points has not been established in clinical trials, so it complements rather than replaces musculoskeletal care.",
+        "Assessing and treating both conditions together may work better than addressing each in isolation — integrated gastroenterology-physiotherapy care is a reasonable model.",
+        "Gut-directed hypnotherapy has some of the strongest evidence among psychological treatments for IBS; whether it also eases the muscle side of the IBS-MPS overlap is less clear."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Physiological correlates and predictors of vasovagal responses following dry needling in myofascial pain syndrome: a controlled observational studyClinical study · Therapeutic Advances in Musculoskeletal Disease",
+        "2026A review of the synergistic mechanisms of Yijinjing, meridian sinew therapy, dry needling, and Fascial Manipulation in chronic cervical myofascial pain based on the fascia–meridian sinew continuumReview · Frontiers in Medicine",
+        "2024Acute self‑myofascial release modulates cardiac autonomic function and hemodynamic parameters at rest and reduces cardiovascular stress reactionRandomized trial · European Journal of Applied Physiology",
+        "2023Effect of Transcutaneous Electrical Nerve Stimulation on Pain-related Quantitative Sensory Tests in Chronic Musculoskeletal Pain and Acute Experimental Pain: Systematic Review and Meta-analysisSystematic review · The Journal of Pain"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ibs-mps/"
+}

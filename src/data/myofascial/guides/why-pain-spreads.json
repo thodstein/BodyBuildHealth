@@ -1,0 +1,401 @@
+{
+  "id": "why-pain-spreads",
+  "slug": "why-pain-spreads",
+  "title": "Why Does My Pain Spread?",
+  "summary": "Understanding referred pain — why symptoms are sometimes felt away from their source, and why pressure on one area can reproduce pain somewhere else.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Basic Idea Behind “Spreading” Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/pain-spreads-overview.jpg",
+      "alt": "Why Pain Spreads"
+    },
+    {
+      "kind": "p",
+      "text": "Why Pain Spreads Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Most people assume that where pain is felt is where the problem must be. Often that is true. But muscle pain does not always follow that rule."
+    },
+    {
+      "kind": "p",
+      "text": "Referred pain is a real clinical phenomenon, but it should be used as a clue — not as automatic proof of one diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "A trigger point in the neck may contribute to a headache. A trigger point in the shoulder blade region may create pain in the arm. A trigger point in the hip may send pain down toward the leg. This pattern is commonly called referred pain."
+    },
+    {
+      "kind": "p",
+      "text": "Referred pain means the pain you feel is real, but the structure producing that pain may be somewhere else. That is one reason pain patterns can feel confusing or misleading at first."
+    },
+    {
+      "kind": "p",
+      "text": "A useful analogy Think of it like a problem in one part of a system creating symptoms in another. The symptom location matters, but it does not always identify the original source by itself."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DInfraspinatusInfraspinatus 3 trigger points mappedGluteus MinimusGluteus Minimus 5 trigger points mappedSternocleidomastoidSternocleidomastoid 3 trigger points mappedScalenesScalenes 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "How Referred Pain Works",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "ConvergenceClinical principlePain can be mislocalized because sensory input from different body regions converges in overlapping pathways"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/how-referred-pain-works-mechanism-diagram.jpg",
+      "alt": "How Referred Pain Works"
+    },
+    {
+      "kind": "p",
+      "text": "How Referred Pain Works Mechanism Diagram"
+    },
+    {
+      "kind": "h",
+      "text": "The Signal Can Be Mislocalized",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "One widely used explanation is convergence: sensory input from different tissues may share overlapping spinal pathways. When that happens, the brain may interpret the pain as coming from a location different from the original source. convergence. That does not mean the pain is imagined — it means the nervous system does not always map it perfectly."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Trigger Point(possible source)",
+        "Spinal Cord(shared pathways)",
+        "Brain(possible mislocalization)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Different regions may feed into overlapping pathways, which helps explain why pain can sometimes be felt away from its source."
+    },
+    {
+      "kind": "h",
+      "text": "Common Referred Pain Surprises",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These are examples of patterns that can be clinically confusing, especially when the painful area is not the source."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Headache from the neck or shoulder regionA trigger point in the upper shoulder–neck region may reproduce a familiar temple or eye-area ache in some patients.Upper TrapeziusTemple / behind the eyeCan be mistaken for: Tension headache",
+        "Tooth pain without clear dental diseaseJaw-muscle trigger points can sometimes create deep toothache-like referral even when the teeth themselves are not the main source.Masseter / TemporalisUpper or lower teethCan be mistaken for: Dental issue",
+        "Arm symptoms from the chest or shoulder girdleSome chest-wall and shoulder-girdle muscles may contribute to symptoms that seem to travel into the arm, especially in posture-driven or thoracic-outlet-like presentations.Pectoralis MinorArm tingling or heavinessCan be mistaken for: Distal nerve entrapment",
+        "Sciatica-like pain without a disc explanationCertain hip muscles can create referral down the leg that overlaps with sciatica-like symptoms, though proper neurological and spinal assessment is still important.Gluteus MinimusPain down the legCan be mistaken for: Disc herniation",
+        "Chest pain that feels alarmingChest-wall muscles can create pain patterns that feel serious and frightening. Chest pain should always be medically assessed first before being assumed to be musculoskeletal.Pectoralis MajorChest and sometimes arm painCan be mistaken for: Cardiac event"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/nerves-1763.avif",
+      "alt": "Nerves branch out from the brain and spine to the arms, legs and trunk in two engraved figures."
+    },
+    {
+      "kind": "p",
+      "text": "Nerves branch out from the brain and spine to the arms, legs and trunk in two engraved figures. Signals from different places meet on their way to the brain.Thomas Jefferys, 1763–64. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "What Clinicians Mean by the “Jump Sign”",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "When a clinician presses an active trigger point, patients sometimes flinch or react reflexively. This is often called the jump sign. the jump sign."
+    },
+    {
+      "kind": "p",
+      "text": "By itself, this is not a diagnosis. What makes the exam more useful is when pressure reproduces the patient’s familiar pain pattern in a recognizable way — especially when that pattern matches the history."
+    },
+    {
+      "kind": "p",
+      "text": "In other words, the value is not that pressing a spot hurts. The value is that pressing a specific spot may recreate the pain the patient actually knows well."
+    },
+    {
+      "kind": "p",
+      "text": "Why this matters If a clinician presses a specific muscle point and it reliably reproduces your familiar pain pattern, that is a useful clue that the muscle may be clinically relevant. It is still one clue among several — not proof by itself."
+    },
+    {
+      "kind": "h",
+      "text": "How Far Can Pain Travel?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The distance of referred pain varies by muscle and by person. Some muscles refer only nearby, while others can send pain surprisingly far from the source region."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Head musclesUsually stays within the head or faceShortTemporalis may refer to the temple or teeth",
+        "Neck musclesHead, face, or armMediumSCM may refer to the forehead, eye, ear, or face",
+        "Shoulder musclesArm or upper chestLongInfraspinatus may refer into the shoulder and arm",
+        "Back musclesSometimes wraps around the trunkMediumThoracic muscles may refer around the ribs or chest wall",
+        "Hip musclesCan extend down the legVery LongGluteal referral may spread well below the hip"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Practical point: Long referral patterns are one reason some muscular pain states can look like nerve or spinal problems — but that is also why proper differential diagnosis matters."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/colored-muscles-1808.avif",
+      "alt": "Blue, yellow, pink and green mark the muscles of a body seen from behind."
+    },
+    {
+      "kind": "p",
+      "text": "Blue, yellow, pink and green mark the muscles of a body seen from behind. Each number leads to a name in the lists below, from the head to the heel.Henry Mutlow, 1808. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Satellite Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A commonly used clinical idea is that one active trigger point may increase strain or sensitivity in a nearby region, and over time other painful spots may develop there too. These are often called satellite trigger points."
+    },
+    {
+      "kind": "p",
+      "text": "This concept helps explain why pain sometimes seems to spread or become more complex over time. It should be treated as a useful clinical model rather than a perfectly measurable chain reaction in every patient."
+    },
+    {
+      "kind": "h",
+      "text": "How a pattern can spread",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1PrimaryTrigger Point",
+        "2ReferredPain Zone",
+        "3SatelliteTrigger Point",
+        "4New ReferredPain Zone"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Pain can become more complicated over time when secondary painful areas develop around an original pattern."
+    },
+    {
+      "kind": "p",
+      "text": "Why this matters: If your pain has gradually spread to other areas, it may reflect a broader chain of compensation or sensitization rather than a completely unrelated new problem each time."
+    },
+    {
+      "kind": "h",
+      "text": "Why the Source Is Sometimes Hard to Find",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Muscle-based referred pain can be difficult to identify because routine imaging is usually aimed at structural problems such as fractures, disc pathology, arthritis, or major tendon injury — not at trigger points themselves."
+    },
+    {
+      "kind": "p",
+      "text": "That does not mean the pain is invisible in a philosophical sense. It means that the most useful diagnostic tools are often history, palpation, movement testing, and pattern recognition rather than routine scans alone."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pattern-BasedDiagnosis is often clinical",
+        "Often OverlappingWith better-known diagnoses",
+        "Usually Not on MRITrigger points are not a scan finding"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "What to do if this sounds familiar If your pain pattern is confusing, changes location, or does not match what imaging seems to show, it may be worth asking whether referred muscular pain is part of the picture — while still keeping the broader differential open."
+    },
+    {
+      "kind": "h",
+      "text": "What To Do About It",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding referred pain is useful because it changes how you think about the source of symptoms. It should lead to better assessment — not to jumping to conclusions. Chest pain, a sudden severe headache or weakness that keeps getting worse needs emergency care, not a search for trigger points."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Map the painNotice where the pain is felt, when it spreads, and whether certain movements or pressures seem to reproduce it.",
+        "2Think beyond the painful spotUse our Pain Locator tool to explore which muscles or regions are commonly associated with the area where you feel pain.",
+        "3Get a proper assessmentA skilled clinician can look for whether pressing a specific structure reproduces your familiar pattern. Learn more about the diagnostic process.",
+        "4Use the pattern to guide treatmentOnce the likely source becomes clearer, treatment can focus more accurately on the muscle, movement pattern, or system involved. Explore our resources and body map."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Keep Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Pain Locator",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Click where it hurts and explore which muscles may be relevant to that region."
+    },
+    {
+      "kind": "h",
+      "text": "Trigger Points 101",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A beginner guide to what trigger points are and how they are thought to work."
+    },
+    {
+      "kind": "h",
+      "text": "Diagnostic Challenge",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Why myofascial pain can be difficult to identify and what a better evaluation looks like."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A guided tool to help organize whether trigger points may be contributing to your pain."
+    },
+    {
+      "kind": "h",
+      "text": "At-Home Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Evidence-aware self-care ideas you can discuss or try as part of a broader plan."
+    },
+    {
+      "kind": "h",
+      "text": "Why Pain May Spread",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Convergent PathwaysDifferent body regions may share overlapping sensory pathways, which can blur localization.",
+        "Central SensitizationLong-standing pain may amplify the way the nervous system processes input, making the pattern feel broader or more intense.",
+        "Satellite Trigger PointsSecondary painful spots may develop over time in regions stressed by the original pattern.",
+        "Fascial and Movement LinksMechanical connections and compensation patterns may help explain why pain spreads beyond one small area."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical TakeawayThe most useful question is not “Where does it hurt?” but also “What reliably reproduces it?” Pain location is important, but in referred pain patterns it is often only part of the story."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Orthopaedic & Sports Physical Therapy (2013)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2013Effectiveness of Dry Needling for Upper-Quarter Myofascial Pain: A Systematic Review and Meta-analysisMeta-analysis · Journal of Orthopaedic & Sports Physical Therapy",
+        "2026Pain Unraveled: Kinesio Taping as a Novel Approach to Myofascial Pain ManagementReview · Current Pain and Headache Reports",
+        "2022Efficacy of extracorporeal shock waves in the treatment of myofascial pain syndrome: a systematic review and meta-analysis of controlled clinical studiesMeta-analysis · Annals of Translational Medicine",
+        "2020The effect of focused extracorporeal shock wave therapy on myofascial pain syndrome of trapezius: A systematic review and meta-analysisSystematic review · Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/why-pain-spreads/"
+}

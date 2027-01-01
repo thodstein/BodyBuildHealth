@@ -1,0 +1,452 @@
+{
+  "id": "tecar-therapy",
+  "slug": "tecar-therapy",
+  "title": "TECAR Therapy (Capacitive and Resistive Electric Transfer)",
+  "summary": "A radiofrequency modality studied for symptom relief in myofascial pain and rehabilitation",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is TECAR Therapy?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tecar-therapy-overview.jpg",
+      "alt": "TECAR Therapy"
+    },
+    {
+      "kind": "p",
+      "text": "TECAR Therapy Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "TECAR (Transfer of Capacitive and Resistive Energy) is a non-invasive modality that passes radiofrequency current through tissue. It is used in rehabilitation with the aim of easing pain or stiffness. Depending on the settings and application, it can produce warmth within the treated region."
+    },
+    {
+      "kind": "p",
+      "text": "An active electrode contacts the skin through a conductive medium, with a return electrode completing the circuit in monopolar systems. Capacitive electrodes have an insulating layer; resistive electrodes do not. The resulting current and temperature distribution depend on the equipment, electrode placement, and anatomy."
+    },
+    {
+      "kind": "p",
+      "text": "A change in tissue temperature is a physiological effect; improvement in pain and daily function is the clinical outcome to assess."
+    },
+    {
+      "kind": "p",
+      "text": "For myofascial pain syndrome (MPS), small trials have examined TECAR alone or alongside other care. Some report symptom improvement, but results are not consistent across comparisons. The evidence does not establish that TECAR directly repairs or eliminates a trigger point."
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: TECAR can change tissue temperature and local circulation. A useful clinical response must be assessed separately, through pain, movement, and the activities that matter to the patient."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedSupraspinatusSupraspinatus 3 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Side Effects",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications and Device Restrictions",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Electronic ImplantsCaution Severity: 5 of 5Pacemakers, implanted defibrillators, and other implanted electronic devices are contraindications in TECAR equipment instructions. Do not proceed on the basis of a general clearance; the specific device restrictions must be followed."
+    },
+    {
+      "kind": "p",
+      "text": "Known or Suspected Malignancy in the Treatment AreaCaution Severity: 5 of 5Do not apply TECAR over a known or suspected active malignancy. Follow any broader cancer-related contraindications in the equipment instructions; this is a treatment restriction, not evidence that TECAR causes cancer spread."
+    },
+    {
+      "kind": "p",
+      "text": "PregnancyCaution Severity: 5 of 5TECAR should not be offered routinely during pregnancy. Equipment instructions may contraindicate pregnancy as a whole; avoiding the abdomen alone does not establish that another treatment site is safe."
+    },
+    {
+      "kind": "p",
+      "text": "Metal Implants: Device-Specific RestrictionsCaution Severity: 5 of 5Some devices permit treatment in people with certain non-electronic metal implants, while other instructions contraindicate metal in the treatment region. Identify the implant and consult the exact equipment instructions before treatment; there is no universal TECAR rule for all metal implants."
+    },
+    {
+      "kind": "h",
+      "text": "Other Reasons to Defer or Check Treatment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Acute Highly Inflamed TissueCaution Severity: 3 of 5Recent injury, marked swelling, or active inflammation needs assessment before heat is applied. The condition and equipment instructions determine whether treatment should be deferred; a low-power setting is not automatic permission to treat."
+    },
+    {
+      "kind": "p",
+      "text": "Known or Suspected Active ThrombosisCaution Severity: 3 of 5Do not apply TECAR over an area with known or suspected active thrombosis or thrombophlebitis. Suspected clotting requires medical evaluation before local treatment; it is not a condition to manage by reducing power."
+    },
+    {
+      "kind": "p",
+      "text": "Impaired Thermal SensationCaution Severity: 3 of 5Reduced temperature sensation or an inability to report discomfort can prevent detection of excessive heating. Follow the device contraindications and reassess suitability. Lower power or skin-temperature monitoring alone does not establish safety in deeper tissues."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Monitoring Required"
+    },
+    {
+      "kind": "p",
+      "text": "Small clinical studies cannot reliably establish how often adverse effects occur. Follow the equipment instructions, assess contraindications, and report new pain, excessive heat, or skin changes. Burns are a recognized hazard of inappropriate energy delivery."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Temporary Skin Warmth and RednessWarmth and skin redness can occur during or after a thermal application. They do not measure effectiveness. Painful, persistent, or worsening redness should be assessed.",
+        "Mild Post-Treatment SorenessIf soreness or pain increases after a session, tell the clinician before further treatment. It should not be interpreted as a necessary healing response or a reason to increase intensity.",
+        "Unexpected Symptoms During TreatmentTell the clinician about dizziness, feeling unwell, or any unexpected sensation so treatment can be stopped and the cause assessed. Available small trials do not provide reliable incidence estimates for such events.",
+        "Excessive Heating and BurnsExcessive energy delivery, poor electrode contact, or inappropriate application can cause burns. Prompt feedback and correct technique matter, but comfortable skin warmth does not guarantee a safe temperature in all tissues."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Adjunctive RoleStudied alongside other careSome studies report added benefit, while others do not; treatment decisions should consider the diagnosis and the patient’s measured response"
+    },
+    {
+      "kind": "h",
+      "text": "Capacitive vs Resistive Modes",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Capacitive Mode (CET)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Insulated electrode — changes electrical coupling and the distribution of current through tissue"
+    },
+    {
+      "kind": "p",
+      "text": "DepthDepends on the device, settings, anatomy, and electrode placementCurrent pathSoft tissues within the current path; the mode does not isolate one tissue type"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The electrode has an insulating coating; a return electrode completes the circuit in monopolar systems",
+        "Heat distribution depends on electrode contact, power, tissue properties, and the current path",
+        "A warming sensation does not reveal how deeply tissue has heated",
+        "CET may be used alone or with RET according to the device instructions; neither sequence is universally required",
+        "Clinical benefit should be judged by pain and function, not by the amount of warmth produced"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Application: A capacitive application selected for the treatment region and the device protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Resistive Mode (RET)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Uninsulated electrode — provides a different electrical coupling from the capacitive electrode"
+    },
+    {
+      "kind": "p",
+      "text": "DepthNo fixed depth or guaranteed depth advantage over capacitive modeCurrent pathTissues within the current path, influenced by anatomy and electrical properties"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The active electrode lacks the insulating coating used in capacitive mode",
+        "Electrode placement and device settings affect where current flows and heat develops",
+        "Laboratory differences between modes do not establish selective treatment of fascia, tendons, or trigger points",
+        "A deep or firm-feeling painful area does not by itself establish an indication for RET",
+        "RET has not been shown to reverse trigger-point fibrosis or to outperform CET across conditions"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Application: A resistive application selected for the treatment region and the device protocol"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The best-established experimental effects are changes in temperature and local perfusion. Proposed explanations for pain relief require separate clinical testing. These findings do not demonstrate removal of trigger points, scar adhesions, or fibrosis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep Tissue HeatingRadiofrequency current passing through tissue can generate heat. The temperature change varies with the equipment, power, application time, electrode arrangement, and tissue properties; low-power applications may produce little perceptible warmth.",
+        "Circulatory ChangeSmall experiments in healthy volunteers have measured changes in local skin perfusion and, with some protocols, intramuscular blood flow. These findings describe a physiological response; they do not demonstrate repair of injured tissue or lasting pain relief.",
+        "Symptom Relief as a Treatment GoalClinicians may use TECAR with the aim of easing pain or stiffness. Changes in symptoms need to be assessed directly: a warm or relaxed feeling does not establish that a trigger point has been eliminated or that tissue structure has changed.",
+        "Adjunctive Support for RehabilitationTECAR has been studied alongside exercise, medication, and manual therapy. Some trials report an added benefit, while others do not. Whether it helps a patient participate in rehabilitation should be checked against their movement and activity goals."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sand-baths.avif",
+      "alt": "Four people lie in warm sand baths in front of a round red temple with a fountain."
+    },
+    {
+      "kind": "p",
+      "text": "Four people lie in warm sand baths in front of a round red temple with a fountain. The German poster advertised the spa of Bad Köstritz for gout, rheumatism and nerve pain.Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "How TECAR May Help",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep HeatingRadiofrequency current can generate heat; its distribution depends on settings, contact, and anatomy.",
+        "Symptom AssessmentPain and movement should be reassessed directly; perceived warmth alone does not show clinical benefit.",
+        "Circulation ShiftLocal blood-flow changes have been measured in small healthy-volunteer experiments.",
+        "Adjunctive SupportTECAR has been studied with other treatments, with inconsistent added benefits."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Parameters",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Operating FrequencyDevice-dependent radiofrequency rangePublished trials use different radiofrequency systems; 448 kHz is one studied frequency, not a definition of all TECAR devices. The operator should use the settings and accessories specified for the particular equipment.",
+        "Power OutputClinician-adjustedPower is selected within the device instructions, taking account of the treatment region, electrode contact, and the patient’s ability to report sensation. Displayed settings are not interchangeable between machines, and perceived warmth alone does not establish a safe dose.",
+        "Treatment DurationVaries by device and study protocolResearch protocols differ in application time and in whether one or both modes are used. There is no established session duration for myofascial pain; the chosen duration should be documented along with settings, response, and any discomfort.",
+        "Number of SessionsVariableThere is no validated standard course for myofascial pain. Agree on a short trial and a review point, using a specific outcome such as pain during movement or ability to perform a daily task to decide whether further sessions are worthwhile.",
+        "Session FrequencyProtocol-dependentStudies have used different schedules. Being a thermal modality does not establish a safe or effective treatment frequency. The schedule should follow the equipment instructions and account for the condition, response to earlier sessions, and other care.",
+        "Electrode SizeRegion-dependentElectrode size affects the contact area and current distribution. Selection depends on anatomy, the return-electrode arrangement, and the permitted accessories for the device; a smaller applicator does not prove more precise trigger-point treatment.",
+        "Thermal FeedbackPatient feedback plus technical checksDuring thermal application, tell the clinician promptly about excessive heat, burning, sharp pain, or new discomfort. They must also check contact and technique. Reduced thermal sensation can make feedback unreliable and requires review of the device restrictions."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Small Trials, Mixed Findings"
+    },
+    {
+      "kind": "p",
+      "text": "Different diagnoses and treatment protocols"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Clijsen et al. (2020) [1]A randomized crossover pilot in 10 healthy volunteers compared capacitive, resistive, and placebo applications. Both active modes affected skin perfusion; resistive mode also changed intramuscular blood flow and skin temperature versus placebo. These physiological measurements do not establish pain relief or tissue healing.",
+        "Taheri et al. (2023) [2]In 50 patients with upper-trapezius myofascial pain syndrome, adding TECAR to stretching and medication improved pain and neck-disability outcomes compared with the same care alone; shoulder disability did not differ significantly. Six sessions were given over three weeks, with one-month follow-up. There was no sham-TECAR group.",
+        "Yeste-Fabregat et al. (2021) [3]A pilot study of 32 professional basketball players with gastrocnemius myofascial pain compared TECAR with a switched-off device. Skin temperature increased, but pressure-pain assessment and ankle mobility did not differ significantly between groups at 15 and 30 minutes. Heating did not translate into a measurable clinical advantage in this protocol.",
+        "Zhao et al. (2025) [4]A three-arm randomized trial in 67 people with chronic nonspecific low-back pain compared myofascial release, resistive TECAR, and their combination. After four weeks of treatment and six-week follow-up, the combination did not add significant pain or disability benefit. An isolated pressure-pain threshold finding favored combination treatment.",
+        "Kumaran & Watson (2019) [5]A 45-patient knee-osteoarthritis trial compared active TECAR plus standard care, sham plus standard care, and standard care alone. Some short-term pain outcomes favored active treatment; function did not differ from sham, and no outcome differed at three-month follow-up. These results cannot be assumed to apply to myofascial pain.",
+        "Radinmehr et al. (2026) [6]A randomized trial in 44 people with active upper-trapezius trigger points compared physiotherapy with and without TECAR. Adding TECAR produced greater post-treatment improvements in pain, neck disability, and lateral neck flexion. This small study provides a favorable result for that setting; longer-term benefit remains uncertain."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep HeatingMeasured temperature changes vary with protocol and tissue",
+        "CirculationSmall healthy-volunteer studies report local perfusion changes",
+        "Pain ReductionSome studies suggest short-term symptom improvement in selected patients"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "The Treatment Session",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Assessment & PlanningThe clinician reviews the pain history, movement limitations, skin condition, sensation, implants, and other contraindications. A useful starting point is a measurable goal, such as turning the neck or walking with less pain.",
+        "2Skin Preparation & CouplingThe clinician inspects the skin, applies the specified conductive medium, and positions the active and return electrodes according to the device instructions. You should know what sensations to report and how to ask for the treatment to stop.",
+        "3Initial ApplicationApplication begins with settings selected for the region and protocol, while checking contact and tolerance. Starting with capacitive mode is not a universal requirement; any change of mode should have a documented reason.",
+        "4Focused ApplicationThe clinician treats the selected area with the movement technique specified for the equipment and checks for excessive heat or discomfort. The most tender point does not automatically require higher power or a stationary electrode.",
+        "5Integration With Manual TherapyIf manual therapy is part of the plan, it may be delivered separately or with a compatible application technique. Adding TECAR has not consistently improved outcomes, so pressure and treatment duration should follow tolerance and the clinical goal.",
+        "6Post-Treatment Movement or ExerciseThe clinician may reassess the chosen movement and continue the planned exercises. Any change in pain or function, including a flare afterward, helps guide the next visit; warmth alone is not evidence that the treatment has worked."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When Might TECAR Be Considered?",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Chronic Myofascial Pain With Significant StiffnessA patient with persistent stiffness may discuss a time-limited trial after assessment. Stiffness alone does not identify fibrosis or predict response; agree on an activity or movement to reassess.",
+        "Needle-Averse PatientsTECAR does not puncture the skin. A preference to avoid needles can inform a discussion of treatment options, but it does not establish equivalent benefit to a needling procedure or mean that either procedure is needed.",
+        "Sports Injuries With Secondary Myofascial PainTreatment should be based on the injury and rehabilitation goals. TECAR use in sports does not establish faster tissue healing or readiness to return to training; those decisions require clinical and functional assessment.",
+        "Neck and Low Back Myofascial PresentationsSmall trials have studied upper-trapezius myofascial pain and nonspecific neck or low-back pain. These are different populations, and benefit in one should not be assumed for every painful neck or back presentation.",
+        "Questions About Postoperative or Scar-Related StiffnessPostoperative use requires review of the operation, wound healing, implants, and device restrictions. The studies summarized here do not establish that TECAR removes scar adhesions or remodels postoperative fibrosis.",
+        "Patients Already in a Structured Rehab PlanIf TECAR is added to an existing rehabilitation program, its purpose and review point should be clear. Continue to assess daily function and progress with the active components of the plan."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "AdjunctiveA role under studyPossible symptom relief in selected settings should be weighed against mixed trial results and uncertainty about lasting benefit."
+    },
+    {
+      "kind": "h",
+      "text": "TECAR vs Other Treatments",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Comparison",
+        "How the Modalities Differ",
+        "Practical Consideration"
+      ],
+      "rows": [
+        [
+          "vs TENS",
+          "TECAR delivers radiofrequency current and may produce tissue heating; TENS uses electrical stimulation primarily for pain modulation. These are different treatment mechanisms.",
+          "TENS can be used at home when appropriately prescribed and taught; TECAR generally requires trained application with clinic equipment."
+        ],
+        [
+          "vs Therapeutic Ultrasound",
+          "TECAR uses radiofrequency current, while therapeutic ultrasound transfers acoustic energy. Both can produce thermal effects under appropriate settings.",
+          "Depth and heating depend on the device, settings, and anatomy. The energy source alone does not determine comfort or clinical benefit."
+        ],
+        [
+          "vs Hot Packs / Superficial Heat",
+          "TECAR can generate heat along a tissue current path; a hot pack transfers heat from the skin surface. The temperature pattern depends on the application.",
+          "A hot pack is a simpler option for local warmth when appropriate. TECAR adds equipment and treatment time, which should be justified by a useful clinical response."
+        ],
+        [
+          "vs Shockwave Therapy (ESWT)",
+          "TECAR applies radiofrequency current; shockwave therapy applies acoustic pressure pulses. Their effects and indications need separate evaluation.",
+          "Comfort and treatment response vary by protocol and condition. Evidence from one modality cannot establish the effectiveness of the other."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Before a trial of TECAR, agree on the goal and when to review it. If treatment does not provide a worthwhile benefit or causes a flare, reassess the plan rather than extending a predetermined course."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment and Reassessment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "VariableTreatment SessionsThere is no standard number of sessions for myofascial pain. Set a review point and record whether a specific movement or daily activity has improved.",
+        "Protocol-dependentSession FrequencyThe schedule depends on the equipment instructions, condition, response, and the rest of the treatment plan; study protocols are not interchangeable prescriptions.",
+        "Durability uncertainDuration of BenefitWarmth may be immediate. Clinical studies often follow symptoms for only weeks, and durable benefit is uncertain. Repeated treatment does not guarantee that short-term relief will persist."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TECAR is a non-invasive radiofrequency modality that can heat tissue, depending on the device and application settings.",
+        "Measured changes in temperature or blood flow do not establish tissue healing, reversal of fibrosis, or elimination of trigger points.",
+        "Capacitive and resistive electrodes alter electrical coupling; neither mode has a fixed treatment depth or isolates a particular tissue.",
+        "Small trials report mixed findings in myofascial and other musculoskeletal pain, with important differences in participants, comparators, and follow-up.",
+        "Adding TECAR to manual therapy or exercise does not consistently provide additional benefit, and no standard myofascial treatment course is established.",
+        "Assessment, load management, and rehabilitation goals remain central to the treatment plan.",
+        "Check the exact device restrictions, especially for pregnancy, electronic or metal implants, impaired sensation, malignancy, and suspected thrombosis."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How biophysical modalities modulate tissue stiffness & pain",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Energy deliveryMechanical or photonic energy reaches the taut muscle zoneAcoustic pressure waves, laser photons, or thermal gradients transfer calibrated energy into target myofascial tissue.Dosimetry—energy flux, wavelength, and session interval—directly shapes clinical response.",
+        "2Microvascular shiftLocal blood flow and metabolic clearance increaseProposed microvascular effects include improved local perfusion and reduced nociceptor irritability in sensitized muscle regions.Patients often notice reduced morning stiffness before peak pain scores drop.",
+        "3NeuromodulationPeripheral nociceptor excitability declinesBiophysical stimulation dampens C-fiber firing and raises pressure pain thresholds in sensitized trigger points.Short-term analgesia is best used as a window for active movement.",
+        "4Load consolidationPairing with progressive exercise sustains functional gainsRandomized trials consistently show stronger medium-term durability when modalities complement graded strengthening.Passive modalities rarely resolve perpetuating weakness on their own."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials3 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Medicine (2017)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2017Comparison between ultrasound-guided interfascial pulsed radiofrequency and ultrasound-guided interfascial block with local anesthetic in myofascial pain syndrome of trapezius muscleRandomized trial · Medicine",
+        "2016Myofascial Release Therapy in the Treatment of Occupational Mechanical Neck Pain: A Randomized Parallel Group StudyRandomized trial · American Journal of Physical Medicine & Rehabilitation",
+        "2023Ultrasound‑guided dry needling of masticatory muscles in trigeminal neuralgia – A case series of 35 patientsClinical study · Journal of Postgraduate Medicine",
+        "2015Effect of high-intensity laser therapy in the management of myofascial pain syndrome of the trapezius: a double-blind, placebo-controlled studyRandomized trial · Lasers in Medical Science"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Clijsen R et al. Does the Application of Tecar Therapy Affect Temperature and Perfusion of Skin and Muscle Microcirculation? A Pilot Feasibility Study on Healthy Subjects. J Altern Complement Med. 2020.",
+        "2Taheri P et al. Effect of Adding Transfer Energy Capacitive and Resistive Therapy to Conventional Therapy for Patients With Myofascial Pain Syndrome in Upper Trapezius: A Randomized Clinical Trial. J Chiropr Med. 2023.",
+        "3Yeste-Fabregat M et al. Acute Effects of Tecar Therapy on Skin Temperature, Ankle Mobility and Hyperalgesia in Myofascial Pain Syndrome in Professional Basketball Players: A Pilot Study. Int J Environ Res Public Health. 2021.",
+        "4Zhao P et al. Effectiveness of Myofascial Release Combined With Capacitive-Resistive Therapy in Patients With Chronic Nonspecific Low Back Pain: A Randomized Controlled Trial. Pain Res Manag. 2025.",
+        "5Kumaran B et al. Treatment using 448kHz capacitive resistive monopolar radiofrequency improves pain and function in patients with osteoarthritis of the knee joint: a randomised controlled trial. Physiotherapy. 2019.",
+        "6Radinmehr H et al. The Effects of TECAR Therapy in the Treatment of Patients With Myofascial Trigger Points in the Upper Trapezius Muscle: A Randomized Controlled Trial. Musculoskeletal Care. 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/tecar-therapy/"
+}

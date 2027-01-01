@@ -1,0 +1,473 @@
+{
+  "id": "amitriptyline",
+  "slug": "amitriptyline",
+  "title": "Tricyclic Antidepressants (TCAs)",
+  "summary": "Amitriptyline, Nortriptyline & Related — low-dose adjuvant options sometimes used in chronic myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Overview — TCAs for Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/amitriptyline-overview.jpg",
+      "alt": "Amitriptyline"
+    },
+    {
+      "kind": "p",
+      "text": "Amitriptyline Mechanism of Action Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Tricyclic antidepressants (TCAs) are longstanding adjuvant medications in chronic pain management. Although originally developed as antidepressants, they are often used at much lower doses for pain, sleep disruption, and overlapping chronic pain syndromes. In myofascial pain, they may be considered when insomnia, widespread pain, or other sensitization-related features are part of the picture."
+    },
+    {
+      "kind": "p",
+      "text": "A key practical point is that TCAs for pain are usually used at lower doses than for major depressive treatment. At these lower doses, the clinical goals are often pain modulation, sleep support, and reduced pain amplification rather than treatment of depression itself."
+    },
+    {
+      "kind": "p",
+      "text": "Low-dose amitriptyline in pain practice is usually being used as a pain-modulating and sleep-supportive medication, not simply as an antidepressant."
+    },
+    {
+      "kind": "p",
+      "text": "Amitriptyline Amitriptyline is the most familiar TCA in chronic pain practice, but its sedation and anticholinergic burden limit tolerability in some patients. Nortriptyline Nortriptyline is often considered when a similar strategy is desired with somewhat better tolerability."
+    },
+    {
+      "kind": "p",
+      "text": "TCAs remain important because they are broad, inexpensive, and clinically familiar — not because they are automatically the right choice for every patient with myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction:Pain relief from TCAs often appears at lower doses than antidepressant dosing. This supports the view that their analgesic effect is not simply a byproduct of mood change."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSuboccipital GroupSuboccipital Group 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedMasseterMasseter 3 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects & Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Heart, Interactions & Mood Safety"
+    },
+    {
+      "kind": "p",
+      "text": "TCAs have dose-related cardiac and overdose risks and can interact with other serotonergic medications. MAOI combinations are contraindicated. ECG screening is often considered in older adults and patients with cardiac risk factors. Antidepressants also carry an FDA boxed warning: suicidal thoughts can increase in children, teenagers and young adults, above all in the first months and when the dose changes. Worsening mood, agitation or thoughts of self-harm are reasons to call the prescriber the same day."
+    },
+    {
+      "kind": "p",
+      "text": "Anticholinergic EffectsCommon Severity: 2 of 5Dry mouth, constipation, blurred vision, urinary retentionDose reduction is often the most effective strategy. For dry mouth: sugar-free gum, frequent sips of water, or saliva substitutes may help. For constipation: hydration, dietary fiber, or stool softeners may be considered. Some of these effects improve with time, but not always. They are generally more prominent with amitriptyline than with nortriptyline or desipramine."
+    },
+    {
+      "kind": "p",
+      "text": "Sedation & DrowsinessCommon Severity: 2 of 5Daytime drowsiness, morning grogginess, cognitive slowingBedtime dosing often helps when sedation is acceptable or therapeutically useful for sleep. If morning grogginess persists, the dose can sometimes be moved earlier in the evening or the drug changed to a less sedating TCA. Some patients adapt over time, but persistent sedation deserves reassessment."
+    },
+    {
+      "kind": "p",
+      "text": "Weight GainCommon Severity: 2 of 5Gradual weight gain in some patients over timeWeight gain appears related in part to antihistamine effects and appetite changes. Monitoring weight, reviewing diet and activity, and switching to a less weight-promoting option may help when this becomes clinically important."
+    },
+    {
+      "kind": "p",
+      "text": "Orthostatic HypotensionModerate Severity: 3 of 5Dizziness or lightheadedness upon standingPatients should be warned to rise slowly and stay hydrated. This effect tends to matter more in older adults and in patients taking other blood-pressure-lowering or sedating medications. If symptoms are pronounced, dose adjustment or drug selection may need review."
+    },
+    {
+      "kind": "p",
+      "text": "Cardiac EffectsSerious (dose-related) Severity: 5 of 5QT prolongation, conduction effects, tachycardia at higher dosesBaseline ECG is often considered in patients over 40, in those with cardiac disease, or in those taking other QT-prolonging medications. At typical low pain doses, serious cardiac effects are less common than at higher psychiatric doses, but caution is still appropriate."
+    },
+    {
+      "kind": "p",
+      "text": "Serotonin SyndromeRare but serious Severity: 5 of 5Agitation, hyperthermia, clonus, hyperreflexia, diaphoresis, tremorRisk rises when TCAs are combined with other serotonergic medications such as SSRIs, SNRIs, tramadol, triptans, or MAOIs. MAOI combinations are contraindicated. Other serotonergic combinations require careful review, low-dose caution, and monitoring."
+    },
+    {
+      "kind": "p",
+      "text": "Sexual DysfunctionModerate Severity: 3 of 5Decreased libido, erectile dysfunction, anorgasmiaThis can occur, though it is often emphasized less than with SSRIs. Dose adjustment or switching to a somewhat less serotonergic or less sedating option may help when clinically relevant."
+    },
+    {
+      "kind": "p",
+      "text": "Discontinuation SyndromeModerate Severity: 3 of 5Nausea, headache, malaise, insomnia, irritability upon abrupt cessationTCAs should generally be tapered rather than stopped abruptly after regular use. The speed of taper depends on dose, duration, and patient sensitivity. Symptoms reflect medication discontinuation, not addiction, but they can still be uncomfortable and clinically important."
+    },
+    {
+      "kind": "p",
+      "text": "Key Side Effect WarningAnticholinergic effects, sedation, and orthostatic symptoms are common reasons patients stop TCAs. Cardiac screening is often considered in older adults and those with cardiac risk factors. Tapering is preferred when discontinuing after regular use."
+    },
+    {
+      "kind": "p",
+      "text": "Older Adult & Anticholinergic Precautions"
+    },
+    {
+      "kind": "p",
+      "text": "TCAs are used more cautiously in older adults because of anticholinergic burden, sedation, orthostatic symptoms, and fall risk. Nortriptyline is often preferred over amitriptyline when a TCA is still being considered."
+    },
+    {
+      "kind": "p",
+      "text": "10-25mgTypical starting doseLow-dose bedtime use is common when TCAs are prescribed for pain or sleep-related goals"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "TCAs likely help pain through several overlapping mechanisms rather than one single pathway, which is one reason they remain relevant in chronic pain management."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Serotonin Reuptake Inhibition (SRI)TCAs inhibit the presynaptic serotonin transporter (SERT), increasing serotonin availability in the synaptic cleft. In pain contexts, this is thought to matter mainly through descending inhibitory pathways involving the brainstem and spinal dorsal horn. By enhancing serotonergic signaling in these pathways, TCAs may strengthen endogenous pain modulation. This is one plausible contributor to their analgesic effect rather than a complete explanation on its own.",
+        "Norepinephrine Reuptake Inhibition (NRI)TCAs also inhibit the norepinephrine transporter (NET), increasing norepinephrine availability in descending noradrenergic pathways. Norepinephrine can activate alpha-2 adrenergic receptors in the spinal dorsal horn and may help reduce pain transmission. This dual serotonin-norepinephrine profile is one reason TCAs are often discussed as more useful for pain than purely serotonergic antidepressants, though individual response still varies.",
+        "Sodium Channel BlockadeTCAs also have local anesthetic-like sodium channel blocking effects. This may reduce hyperexcitability in peripheral nociceptors and is one proposed reason these medications can help pain at doses lower than those typically used for antidepressant treatment. The exact contribution of this mechanism likely varies by condition and by patient.",
+        "NMDA Receptor EffectsTCAs have been described as having weak NMDA-related effects, which may be relevant to central sensitization and pain amplification. This is usually discussed as a secondary or supportive mechanism rather than the main driver of analgesia.",
+        "Histamine H1 Receptor BlockadeMany TCAs, especially amitriptyline and doxepin, strongly block histamine H1 receptors and therefore cause sedation. In some patients with chronic pain and comorbid insomnia, this can be clinically useful when dosing is timed appropriately at night. The same mechanism also explains why these agents may be poorly tolerated in patients who need daytime alertness.",
+        "Muscarinic Acetylcholine Receptor AntagonismTCAs also block muscarinic acetylcholine receptors, which is why they commonly cause dry mouth, constipation, blurred vision, and urinary retention. These anticholinergic effects are dose-dependent and are generally more pronounced with amitriptyline than with nortriptyline or desipramine."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Why low doses can still help pain Pain benefit often appears at doses below typical antidepressant dosing. This suggests that the analgesic effect depends on a combination of descending pain modulation, membrane-stabilizing effects, sleep effects, and broader sensory modulation rather than mood treatment alone."
+    },
+    {
+      "kind": "p",
+      "text": "Older NNT DataPain Literature ContextTCAs are often cited as having strong chronic pain efficacy in older neuropathic pain literature, though direct myofascial pain evidence is much thinner."
+    },
+    {
+      "kind": "h",
+      "text": "Individual Drug Profiles",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Amitriptyline (Elavil)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Most Familiar Pain TCA"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Dose10–50 mg at bedtime (often started low and titrated gradually)Half-Life10–50 hoursEvidenceOften cited as having supportive chronic pain evidenceSedationStrongAnticholinergicStrongBest ForChronic myofascial pain when poor sleep is also a major issueAmitriptyline is one of the best-known TCAs in chronic pain practice and is commonly used in low doses at bedtime. Its strong H1 antihistamine and anticholinergic properties make it more sedating than many alternatives, which may be useful for patients with significant sleep disruption but can also limit tolerability. It is generally used more cautiously in older adults because of anticholinergic burden, orthostatic effects, and sedation risk."
+    },
+    {
+      "kind": "h",
+      "text": "Nortriptyline (Pamelor)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often Better Tolerated"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Dose10–75 mg at bedtimeHalf-Life16–90 hoursEvidenceOften considered broadly comparable to amitriptylineSedationModerateAnticholinergicModerateBest ForChronic myofascial pain when a somewhat better-tolerated TCA is desiredNortriptyline is the active metabolite of amitriptyline and is often chosen when clinicians want a TCA with less sedation and somewhat less anticholinergic burden. Many patients who do poorly with amitriptyline tolerate nortriptyline better. It is often a reasonable alternative when sleep benefit is still desired but amitriptyline feels too heavy."
+    },
+    {
+      "kind": "h",
+      "text": "Desipramine (Norpramin)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Least Sedating"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Dose25–100 mg at bedtimeHalf-Life12–24 hoursEvidenceUsed in pain practice, though less emphasized than amitriptyline or nortriptylineSedationMinimalAnticholinergicMinimalBest ForPatients who need less sedation or better daytime alertnessDesipramine is more noradrenergic and tends to be less sedating and less anticholinergic than amitriptyline. This can make it appealing for patients who need to preserve daytime function. The trade-off is that it may be less useful when insomnia is a major treatment target."
+    },
+    {
+      "kind": "h",
+      "text": "Doxepin (Sinequan)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Strong Sedation"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Dose10–50 mg at bedtimeHalf-Life15–31 hoursEvidenceSometimes considered when insomnia is prominentSedationVery StrongAnticholinergicModerateBest ForSevere insomnia with myofascial painDoxepin has particularly strong antihistamine properties and can be very sedating. In some patients this is useful, especially when sleep disruption is a central complaint. In others, the sedation burden is too high. It suits selected patients and is not a general first-choice TCA."
+    },
+    {
+      "kind": "h",
+      "text": "Imipramine (Tofranil)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Older Reference Drug"
+    },
+    {
+      "kind": "p",
+      "text": "Pain Dose25–75 mg at bedtimeHalf-Life6–18 hoursEvidenceLess emphasized in pain practice than amitriptyline or nortriptylineSedationModerateAnticholinergicModerateBest ForHistorical or selected use when a balanced NE/5-HT profile is desiredImipramine is historically important within the TCA class but is less commonly emphasized as a first-choice pain agent compared with amitriptyline or nortriptyline. It remains a possible option in selected situations, though pain-specific use is less prominent."
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Plesh et al. (2000)A pilot study followed people with chronic jaw pain on low-dose amitriptyline and recorded less pain at 6 weeks and at 1 year. It had no comparison group, so it cannot show how much of the change came from the drug [1].",
+        "Bendtsen et al. (1996)A placebo-controlled crossover trial found amitriptyline helpful in chronic tension-type headache, a condition that often overlaps clinically with pericranial muscle tenderness and myofascial factors.",
+        "Goldenberg et al. (2004)Evidence reviews have generally supported TCAs as a longstanding option in fibromyalgia and overlapping chronic pain states, especially when sleep disruption is prominent.",
+        "Cochrane Systematic ReviewsCochrane and related reviews often cite supportive neuropathic pain evidence for TCAs, though much of the evidence base is older and not specific to myofascial pain. Extrapolation to MPS should therefore be done cautiously.",
+        "Moore et al. (2012) — CochraneReview data suggested that amitriptyline remains a reasonable option in chronic pain practice despite limitations in the older literature. Its place is often justified by clinical experience, low cost, and multi-mechanism action rather than by a modern MPS-specific evidence base."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Older Evidence BaseWidely used despite limited modern MPS-specific trials",
+        "1–2 Week Early EffectsSleep or pain changes may begin early in some patients",
+        "Long Clinical HistoryStill commonly used in chronic pain practice"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "TCAs vs SNRIs vs Gabapentinoids",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "TCA (Amitriptyline)",
+        "SNRI (Duloxetine)",
+        "Gabapentinoid"
+      ],
+      "rows": [
+        [
+          "Drug Class",
+          "Tricyclic antidepressant",
+          "Serotonin-norepinephrine reuptake inhibitor",
+          "Calcium channel alpha-2-delta ligand"
+        ],
+        [
+          "Representative Drug",
+          "Amitriptyline 25 mg",
+          "Duloxetine 60 mg",
+          "Gabapentin 300–900 mg"
+        ],
+        [
+          "Primary Mechanism for Pain",
+          "Dual SRI/NRI plus additional sodium channel and antihistamine-related effects",
+          "Dual SRI/NRI with cleaner receptor profile",
+          "Alpha-2-delta calcium channel binding with reduced excitatory neurotransmitter release"
+        ],
+        [
+          "NNT (Neuropathic Pain)",
+          "Often cited around 3.6 in older pain literature",
+          "Often cited around 6.4",
+          "Often cited around 7.2"
+        ],
+        [
+          "Onset of Pain Relief",
+          "Often within 1–2 weeks in responders",
+          "Often 1–4 weeks",
+          "Often 1–2 weeks"
+        ],
+        [
+          "Sedation",
+          "Often strong, which may help or hinder depending on the patient",
+          "Usually minimal",
+          "Moderate and dose-dependent"
+        ],
+        [
+          "Weight Gain",
+          "Can be common",
+          "Often less prominent",
+          "Can be common"
+        ],
+        [
+          "Anticholinergic Effects",
+          "Can be significant, especially with amitriptyline",
+          "None",
+          "None"
+        ],
+        [
+          "Cardiac Risk",
+          "Dose-related conduction and QT concerns",
+          "Blood pressure effects in some patients",
+          "Usually lower cardiac concern"
+        ],
+        [
+          "Overdose Risk",
+          "High — medically important toxicity risk",
+          "Moderate",
+          "Lower relative lethality"
+        ],
+        [
+          "Sleep Benefit",
+          "Often strong",
+          "Usually limited",
+          "Sometimes moderate"
+        ],
+        [
+          "Best For (myofascial pain Context)",
+          "Chronic myofascial pain when poor sleep, widespread pain, or low cost are major factors",
+          "Pain with mood/anxiety comorbidity or when TCA tolerability is poor",
+          "Pain with neuropathic or central sensitization features"
+        ],
+        [
+          "Cost",
+          "Usually very low in generic form",
+          "Moderate",
+          "Low–moderate"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: TCAs remain attractive because of low cost, sleep benefit, and multi-mechanism action, but they also carry more anticholinergic burden and greater overdose toxicity than many newer agents. Drug choice should be individualized rather than based on one metric alone."
+    },
+    {
+      "kind": "h",
+      "text": "Practical Prescribing Guide for myofascial pain",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Initial Assessment & BaselineConfirm that a TCA is a reasonable fit for the patient’s broader clinical picture. Review sleep, mood symptoms, cardiac risk, age, current medications, and whether other sedating or serotonergic drugs are already in use. Baseline ECG is often considered in older patients or in those with cardiac risk factors.",
+        "2Start Low — Amitriptyline 10 mg at BedtimeA common starting approach is amitriptyline 10 mg at bedtime. Starting low improves tolerability and reduces early dropout from sedation or anticholinergic side effects.",
+        "3Titrate GraduallyDose is usually increased gradually based on symptom response and side effects. Many chronic pain patients remain in the 10–50 mg range. The aim is not to push dose automatically, but to find a dose that is both useful and tolerable.",
+        "4If Intolerable — Consider NortriptylineIf amitriptyline causes too much sedation, dry mouth, constipation, or weight gain, nortriptyline is often considered because it may be better tolerated while preserving a similar therapeutic goal.",
+        "5Assess Response at 4–6 WeeksSome benefit may appear earlier, especially around sleep, but a fuller trial usually requires several weeks at a tolerated dose. Follow-up should assess pain, sleep, function, and side-effect burden rather than pain score alone.",
+        "6Long-Term MonitoringIf treatment is helpful, follow-up should include periodic review of weight, side effects, ongoing benefit, and whether the medication still deserves a place in the plan. When discontinuing, gradual tapering is usually preferred."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Quick Reference Summary",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start:Amitriptyline 10 mg at bedtimeTitrate:Gradually based on benefit and tolerabilityTarget:Often 25–50 mg for many patientsIf intolerable:Consider nortriptylineOnset:Often 1–2 weeks for early effectsDuration:Variable — often months if helpfulMonitor:ECG when appropriate, weight, sedation, side effectsTaper:Gradually when stopping"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TCAs are longstanding adjuvant options in chronic pain practice and may be useful in selected chronic myofascial pain patients, especially when sleep disruption is also prominent.",
+        "Pain benefit usually occurs at lower doses than antidepressant dosing, which supports the idea that analgesia is not simply a mood effect.",
+        "Amitriptyline is the best-known TCA in this context, but nortriptyline is often chosen when better tolerability is needed.",
+        "Night dosing can turn sedation into a therapeutic advantage for some patients, but the same sedative burden can be limiting in others.",
+        "Start low, titrate gradually, and reassess both benefit and side effects rather than escalating automatically.",
+        "Drug interactions, cardiac risk, and anticholinergic burden matter, especially in older adults or medically complex patients.",
+        "TCAs remain useful because they are inexpensive, familiar, and pharmacologically broad — not because they are ideal for every patient.",
+        "They are best understood as one option within a broader multimodal plan rather than a universally preferred pain medication."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Central & peripheral pharmacological pain modulation",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Target matchingMedication choice depends on pain mechanism and durationAcute flares, neuropathic features, and sleep-disrupted chronic pain respond to different pharmacological classes.Pure localized trigger points often respond better to physical care than systemic drugs alone.",
+        "2Receptor actionModulation of central neurotransmitters or peripheral signalsAgents act via descending serotonin-norepinephrine pathways, voltage-gated calcium channels, or central tone suppression.Neuromodulators typically require 2–6 weeks of gradual titration to judge true benefit.",
+        "3Side-effect balanceLowest effective dose minimizes sedation and systemic riskClinical trials emphasize balancing modest average pain reductions against dizziness, dry mouth, or GI effects.Avoid long-term sedatives or opioids for routine uncomplicated myofascial pain.",
+        "4Time-limited bridgeUse symptom relief to restore sleep and active conditioningReassess periodically with a clinician to taper medications once mobility, sleep, and strength stabilize.Medication works best as a temporary bridge into active recovery."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Rheumatology (Oxford) (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Treatments for enhancing sleep quality in fibromyalgia: a systematic review and meta-analysisMeta-analysis · Rheumatology (Oxford)",
+        "2025Pharmacologic treatment of fibromyalgia: an updateReview · Frontiers in Pharmacology",
+        "2024Pharmacological Treatment of Fibromyalgia Syndrome: A Practice-Based ReviewReview · Current Pain and Headache Reports",
+        "2000Central sensitization in tension-type headache—possible pathophysiological mechanismsReview · Cephalalgia"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Plesh O et al. Amitriptyline treatment of chronic pain in patients with temporomandibular disorders. J Oral Rehabil. 2000."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/amitriptyline/"
+}

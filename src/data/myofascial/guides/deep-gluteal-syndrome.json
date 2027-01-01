@@ -1,0 +1,475 @@
+{
+  "id": "deep-gluteal-syndrome",
+  "slug": "deep-gluteal-syndrome",
+  "title": "Deep Gluteal Syndrome",
+  "summary": "Buttock pain with sciatica that starts in the deep hip: the muscles involved, what else feels the same, how it is assessed and what helps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "More than the piriformis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "For years this pain was called piriformis syndrome. The piriformis is one possible culprit among several, because the sciatic nerve passes a whole row of structures on its way through the buttock [1, 2]. It also has to slide. Bending the hip moves the nerve by almost 3 centimeters [3], so anything that narrows its path or sticks to it can hurt when you sit, bend or take a long stride."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Structure",
+        "Where it meets the nerve",
+        "What it tends to do"
+      ],
+      "rows": [
+        [
+          "Piriformis",
+          "High in the buttock, where the nerve leaves the pelvis.",
+          "Deep ache and tenderness high in the buttock, worse on sitting. See Piriformis syndrome."
+        ],
+        [
+          "Obturator internus and gemelli",
+          "Just below the piriformis, behind the hip joint.",
+          "Pain behind the hip that is easily taken for the piriformis [4, 5]."
+        ],
+        [
+          "Quadratus femoris",
+          "Lower down, between the sit bone and the thigh bone.",
+          "Pain on long strides, sometimes with a snap at the hip. A narrow gap here is called ischiofemoral impingement [3]."
+        ],
+        [
+          "Upper hamstring tendons",
+          "At the sit bone, beside the nerve.",
+          "Pain at the sit bone after running or jumping, and on sitting [3, 6]."
+        ],
+        [
+          "Scar tissue or fibrous bands",
+          "At any level.",
+          "Symptoms that begin after an injury or surgery [1]."
+        ]
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-buttock.webp",
+      "alt": "Both buttocks seen from behind. On the left, the gluteus maximus is in place. On the right, it has been removed, and the sciatic nerve can be seen running down over a row of small muscles and beside the bone you sit on."
+    },
+    {
+      "kind": "p",
+      "text": "1Piriformis, where the nerve leaves the pelvis2Obturator internus and gemelli, just below3Quadratus femoris, between the sit bone and the thigh bone4Hamstring tendons, attached to the sit bone5Sciatic nerveUnder the gluteus maximus, the nerve passes a row of muscles and tendons. The piriformis is only the first.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "In about 16% of people the nerve and the piriformis have an unusual arrangement [3]. Having that variant does not mean it is the source of the pain [1]."
+    },
+    {
+      "kind": "p",
+      "text": "Authors draw the line in different places. Some keep the name for sciatic nerve irritation [1]; others include painful muscles and tendons that do not touch the nerve [3]."
+    },
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A deep ache in one buttock, more than in the low back.",
+        "Pain that builds after 20 to 30 minutes of sitting [3, 7], so that people shift their weight to the other side.",
+        "Pain or tingling in the back of the thigh, sometimes below the knee.",
+        "Pins and needles on standing up, as the pressure comes off the nerve [3].",
+        "Tenderness deep in the buttock."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A slipped disc can feel very similar, and where the pain travels does not reliably separate the two [1]. A clear back scan does not prove that the buttock is the source, either."
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Muscles around the hip can refer pain into the buttock and leg without any nerve being squeezed. These are the patterns to know:"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Muscle",
+        "Where the pain is felt"
+      ],
+      "rows": [
+        [
+          "Gluteus minimus, back part",
+          "Lower buttock, back of the thigh and upper calf. The closest imitation of sciatica."
+        ],
+        [
+          "Gluteus medius",
+          "Side of the hip, low back and buttock."
+        ],
+        [
+          "Piriformis",
+          "Sacroiliac area, deep buttock and the upper back of the thigh."
+        ],
+        [
+          "Obturator internus and gemelli",
+          "Deep buttock, hip and back of the thigh."
+        ],
+        [
+          "Gluteus maximus, lower part",
+          "Around the sit bone, felt on sitting."
+        ],
+        [
+          "Quadratus lumborum",
+          "Sacroiliac area and lower buttock."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A pattern tells the examiner where to look. It does not identify the source by itself, and pain, numbness or weakness that reaches the foot calls for a check of the nerve."
+    },
+    {
+      "kind": "p",
+      "text": "The two problems also overlap. A 2026 study compared 80 people with piriformis syndrome and 80 without. Trigger points were found in the gluteus medius in 80% against 5%, in the gluteus minimus in 75% against 5%, in the biceps femoris at the back of the thigh in 71% against 6%, and in the quadratus lumborum in 50% against none [8]. A study like this cannot say which came first. It is a good reason to examine the whole hip and the low back, not one muscle."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hip-muscles-anatomy-poster.jpg",
+      "alt": "Poster “HIP MUSCLES”: 3D anatomy with the muscles in colour and their names: gluteus medius, gluteus maximus, hamstrings, gluteus minimus, piriformis, gemelli, obturator internus, quadratus femoris."
+    },
+    {
+      "kind": "h",
+      "text": "Hip Muscles Anatomy Poster: Glutes, Piriformis and Deep Rotators",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The buttock seen from behind: large muscles on one side, the small deep rotators on the other."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus mediusSee gluteus medius",
+        "Gluteus maximusSee gluteus maximus",
+        "HamstringsSee hamstrings",
+        "Gluteus minimusSee gluteus minimus",
+        "PiriformisSee piriformis",
+        "GemelliSee gemelli",
+        "Obturator internusSee gemelli",
+        "Quadratus femorisSee quadratus femoris"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Buttock pain has many possible sources, and more than one can be present. The details of when it hurts are the best guide."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Lumbar radiculopathy, often from a disc",
+          "Pain that changes when you bend the back, or follows the band of skin of one nerve [3].",
+          "Strength, sensation, reflexes and the straight-leg raise. MRI of the back when the result would change the plan."
+        ],
+        [
+          "Lumbar spinal stenosis",
+          "Buttock and leg pain, usually in later life, brought on by standing and walking and eased by sitting or leaning forward [9]. Deep gluteal pain usually does the opposite and builds on sitting.",
+          "The history, confirmed by MRI or CT."
+        ],
+        [
+          "Sacroiliac joint pain",
+          "Pain over the joint, at the top of the buttock near the midline.",
+          "A group of pressure tests. Even when they are positive, the joint is the source in only about one in three people [10]."
+        ],
+        [
+          "Upper hamstring tendon pain (proximal hamstring tendinopathy)",
+          "Pain you can point to, right at the sit bone, worse with running, lunging and sitting [6].",
+          "Loading the tendon brings on the pain. Treatment is progressive strengthening, for at least eight weeks [6]."
+        ],
+        [
+          "Gluteal tendinopathy",
+          "Pain on the outer side of the hip, more than deep in the buttock.",
+          "Tenderness over the bony point of the hip. Exercise is the first treatment [11]."
+        ],
+        [
+          "Hip osteoarthritis",
+          "A stiff hip, with groin pain when the leg is moved outward or inward [12].",
+          "Hip examination and a plain X-ray."
+        ],
+        [
+          "Pudendal neuralgia",
+          "Pain in the area between the legs and the genitals, worse on sitting, that does not wake you at night [13].",
+          "The location. Pain felt only in the buttock points away from it [13]."
+        ],
+        [
+          "Cluneal nerve pain",
+          "Aching in the low back and buttock, with a tender point on the rim of the pelvis [14].",
+          "Pressing the point brings on the pain, and a local anesthetic injection there relieves it [14]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get care promptly",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Go to an emergency department for new trouble passing or holding urine or stool, or numbness between the legs. See a doctor soon for leg weakness that is getting worse, for fever or unexplained weight loss, or for night pain that keeps disturbing your sleep [1]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The diagnosis comes from the whole picture: your history, a check of strength, sensation and reflexes, and an examination of the back, sacroiliac joint, hip and sit bone."
+    },
+    {
+      "kind": "h",
+      "text": "Two useful buttock tests",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In the active piriformis test, you lie on the good side, press the heel into the table and lift the knee against resistance. In the seated stretch test, you sit while the examiner straightens your knee and brings the thigh inward. In each, the question is whether your familiar pain comes back."
+    },
+    {
+      "kind": "p",
+      "text": "In 33 people who later had the nerve inspected by endoscopy, the two tests together found most cases of entrapment (sensitivity 91%, specificity 80%). The straight-leg raise, the usual sciatica test, picked up only 15% [15]. That was a small group already selected for surgery, so the tests will be less certain in an ordinary clinic."
+    },
+    {
+      "kind": "h",
+      "text": "Why one sore spot is not enough",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "In a 2026 study of 131 people, the familiar set of four signs (one-sided buttock pain, pain on sitting, tenderness and a positive hip-rotation test) did no better than chance at predicting who would get relief from a numbing injection into the piriformis [16]. Relief from an injection is not proof, either: the fluid can spread, and expectation plays a part [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Scans and nerve tests",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "MRI of the pelvis can show a tendon tear, a narrow space between the bones, a scar or a mass. Nerve tests help separate the buttock from the spine. Normal nerve tests do not rule the condition out [1]."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Start with sitting and load",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Break up sitting before the pain builds, change position, and take pressure off the sore side. Cut back for a while on whatever provokes it, such as hills, long strides or deep stretches. Keep walking within comfort [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hip strengthening and gentle mobility are the usual first step. No program has proved best [1]. In a trial of 45 people, pain improved in every group, and stretching improved everyday function more than pressing on the muscle did [17]. Choose by comfort and progress:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Glute bridge and clamshells, to build hip strength;",
+        "Piriformis stretch, if it eases the ache and does not send symptoms down the leg;",
+        "Sciatic nerve glide, in small, easy movements, when leg symptoms are mild and settle quickly."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The suspected source changes the details. With a narrow space at the quadratus femoris, shorten your stride for a while. With an upper hamstring tendon, load it step by step. After surgery or an injury, give the tissue time to heal before pushing range [1]."
+    },
+    {
+      "kind": "p",
+      "text": "Measure progress by what you can do: how many minutes you can sit, how far you can walk, how well you sleep. If those do not improve, or leg symptoms linger after each session, the load or the diagnosis needs another look [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Needling, shockwave and injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These can ease pain for a while and make exercise easier. The trials are small and mostly concern the piriformis:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling. In 32 people, three guided sessions reduced pain more than waiting did, one week later [18].",
+        "Shockwave. In 48 people, three sessions of shockwave or of dry needling, each with stretching, gave similar improvement at one and three months [19].",
+        "Steroid injection. In 70 people, one guided injection and one shockwave session, each with home stretching, were followed by similar improvement over five weeks [20].",
+        "Botulinum toxin and local anesthetic. Pooled studies show less pain after these injections, but they differ too much to say which is best [1, 21].",
+        "Freeing the nerve with fluid (hydrodissection). In 53 people, 62% had at least half their pain gone some five months later. There was no comparison group [1]."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A review of 13 treatment studies rated the evidence as low quality and could not recommend one conservative treatment over another [22]."
+    },
+    {
+      "kind": "h",
+      "text": "Surgery",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Freeing the nerve through an endoscope is an option when good conservative care has failed. Seven studies with 312 patients reported success in 70% to 100% [23]. Most looked back at selected patients and none compared surgery with a structured exercise program [1], so these figures do not predict an individual result."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Can a wallet or a hard chair cause it?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Sitting on a thick wallet is a described cause of sciatica [24]. Empty the back pocket, and avoid seats with a hard edge under the buttock."
+    },
+    {
+      "kind": "h",
+      "text": "Can I keep running?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Often, with changes. Drop the hills, sprints and long strides while they bring on the pain, and add them back one at a time. If easy running still hurts at the sit bone, have the hamstring tendon examined."
+    },
+    {
+      "kind": "h",
+      "text": "How long does it take?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "There is no dependable figure. The trials above followed people for between one week and three months, and many improved in that time, whichever treatment they had."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Buttock pain with sciatica can come from the deep hip, and the piriformis is one of several possible sources.",
+        "Pain on sitting is typical. Pain on standing and walking that eases when you sit points to the spine.",
+        "No single sign or test confirms it, so the back, the hip and the sit bone are all examined.",
+        "Adjusting sitting, building hip strength and treating the muscles involved come first."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Low back pain patterns, Hip and outer thigh pain patterns"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoSciatic nerve glide View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage",
+        "Play demoClamshells View steps & dosage",
+        "Play demoGlute bridge View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Conservative management of piriformis syndrome: a systematic review of rehabilitation approaches and clinical outcomesSystematic review · Archives of Orthopaedic and Trauma Surgery",
+        "2020Ultrasound-guided trigger point injection for piriformis syndrome in the emergency departmentClinical study · JACEP Open"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Nava-Bringas TI et al. Deep Gluteal Syndrome: A Narrative Review of Diagnostic Uncertainty and Management. Cureus. 2026.",
+        "2Park JW et al. Deep gluteal syndrome as a cause of posterior hip pain and sciatica-like pain. Bone Joint J. 2020.",
+        "3Yoon YH et al. Beyond Nerve Entrapment: A Narrative Review of Muscle-Tendon Pathologies in Deep Gluteal Syndrome. Diagnostics (Basel). 2025.",
+        "4Cox JM et al. Possible generators of retrotrochanteric gluteal and thigh pain: the gemelli-obturator internus complex. J Manipulative Physiol Ther. 2005.",
+        "5Dalmau-Carolà J. Myofascial pain syndrome affecting the piriformis and the obturator internus muscle. Pain Pract. 2005.",
+        "6Dizon P et al. Comparison of Conservative Interventions for Proximal Hamstring Tendinopathy: A Systematic Review and Recommendations for Rehabilitation. Sports (Basel). 2023.",
+        "7Kizaki K et al. Deep gluteal syndrome is defined as a non-discogenic sciatic nerve disorder with entrapment in the deep gluteal space: a systematic review. Knee Surg Sports Traumatol Arthrosc. 2020.",
+        "8Mandiroglu S et al. Myofascial trigger point distribution in the lumbopelvic - gluteal - thigh complex in patients with piriformis syndrome: a controlled cross - sectional study. Physiother Theory Pract. 2026.",
+        "9Katz JN et al. Diagnosis and Management of Lumbar Spinal Stenosis: A Review. JAMA. 2022.",
+        "10Saueressig T et al. Diagnostic Accuracy of Clusters of Pain Provocation Tests for Detecting Sacroiliac Joint Pain: Systematic Review With Meta-analysis. J Orthop Sports Phys Ther. 2021.",
+        "11Kjeldsen T et al. Exercise compared to a control condition or other conservative treatment options in patients with Greater Trochanteric Pain Syndrome: a systematic review and meta-analysis of randomized controlled trials. Physiotherapy. 2024.",
+        "12Metcalfe D et al. Does This Patient Have Hip Osteoarthritis?: The Rational Clinical Examination Systematic Review. JAMA. 2019.",
+        "13Labat JJ et al. Diagnostic criteria for pudendal neuralgia by pudendal nerve entrapment (Nantes criteria). Neurourol Urodyn. 2008.",
+        "14Karl HW et al. Superior and Middle Cluneal Nerve Entrapment: A Cause of Low Back and Radicular Pain. Pain Physician. 2022.",
+        "15Martin HD et al. Diagnostic accuracy of clinical tests for sciatic nerve entrapment in the gluteal region. Knee Surg Sports Traumatol Arthrosc. 2014.",
+        "16Wangnamthip S et al. Diagnostic Accuracy of Clinical Features Compared with Ultrasound-Guided Diagnostic Block for Piriformis Syndrome. Pain Physician. 2026.",
+        "17Shamsi M et al. A controlled clinical trial investigating the effects of stretching and compression exercises on electromyography of calf muscles in chronic LBP patients with a deep gluteal syndrome. BMC Sports Sci Med Rehabil. 2024.",
+        "18Tabatabaiee A et al. Ultrasound-guided dry needling decreases pain in patients with piriformis syndrome. Muscle Nerve. 2019.",
+        "19Dede BT et al. Extracorporeal shock wave therapy versus dry needling for piriformis syndrome: A randomized clinical trial. Turk J Phys Med Rehabil. 2026.",
+        "20Fu YS et al. Efficacy of ultrasound-guided piriformis muscle corticosteroid injection versus extracorporeal shockwave therapy in patients with piriformis syndrome: A randomized controlled trial. J Formos Med Assoc. 2026.",
+        "21Hilal FM et al. Efficacy of Botulinum Toxin, Local Anesthetics, and Corticosteroids in Patients With Piriformis Syndrome: A Systematic Review and Meta-analysis. Pain Physician. 2022.",
+        "22Hopayian K et al. A systematic review of conservative and surgical treatments for deep gluteal syndrome. J Bodyw Mov Ther. 2023.",
+        "23Elzeiny A et al. Endoscopy for sciatic nerve entrapment in deep gluteal syndrome. A systematic review of literature. Eur J Orthop Surg Traumatol. 2025.",
+        "24Siddiq MAB et al. Extra-spinal sciatica and sciatica mimics: a scoping review. Korean J Pain. 2020."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/deep-gluteal-syndrome/"
+}

@@ -1,0 +1,502 @@
+{
+  "id": "dry-needling",
+  "slug": "dry-needling",
+  "title": "Dry Needling",
+  "summary": "Dry needling for myofascial trigger points: mechanism, what randomized trials show, safety precautions, and how it compares with manual care.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Is Dry Needling?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling uses thin, solid needles to stimulate selected muscle or other soft-tissue targets. No medicine or solution is injected. Assessment determines whether the painful presentation, expected benefit and access route justify the procedure."
+    },
+    {
+      "kind": "p",
+      "text": "The treatment has been studied in myofascial shoulder pain, neck pain and several other specific conditions. Results vary with the population, comparator and accompanying care; a positive result for one condition does not establish benefit for every tender muscle."
+    },
+    {
+      "kind": "p",
+      "text": "A trained clinician explains the proposed target, alternatives and relevant risks, obtains consent and agrees an outcome to review, such as pain while turning the head, chewing or walking."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction: Dry needling places a solid needle into a clinician-selected tissue target. The treatment decision includes the diagnosis, the anatomy around that target and a measurable activity goal."
+    },
+    {
+      "kind": "p",
+      "text": "Choosing an AdjunctAgree on a limited activity to track and keep the rehabilitation plan appropriate to the diagnosis. When needling adds no useful improvement, review the treatment choice instead of increasing the number of targets."
+    },
+    {
+      "kind": "h",
+      "text": "Safety and Assessment Before Treatment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Swiss guidance on dry needling safety"
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulant therapyCaution Severity: 3 of 5Review bleeding history, medication and the proposed target. Anticoagulation calls for individual assessment, especially where a hematoma would be difficult to compress or detect; do not stop prescribed medication without the prescriber."
+    },
+    {
+      "kind": "p",
+      "text": "Consent and Needle ToleranceCaution Severity: 3 of 5Discuss the intended target, alternatives and relevant risks before needling. Stop if consent is withdrawn or the patient feels faint; a non-needle option can be chosen."
+    },
+    {
+      "kind": "p",
+      "text": "Local infection or skin lesionsCaution Severity: 3 of 5Needling through infected tissue or open wounds risks spreading infection deeper into tissue and should be avoided."
+    },
+    {
+      "kind": "p",
+      "text": "Over implants or prosthesesCaution Severity: 3 of 5Avoid needling near implants or prosthetic joints. The Swiss Guidelines for Safe Dry Needling (version 3.0, 2025) list implants, osteosynthesis material and joint replacements as local contraindications; the clinician should identify hardware and select a different target or treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Pregnancy (certain areas)Caution Severity: 3 of 5Pregnancy requires review of the indication and treatment region. The Swiss guidelines exclude abdominal, groin and lower-back needling during pregnancy and advise caution elsewhere; consider a suitable noninvasive alternative."
+    },
+    {
+      "kind": "p",
+      "text": "Lymphedema areasCaution Severity: 3 of 5Avoid needling in an area affected by lymphedema. Because of infection risk, the Swiss guidelines rule out needling there and advise avoiding the region affected by surgical lymph-node removal."
+    },
+    {
+      "kind": "p",
+      "text": "1 sessionTested in one trapezius trialPain favored dry needling over sham from day 2 through day 7 in selected chronic shoulder myofascial pain. [3]"
+    },
+    {
+      "kind": "h",
+      "text": "Proposed Mechanisms and Measured Effects",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling provides a mechanical stimulus and may alter pain processing. Experimental findings help explain possible effects; clinical trials are needed to establish whether pain or daily function improves."
+    },
+    {
+      "kind": "p",
+      "text": "Judge the treatment by pain during a chosen activity and what the person can do afterward."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Local Twitch Response (LTR)A brief involuntary muscle contraction may occur during needling. It is a response to stimulation; pain and function after treatment determine whether the session helped.",
+        "Motor Endplate ResearchRabbit experiments found altered endplate electrical activity in a muscle remote from the needled site, suggesting a spinal neural contribution. [1]",
+        "Local Biochemical EnvironmentSmall human sampling studies found different concentrations of pain-related chemicals around active trigger-point sites. They do not establish that needling normalizes those chemicals or that biochemical change explains clinical relief. [2]",
+        "Pain ModulationNeedle stimulation may alter pain processing locally and through the nervous system. In the trapezius sham-controlled trial, pain benefit emerged after two days; the trial measured relief, not which neural pathway produced it. [3]",
+        "Circulation and SensitivityResearchers measure blood flow and pressure sensitivity to study local responses to needling. These physiological measures are distinct from improvement in pain during daily activity.",
+        "Muscle StiffnessIn participants with latent gastrocnemius points, two dry-needling sessions reduced resting stiffness at the treated site versus sham; strength and contracted stiffness did not differ. [4]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needle Depth Layers",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Interactive Tissue Schematic"
+    },
+    {
+      "kind": "p",
+      "text": "SuperficialSkin / SubcutisFascial planeFasciaTaut bandMuscle & Taut Band"
+    },
+    {
+      "kind": "h",
+      "text": "Skin & subcutaneous sensory layer",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Superficial dry needling stops in subcutaneous tissue above the muscle, producing gentle sensory modulation with minimal post-session soreness."
+    },
+    {
+      "kind": "p",
+      "text": "Immediate light movement; soreness is typically mild or absent."
+    },
+    {
+      "kind": "h",
+      "text": "Deep fascia & perimysial interface",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Entering the fascial plane alters local mechanoreceptor input and gliding tension before reaching deeper contractile bands."
+    },
+    {
+      "kind": "p",
+      "text": "Gentle full-range mobility and heat may help after the session."
+    },
+    {
+      "kind": "h",
+      "text": "Intramuscular taut band & local twitch",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Deep needling targets the irritable taut band and may elicit a brief local twitch response (LTR); strict anatomical orientation protects pleura and neurovascular structures."
+    },
+    {
+      "kind": "p",
+      "text": "Achy post-needling soreness is common; active loading resumes as it eases."
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling is a short-term symptom-modulating adjunct — durable gains depend on pairing it with progressive active exercise."
+    },
+    {
+      "kind": "h",
+      "text": "How trigger point dry needling modulates pain & muscle tone",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Martín-Sacristán et al. (2022) · Scientific Reports"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Taut-band targetingA thin filiform needle enters the palpable taut bandNo medication is injected. The clinician guides a fine sterile monofilament needle directly into the hyperirritable nodule identified on examination.Targeting active trigger points produced greater pain reduction than needling non-trigger-point tissue at 1 week and 1 month (p < 0.01).",
+        "2Local twitch responseBrief involuntary fiber twitch resets motor endplate activityMechanical stimulation of the taut band often elicits a brief spinal reflex contraction (LTR), proposed to modulate local motor-endplate excitability and nociceptive input.Patients feel a brief deep cramp or jump lasting less than a second; eliciting an LTR is common though not mandatory for benefit.",
+        "3Tone & stiffness dropLocal circulation improves and muscle stiffness declinesIn a 2026 cervical MPS randomized trial, classical dry needling lowered objective muscle stiffness and raised pressure pain thresholds more than static or sham needling.Stiffness decreased by 35.8–45.9 N/m relative to sham needling (p < 0.001).",
+        "4Active consolidationShort-lived soreness gives way to guided movementPost-needling soreness typically lasts 24–48 hours. Combining dry needling with stretching and progressive strengthening helps maintain gains beyond the short term.Use the pain-reduced window after needling to restore normal joint range and load tolerance."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Techniques",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep Dry NeedlingA trained clinician selects an intramuscular target from the examination and plans access around the pleura, nerves, vessels and other nearby structures. Needle length, insertion depth and trajectory depend on that individual anatomy.Targeting: Individual anatomical assessmentAn assessed muscle target with an appropriate access route",
+        "Superficial Dry Needling (Baldry Technique)Superficial approaches stimulate tissue above the muscle. Their tissue target and stimulation differ from intramuscular needling; tolerability and benefit depend on the protocol and presentation.Targeting: Superficial tissue; individual assessmentA clinician-selected superficial approach",
+        "Needle ManipulationSome protocols move the needle within the selected muscle; others retain it with less movement. The clinician chooses the method and limits manipulation according to anatomy, consent and response.Targeting: Determined before insertionA defined protocol for the assessed condition",
+        "Ultrasound-Guided Dry NeedlingUltrasound can help visualize a selected target and nearby structures. Piriformis trials used ultrasound-guided needling; their results apply to assessed piriformis syndrome, with short follow-up. [5]Targeting: Selected from anatomy and imagingSelected deep targets assessed by a trained clinician"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common target muscles in clinical dry needling",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TrapeziusFrequently needled with a pincer grasp to keep the needle parallel to the chest wall and away from the lung apex.Referred zone: lateral neck, temporal headache, and upper shoulder ridge.",
+        "InfraspinatusBacked by the solid scapular blade, making it a safe and high-yield target for anterior shoulder pain.Referred zone: deep anterior shoulder joint and lateral upper arm.",
+        "Gluteus mediusKey pelvic stabilizer on the outer ilium; commonly involved in lateral hip and low back pain.Referred zone: iliac crest, lower lumbar band, and outer buttock.",
+        "Quadratus lumborumDeep paraspinal muscle requiring strict lateral anatomical landmarks to avoid renal and pleural structures.Referred zone: sacroiliac joint, greater trochanter, and deep buttock."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Open muscle profileMap pain hereOpen 3D Atlas"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "What to Expect During Treatment",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Initial Needle InsertionSkin penetration may feel like a brief prick. Tell the clinician about needle anxiety or previous fainting so the position and treatment plan can be adjusted.",
+        "2Local Twitch ResponseA brief contraction can feel like a cramp or jump in the muscle. A twitch is not required to show that treatment helped; the clinician reviews pain and activity afterward.",
+        "3Clinician-Selected StimulationThe number of targets and amount of needle manipulation depend on the examination, technique and tolerance. Consent continues throughout the procedure.",
+        "4Session DurationThe visit includes assessment, positioning, needling and review. Needling duration follows the chosen technique and number of examined targets.",
+        "5Post-Treatment SorenessLocal soreness can last into the following days. It should settle; worsening pain or new chest, breathing or neurological symptoms need assessment."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/needling-with-ultrasound.avif",
+      "alt": "Ultrasound screen and gloved hands placing a needle in a leg"
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling of the leg with ultrasound: the screen shows the tissue while the needle is placed.Delgado Álvarez et al., Cureus, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling of a foot muscle, the abductor hallucis, filmed for a clinical trial on heel pain. The thin needle enters through a guide tube and is moved gently in the muscle.Cotchett et al., J Foot Ankle Res, 2011, CC BY 2.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "Conditions Studied",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Tension-Type HeadachesA sham-controlled chronic tension-type headache trial used six sessions over two weeks; 160 participants completed. Headache outcomes improved and were followed for one month. This concerns diagnosed chronic tension-type headache, not every headache with neck tenderness. [6]",
+        "Neck PainIn 77 adults with mechanical neck pain, adding dry needling to exercise and manual therapy did not improve pain or disability beyond sham through one year. Assess the neck presentation and rehabilitation response before adding a procedure. [7]",
+        "Shoulder PainSelected myofascial shoulder presentations have short-term evidence. One trapezius trial favored needling over sham for pain during the following week; this does not establish treatment of a rotator-cuff tear. [3]",
+        "Low Back PainThe 2021 low-back guideline allows considering dry needling alongside other treatments for short-term relief in chronic low-back pain. It does not identify QL, multifidus or another individual muscle as the cause. [8]",
+        "Tennis Elbow (Lateral Epicondylalgia)The 2022 lateral-elbow guideline recommends tendon or trigger-point dry needling for pain and functional deficits associated with lateral elbow tendinopathy. These are distinct targets selected from the elbow examination. [9]",
+        "Plantar FasciitisThe 2023 heel-pain guideline recommends dry needling of gastrocnemius, soleus and plantar-muscle trigger points for plantar heel pain. The indication is an assessed heel-pain presentation, rather than calf tenderness alone. [10]",
+        "TMJ / Jaw PainA 2026 sham-controlled study of masseter and anterior temporalis needling found pain relief at ten minutes in myofascial TMD; it did not establish lasting benefit. Jaw movement, self-management and selected manual care remain relevant options. [11]",
+        "Piriformis SyndromeA 32-person trial of ultrasound-guided needling found better pain relief than waiting-list care at one week. A later comparison with radial shockwave found no clear difference at one and three months; neither trial established benefit over a sham procedure. [5, 12]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Evidence Base",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Dry needling can reduce pain in selected myofascial presentations, usually over days to weeks. Its added benefit depends on the diagnosis and the other care provided. Evidence for lasting functional improvement is less consistent."
+    },
+    {
+      "kind": "p",
+      "text": "Pai et al. (2021) found greater pain relief than sham from days 2–7 after one trapezius session in chronic shoulder myofascial pain (43 randomized, 41 analyzed [3]). Its first author, Marcus Yu Bin Pai, is an author of this site. Gattie (2021) found no added pain or disability benefit versus sham when both accompanied exercise and manual care in 77 mechanical-neck-pain patients, through one year [7]."
+    },
+    {
+      "kind": "p",
+      "text": "The 2021 low-back guideline permits considering dry needling alongside other care for short-term chronic low-back pain relief [8]. In a 2026 piriformis comparison, 44 of 48 participants completed three weekly needling or radial-shockwave sessions plus stretching. Both groups improved at one and three months, without a clear difference; no sham arm tested the specific procedure effect [12]."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain ReductionSome positive trials measure days to weeks, not durable recovery",
+        "Range of MotionRange changes vary by condition and do not identify the pain source",
+        "Daily FunctionRecheck the activity that mattered before treatment; tenderness alone is insufficient"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Safety profile & randomized trial outcomes for dry needling",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed data"
+    },
+    {
+      "kind": "h",
+      "text": "Safety (7,629 sessions)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Prospective survey of adverse events across 7,629 trigger point dry needling treatments (Brady et al., 2014)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "All mild adverse events19.18% (1,463)",
+        "Local bruising (most common)7.55% (576)",
+        "Serious adverse events0 cases (upper bound ≤0.04%)"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Zero significant complications were recorded across 7,629 treatments; anatomical caution remains essential over the thoracic cage and neck."
+    },
+    {
+      "kind": "p",
+      "text": "Brady et al. (2014) · J Man Manip Ther"
+    },
+    {
+      "kind": "h",
+      "text": "Stiffness drop (2026 RCT)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Between-group reduction in cervical muscle stiffness (N/m) favoring classical dry needling over comparators (2026)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Classical DN vs sham needling−35.8 to −45.9 N/m",
+        "Classical DN vs static DN−37.9 to −44.7 N/m",
+        "Static DN vs sham (no diff)No significant difference"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Classical dry needling also increased pressure pain thresholds by 5.13–7.19 N/cm² vs sham needling (p < 0.05)."
+    },
+    {
+      "kind": "p",
+      "text": "Static vs Classical vs Sham DN (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Study Courses and Reassessment",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius trialOne session; pain benefit over sham was observed during the following week. [3]",
+        "Piriformis trialThree weekly sessions plus stretching; follow-up at one and three months. The active-comparator study did not establish equivalence. [12]",
+        "Neck-pain trialSeven multimodal visits over four weeks; adding needling did not improve outcomes over sham through one year. [7]"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Post-Treatment Care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Post-Treatment Care ChecklistContinue comfortable movement and the agreed rehabilitation planMonitor local soreness and bruising as they settleAdjust heavy activity to soreness and the underlying conditionReport persistent or worsening symptoms to the treating clinicianSeek urgent assessment for chest pain or breathing difficulty after upper-body needling"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comfortable MovementContinue the agreed movement program within comfort. Select stretching for a relevant mobility limitation and keep it comfortable.",
+        "Local SorenessMild local soreness or bruising may follow treatment. Monitor whether it settles; report pain that is substantial, worsening or unlike the expected local soreness.",
+        "Return to LoadingAdjust strenuous activity to the treated condition, current soreness and the agreed rehabilitation plan.",
+        "Symptoms Needing Prompt AssessmentChest pain, shortness of breath or a new persistent cough after neck, shoulder or chest-region needling require urgent assessment for pneumothorax. New weakness, spreading numbness, fever or increasing local redness also need assessment. [13]"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Mild soreness or bruising occurred in roughly 1 in 5 sessions. Zero serious events occurred in this cohort, though strict anatomical landmarks remain essential near the ribcage and neck.Prospective clinical cohortSource: Brady S, McEvoy J, Dommerholt J, Doody C · Journal of Manual and Manipulative Therapy (2014) · 7,629 sessions (39 clinicians)Read study summary Replay animation"
+    },
+    {
+      "kind": "p",
+      "text": "Source. Randomized trial, Biosensors, 2026; 44 participants.How we checked. The four counts were found in the adverse-event table of the full text. One small trial: it shows discomfort, not treatment results.Read the study"
+    },
+    {
+      "kind": "p",
+      "text": "Source. Mayoral and colleagues, Evidence-Based Complementary and Alternative Medicine, 2013; 40 participants.How we checked. The eight pain values were found in the full text; the statement about one, three and six months is in the PubMed abstract.Read the study"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoUpper trapezius stretch View steps & dosage",
+        "Play demoLevator scapulae stretch View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage",
+        "Play demoInfraspinatus ball release View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Compare treatmentsBrowse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "13 recent full-text studies · 59 comparisons (27 favored active care · 23 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–3 months · 1–4 weeks · 6+ months · Immediate"
+    },
+    {
+      "kind": "p",
+      "text": "Randomized ED trial (49 adults, 2026): trigger point injection reduced acute low back pain faster at 30 minutes (87% vs 33% with dry needling). Preliminary short-term data.Clinical trial · 2026Şengün et al., Med Sci Monit, 2026. 49 people."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Neurophysiological and Structural–Mechanical Changes Associated with Dry Needling in Post-Stroke Spasticity: A Systematic ReviewSystematic review · Journal of Clinical Medicine",
+        "2024Dry Needling and Acupuncture for Scars—A Systematic ReviewSystematic review · Journal of Clinical Medicine",
+        "2023Clinical Effectiveness of Dry Needling in Patients with Musculoskeletal Pain—An Umbrella ReviewSystematic review · Journal of Clinical Medicine",
+        "2026Effects on deep dry needling of the TIBIALIS posterior muscle on plantar pressure distribution: A single-blinded randomized controlled baropodometric trialRandomized trial · PLoS One"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Observed clinical protocol ranges in our library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A field stays blank when the study does not give the value."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/trp-dosimetry-instruments-plate.webp",
+      "alt": "Overhead precision arrangement of dry-needling filament, shockwave handpiece, laser probe, and neuromodulation disc on stone"
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Parameter",
+        "Observed range",
+        "Studies"
+      ],
+      "rows": [
+        [
+          "Filament diameter",
+          "0.25–0.32 mm",
+          "10 (5%)"
+        ],
+        [
+          "Needle length / depth",
+          "25–75 mm (region-dependent)",
+          "12 (6%)"
+        ],
+        [
+          "Local twitch response (LTR) tracked",
+          "Elicitation & clinical role evaluated",
+          "41 (20%)"
+        ],
+        [
+          "Deep vs superficial technique",
+          "Deep intramuscular vs superficial",
+          "21 (10%)"
+        ],
+        [
+          "Session schedule",
+          "1 session (acute) to 2–12 sessions",
+          "49 (24%)"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "n = 206 (135 RCT / SR / MA)Full dosimetry atlas"
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Hsieh YL et al. Spinal cord mechanism involving the remote effects of dry needling on the irritability of myofascial trigger spots in rabbit skeletal muscle. Arch Phys Med Rehabil. 2011.",
+        "2Shah JP et al. Biochemicals associated with pain and inflammation are elevated in sites near to and remote from active myofascial trigger points. Arch Phys Med Rehabil. 2008.",
+        "3Pai MYB et al. Dry needling has lasting analgesic effect in shoulder pain: a double-blind, sham-controlled trial. Pain Rep. 2021.",
+        "4Albin SR et al. The effect of dry needling on gastrocnemius muscle stiffness and strength in participants with latent trigger points. J Electromyogr Kinesiol. 2020.",
+        "5Tabatabaiee A et al. Ultrasound-guided dry needling decreases pain in patients with piriformis syndrome. Muscle Nerve. 2019.",
+        "6Gildir S et al. A randomized trial of trigger point dry needling versus sham needling for chronic tension-type headache. Medicine (Baltimore). 2019.",
+        "7Gattie E et al. Dry Needling Adds No Benefit to the Treatment of Neck Pain: A Sham-Controlled Randomized Clinical Trial With 1-Year Follow-up. J Orthop Sports Phys Ther. 2021.",
+        "8George SZ et al. Interventions for the Management of Acute and Chronic Low Back Pain: Revision 2021. J Orthop Sports Phys Ther. 2021.",
+        "9Lucado AM et al. Lateral Elbow Pain and Muscle Function Impairments. J Orthop Sports Phys Ther. 2022.",
+        "10Koc TA Jr et al. Heel Pain - Plantar Fasciitis: Revision 2023. J Orthop Sports Phys Ther. 2023.",
+        "11Durmaz N et al. Immediate Effects of Dry Needling in Patients with Myofascial Temporomandibular Disorders: A Randomized Controlled Trial. Healthcare (Basel). 2026.",
+        "12Dede BT et al. Extracorporeal shock wave therapy versus dry needling for piriformis syndrome: A randomized clinical trial. Turk J Phys Med Rehabil. 2026.",
+        "13Bontinck JSB et al. Pneumothorax as a complication of dry needling technique. ERJ Open Res. 2024."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/dry-needling/"
+}

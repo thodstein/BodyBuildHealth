@@ -1,0 +1,466 @@
+{
+  "id": "polymyalgia-rheumatica",
+  "slug": "polymyalgia-rheumatica",
+  "title": "Polymyalgia Rheumatica",
+  "summary": "Both shoulders stiff every morning after 50? How polymyalgia rheumatica differs from trigger point pain, how it is diagnosed and what treatment involves.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What it feels like",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The pain and stiffness usually build up within a few days to a couple of weeks [1]. Turning over in bed or getting dressed becomes hard work. In a British survey of 654 people with a new diagnosis, 95% were stiff in the morning, and in 71% this lasted more than an hour. Nearly two thirds could not raise their arms above their head. More than half were also stiff at other times of the day and at night [2]."
+    },
+    {
+      "kind": "p",
+      "text": "Many people feel unusually tired, and some lose their appetite or a little weight [3]. They may feel weak, but tested strength is usually normal: pain and stiffness stop the movement [1]."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Feature",
+        "Polymyalgia rheumatica",
+        "Trigger point pain"
+      ],
+      "rows": [
+        [
+          "Where it hurts",
+          "Both shoulders, and in most people both hips [3]. The neck is often involved [1].",
+          "Usually one region, often more on one side, in the pattern of a muscle [4]."
+        ],
+        [
+          "Mornings",
+          "Stiff for more than 45 minutes [5], often for hours [3].",
+          "Sore or tight at first, usually easier after a little movement."
+        ],
+        [
+          "What brings it on",
+          "Rest. People describe seizing up after sitting [6].",
+          "Load, such as a repeated task, a heavy bag or a posture held too long, sitting included."
+        ],
+        [
+          "Pressing the muscle",
+          "Tender in several places around shoulders and thighs [1].",
+          "One spot in a taut band brings back the familiar pain [7]."
+        ],
+        [
+          "Blood tests",
+          "Signs of inflammation in most people.",
+          "Normal."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "A sore trapezius fits both conditions. Two sore shoulders and an hour of morning stiffness that were not there a month ago are a good reason for a blood test."
+    },
+    {
+      "kind": "h",
+      "text": "Who gets it",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Polymyalgia rheumatica is the second most common inflammatory rheumatic disease of older adults, after rheumatoid arthritis [8]. It almost never starts before the age of 50 and is most frequent between 70 and 79. Women have it two to three times as often as men [9]. It is most common in people of northern European descent, and its cause is unknown. A similar illness can appear during cancer treatment with immune checkpoint inhibitors [1]."
+    },
+    {
+      "kind": "p",
+      "text": "The diagnosis often takes time. At an Irish clinic that sees patients within three days of referral, half had already had symptoms for nine weeks or longer when a rheumatologist saw them [3]."
+    },
+    {
+      "kind": "h",
+      "text": "What is inflamed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The name means pain in many muscles, yet most of the inflammation sits beside them. Scans show it in the bursa on top of the shoulder, the sheath of the long biceps tendon, the lining of the shoulder and hip joints, and small bursae at the back of the neck [9]. In 40 people who had an MRI of the pelvis, the tendons of the gluteus medius and minimus and of the upper hamstrings were inflamed in every one [10]."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/diagram-shoulder-lining.webp",
+      "alt": "Right shoulder seen from the front, with the outer muscle cut away. A reddish pad lies under the roof of the shoulder, a reddish sleeve wraps the biceps tendon and a paler layer lines the joint. The muscles, in blue, are around them."
+    },
+    {
+      "kind": "p",
+      "text": "1Bursa on top of the shoulder2Sheath of the biceps tendon3Lining of the shoulder joint4Deltoid, cut to show what lies under itIt feels like muscle pain, but most of the inflammation sits beside the muscle.BodyParts3D, © The Database Center for Life Science, CC BY 4.0 · Model simplified and recoloured"
+    },
+    {
+      "kind": "p",
+      "text": "In the muscle itself, biopsies of the deltoid show no collection of inflammatory cells [1]. But the fluid inside the aching trapezius and thigh muscles of 20 untreated people held far more inflammatory messengers than that of 20 controls. Two weeks of prednisolone brought the levels back to normal [11]. No study seems to have tested whether massage or needling changes them. One of the messengers, interleukin-6, seems to drive much of the illness [1], and some newer drugs block it."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/polymyalgia-pet.avif",
+      "alt": "Whole-body PET scan in blue, green, yellow and red"
+    },
+    {
+      "kind": "p",
+      "text": "PET scan of a 76-year-old woman with polymyalgia rheumatica. The inflamed areas take up more of the tracer: both shoulders, the hips and other joints. The brain, the kidneys and the bladder normally look bright on this scan.Shiba et al., JMA J, 2025, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Where trigger points come in",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several muscles refer pain to the places where polymyalgia rheumatica hurts:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trapezius and levator scapulae: the side and angle of the neck, and the inner edge of the shoulder blade.",
+        "Infraspinatus: deep in the front of the shoulder and down the arm.",
+        "Supraspinatus and deltoid: the outer shoulder and upper arm, right over the bursa that is inflamed in this disease.",
+        "Gluteus medius and gluteus minimus: the buttock, the side of the hip and the outer thigh.",
+        "Iliopsoas: the groin and the front of the thigh."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Among 72 people with long-lasting pain in one shoulder, the infraspinatus had active points in 77% and the upper trapezius in 58% [7]. A review rated this study and six others as low quality [12]. No study seems to have looked for trigger points in polymyalgia rheumatica."
+    },
+    {
+      "kind": "h",
+      "text": "Before the diagnosis",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Massage, heat or needling may ease a sore spot for a short time. If both shoulders are just as stiff the next morning, session after session, the diagnosis needs another look."
+    },
+    {
+      "kind": "h",
+      "text": "After the inflammation settles",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "This is where muscle care fits best. What remains may be local, such as one shoulder that hurts on lifting or a tender band beside the shoulder blade. Pain from osteoarthritis or an irritated tendon can also return as the steroid dose comes down [13]."
+    },
+    {
+      "kind": "p",
+      "text": "In 66 people aged 65 or older with ordinary shoulder pain, needling two trigger points brought more relief at one week than needling one, but nobody went untreated [14]. If you take prednisone, say so before needling or firm massage, because over months the skin bruises more easily, even at low doses [15]."
+    },
+    {
+      "kind": "h",
+      "text": "What else can feel the same",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "At the Irish clinic, 39% of the 172 people referred with suspected polymyalgia rheumatica had something else. Osteoarthritis and inflammatory arthritis were the most common [3]."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Possibility",
+        "What suggests it",
+        "What sorts it out"
+      ],
+      "rows": [
+        [
+          "Myofascial pain from trigger points",
+          "One region, often more on one side, tied to a posture or a task.",
+          "Pressing one spot brings back the familiar pain [7]."
+        ],
+        [
+          "Frozen shoulder",
+          "Usually one shoulder, slowly losing movement.",
+          "The arm stays blocked even when the examiner moves it."
+        ],
+        [
+          "Rotator cuff tendinopathy",
+          "Pain on lifting the arm or lying on that side.",
+          "Shoulder tests and ultrasound. Long morning stiffness, hip pain and raised blood markers point away from it [5]."
+        ],
+        [
+          "Rheumatoid arthritis starting later in life",
+          "Swollen knuckles or wrists on both sides, besides the shoulders [1].",
+          "Antibody tests (rheumatoid factor and anti-CCP) and follow-up, because early on the two can look the same."
+        ],
+        [
+          "Underactive thyroid",
+          "Diffuse aching and fatigue [1].",
+          "A thyroid blood test (TSH)."
+        ],
+        [
+          "Statin muscle symptoms or inflammatory myopathy",
+          "Aching that began after a new medicine. Or true weakness, sometimes with trouble swallowing [1].",
+          "A review of your medicines and a muscle enzyme test (creatine kinase). See Medical causes of muscle pain."
+        ],
+        [
+          "Fibromyalgia",
+          "Pain all over the body, with fatigue, for years. It usually begins at a younger age [1].",
+          "The history, with normal blood markers [1]."
+        ],
+        [
+          "Osteoarthritis of the neck or hip",
+          "Pain with use, and a shorter spell of morning stiffness. Groin pain when the hip is turned.",
+          "Examination and an X-ray, with normal blood markers [1]."
+        ],
+        [
+          "Infection or cancer",
+          "Fever, night sweats, marked weight loss or bone pain [9]. Steroids that bring little relief, or relief that soon fades [1].",
+          "Blood cultures, blood protein tests and scans, chosen by the findings [9]."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "When to get emergency care",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Go to an emergency department for a sudden change or loss of vision. Get care the same day for a new headache, a tender scalp, or jaw pain when you chew [16]. These can be signs of giant cell arteritis, an inflammation of the arteries that can take away sight. About 15% to 20% of people with polymyalgia rheumatica have it [17], at the start or later, for example as the steroid dose comes down [1]. When suspicion is strong, treatment starts before the test results are in [18]."
+    },
+    {
+      "kind": "h",
+      "text": "How it is assessed",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "No single test confirms the diagnosis. The examiner asks how it began and how long the mornings are stiff, then checks shoulders, hips, strength, hands and the arteries at the temples."
+    },
+    {
+      "kind": "h",
+      "text": "Blood tests",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "C-reactive protein (CRP) and the erythrocyte sedimentation rate (ESR) show inflammation. In 7% to 22% of people the ESR is not raised at diagnosis, but then the CRP usually is [19]. Both can be normal, in 1.2% of 178 people in one series [19] and in 8 of 54 in another [20]. Other explanations are then considered first [19]. High results are not specific, because infection and other diseases raise both."
+    },
+    {
+      "kind": "h",
+      "text": "Ultrasound",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound can show the inflamed bursa and the fluid around the biceps tendon. In a 2026 study of two groups, 92 and 93 people with suspected disease, it found an inflamed site in over nine in ten of those who had it. A clear scan makes the diagnosis unlikely. A positive one is less decisive, because other inflammatory diseases look similar [21]."
+    },
+    {
+      "kind": "h",
+      "text": "The 2012 criteria",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Your report may mention this score. After age 50, with pain in both shoulders and a raised CRP or ESR, it gives points for morning stiffness of more than 45 minutes, hip pain or limited hip movement, negative tests for rheumatoid arthritis, and no other painful joints [5]. It was built for research, and at the Irish clinic 71% of the people with a different diagnosis met it too [3]."
+    },
+    {
+      "kind": "h",
+      "text": "Seeing a specialist early",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The European recommendations published in 2026 advise specialist assessment for everyone with suspected polymyalgia rheumatica. Steroids can usually wait until the diagnosis is confirmed [18], since they can hide the findings on blood tests and scans [17]. The British guideline of the same year accepts care by the family doctor in typical cases, and asks for a specialist when features are unusual, after two relapses or after 18 months of steroids [16]. Feeling better on prednisone does not settle it, because several other diseases improve too [19]."
+    },
+    {
+      "kind": "h",
+      "text": "What helps",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Glucocorticoids",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Prednisone or prednisolone by mouth, in a fairly low dose, is the main treatment. Symptoms were gone within two days in a study of 20 people [11]; in a larger one, 71% had a complete response at four weeks [5]. If there is little change after a week or two, the dose and the diagnosis are reviewed [16]."
+    },
+    {
+      "kind": "p",
+      "text": "The dose is then lowered in small steps, over 4 to 12 months in recent guidelines [8, 16]. In pooled studies, 43% had at least one relapse in the first year, and 77% were still taking a steroid at one year, 51% at two years and 25% at five years [22]. A relapse is usually treated by going back to the last dose that worked and coming down more gradually [9]. Blood tests can miss it: CRP is normal in up to 17% of relapses [17]."
+    },
+    {
+      "kind": "h",
+      "text": "What steroids do to muscle and bone",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Months of treatment can weaken the muscles of the hips and shoulders. The weakness is painless, shows up on the stairs or on rising from a chair, and can be mistaken for a relapse [17]."
+    },
+    {
+      "kind": "p",
+      "text": "Bone loses density even at low doses [17]. Among 12,136 people with polymyalgia rheumatica in British primary care, fractures were 63% more frequent than in similar people without it [23]. A smaller American study found no excess of fractures, but more cataracts [24]. The 2026 British guideline recommends bone protection for everyone treated for the disease [16]. The American one asks for an early check of fracture risk, with a bone density scan, when steroids will be taken for more than three months [25]. Bone protection is easily missed: only 8 of 39 people who reached the Irish clinic on a steroid had any [3]."
+    },
+    {
+      "kind": "p",
+      "text": "At that clinic, 75% of patients had some side effect within a year, most often poor sleep [3]. Long use raises the risk of infection, so ask which vaccines you need [17]. See Corticosteroids."
+    },
+    {
+      "kind": "h",
+      "text": "Drugs that spare steroids",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "These are considered when the disease keeps returning or when steroids are especially risky [8, 18]. Two are approved in the United States for adults whom steroids do not control, or who cannot come off them: sarilumab, since 2023 [17], and secukinumab, since November 2026 [26]. Sarilumab is also approved in Europe [16]."
+    },
+    {
+      "kind": "p",
+      "text": "Sarilumab blocks the interleukin-6 receptor. In 118 people who had relapsed, 28% were in sustained remission after a year, against 10% on placebo. They had taken less than half as much steroid, partly because their plan was shorter by design, and 15% developed low white blood cells [27]. Tocilizumab, a related drug, did better than placebo in two trials but is not approved for this disease [16]. Both lower the CRP directly, so it stops being a guide [17]."
+    },
+    {
+      "kind": "p",
+      "text": "Secukinumab blocks another messenger, interleukin-17A. In 381 people with a recent relapse, about 41% were in sustained remission after a year, against 20% on placebo. Colds, urinary infections and fungal infections were more common [28]."
+    },
+    {
+      "kind": "p",
+      "text": "Methotrexate is an older drug, and trials at low doses disagreed about it. In a 2026 trial of a higher dose, started soon after diagnosis, 80% were in remission without steroids at one year, against 46% on placebo; 58 people were analyzed [29]. The British guideline suggests considering it early [16]; the European one lists it as a possible alternative [18]."
+    },
+    {
+      "kind": "h",
+      "text": "Exercise",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "German, Austrian and Swiss guidelines advise an individual exercise program for older and frail patients [8]. In a study of 36 patients, 21 months after starting steroids and with the disease quiet, the women still walked and rose from a chair more slowly than other women of their age [30]. No trial has shown which program is best [17], so the plan borrows from what helps older adults in general: strength, balance and walking [16]."
+    },
+    {
+      "kind": "h",
+      "text": "What you can do at home",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "At first, easy movement is enough. Add strength work when the mornings improve, and do it later in the day. A reasonable order is:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pendulum swings, to move a sore shoulder without lifting it;",
+        "Wall walk, one arm at a time, to regain reach;",
+        "Scapular retraction, for the muscles between the shoulder blades;",
+        "Chair squat, for the thighs and hips that steroids tend to weaken;",
+        "Tandem stance, beside a counter, for balance."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Daily walking fits around all of these. If long morning stiffness returns on both sides, call your doctor."
+    },
+    {
+      "kind": "p",
+      "text": "While the dose comes down, a weekly note helps: minutes of morning stiffness, how high your arms go, and the dose. Do not stop a steroid suddenly, because after long use the body needs time to make enough of its own cortisol again [31]. Ask in advance what to do with the dose if you fall ill [16]."
+    },
+    {
+      "kind": "h",
+      "text": "Questions people ask",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Why do I still ache after stopping prednisone?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "It may be a relapse, an old joint or tendon problem [13], the body adjusting to life without the steroid, or low cortisol [16]. In a Danish study of 267 people who had stopped some weeks before, about a third of those who filled in a questionnaire had symptoms that can go with low cortisol, but only 1.9% of the group had it on testing [32]."
+    },
+    {
+      "kind": "h",
+      "text": "Is it a sign of cancer?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Rarely. A British study of 2,877 patients found more cancers than expected in the first six months [33], some perhaps mistaken for polymyalgia rheumatica at first. A Norwegian study that followed 296 patients, most of them for life, found no excess [34]."
+    },
+    {
+      "kind": "h",
+      "text": "In short",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "After 50, new pain in both shoulders with long morning stiffness deserves an early visit to a doctor and a blood test.",
+        "Steroids help most people quickly, and many need them for more than a year.",
+        "Trigger point care and exercise are most useful once the inflammation is under control."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Related: Medical causes of muscle pain, Shoulder pain patterns, Pain in older adults"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoPendulum swings View steps & dosage",
+        "Play demoWall walk View steps & dosage",
+        "Play demoChair squat View steps & dosage",
+        "Play demoTandem stance View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Lundberg IE et al. An update on polymyalgia rheumatica. J Intern Med. 2022.",
+        "2Muller S et al. Characterising those with incident polymyalgia rheumatica in primary care: results from the PMR Cohort Study. Arthritis Res Ther. 2016.",
+        "3Cowley S et al. Real-world outcomes of a dedicated fast-track polymyalgia rheumatica clinic. Rheumatology (Oxford). 2025.",
+        "4Yunus MB et al. Primary fibromyalgia syndrome and myofascial pain syndrome: clinical features and muscle pathology. Arch Phys Med Rehabil. 1988.",
+        "5Dasgupta B et al. 2012 provisional classification criteria for polymyalgia rheumatica: a European League Against Rheumatism/American College of Rheumatology collaborative initiative. Ann Rheum Dis. 2012.",
+        "6Yates M et al. Patient experiences of PMR: a qualitative narrative literature review. Rheumatol Adv Pract. 2026.",
+        "7Bron C et al. High prevalence of shoulder girdle muscles with myofascial trigger points in patients with shoulder pain. BMC Musculoskelet Disord. 2011.",
+        "8Buttgereit F et al. Recommendations of the German, Austrian and Swiss rheumatology and other medical societies for the management of polymyalgia rheumatica. Rheumatology (Oxford). 2026.",
+        "9Tengesdal S et al. Norwegian society of rheumatology recommendations on diagnosis and treatment of patients with Polymyalgia Rheumatica: a narrative review. BMC Rheumatol. 2024.",
+        "10Fruth M et al. Use of contrast-enhanced magnetic resonance imaging of the pelvis to describe changes at different anatomic sites which are potentially specific for polymyalgia rheumatica. Clin Exp Rheumatol. 2018.",
+        "11Kreiner F et al. Increased muscle interstitial levels of inflammatory cytokines in polymyalgia rheumatica. Arthritis Rheum. 2010.",
+        "12Ribeiro DC et al. The prevalence of myofascial trigger points in neck and shoulder-related disorders: a systematic review of the literature. BMC Musculoskelet Disord. 2018.",
+        "13Espígol-Frigolé G et al. Polymyalgia rheumatica. Lancet. 2023.",
+        "14Calvo-Lobo C et al. Dry Needling on the Infraspinatus Latent and Active Myofascial Trigger Points in Older Adults With Nonspecific Shoulder Pain: A Randomized Clinical Trial. J Geriatr Phys Ther. 2018.",
+        "15Curtis JR et al. Population-based assessment of adverse events associated with long-term glucocorticoid use. Arthritis Rheum. 2006.",
+        "16Toyoda T et al. The 2026 British Society for Rheumatology guideline for the treatment of polymyalgia rheumatica. Rheumatology (Oxford). 2026.",
+        "17Harkins P et al. Modern Management of Isolated Polymyalgia Rheumatica. Rheumatol Ther. 2025.",
+        "18Mukhtyar CB et al. 2025 EULAR recommendations for the management of polymyalgia rheumatica and primary large vessel vasculitis. Ann Rheum Dis. 2026.",
+        "19Manzo C et al. Polymyalgia rheumatica with normal values of both erythrocyte sedimentation rate and C-reactive protein concentration at the time of diagnosis: a four-point guidance. Reumatologia. 2018.",
+        "20Kara M et al. Diagnostic difficulties in polymyalgia rheumatica cases with normal erythrocyte sedimentation rate and C-reactive protein values. Medicine (Baltimore). 2023.",
+        "21Våben CS et al. Diagnostic accuracy of musculoskeletal ultrasound in suspected polymyalgia rheumatica: a multicentre, cohort study. Lancet Rheumatol. 2026.",
+        "22Floris A et al. Long-term glucocorticoid treatment and high relapse rate remain unresolved issues in the real-life management of polymyalgia rheumatica: a systematic literature review and meta-analysis. Clin Rheumatol. 2022.",
+        "23Paskins Z et al. Risk of fracture among patients with polymyalgia rheumatica and giant cell arteritis: a population-based study. BMC Med. 2018.",
+        "24Shbeeb I et al. Comparable Rates of Glucocorticoid-Associated Adverse Events in Patients With Polymyalgia Rheumatica and Comorbidities in the General Population. Arthritis Care Res (Hoboken). 2018.",
+        "25Humphrey MB et al. 2022 American College of Rheumatology Guideline for the Prevention and Treatment of Glucocorticoid-Induced Osteoporosis. Arthritis Rheumatol. 2023.",
+        "26U.S. Food and Drug Administration. Cosentyx (secukinumab) prescribing information. November 2026.",
+        "27Spiera RF et al. Sarilumab for Relapse of Polymyalgia Rheumatica during Glucocorticoid Taper. N Engl J Med. 2023.",
+        "28Stone JH et al. Phase 3 Trial of Secukinumab in Polymyalgia Rheumatica. N Engl J Med. 2026.",
+        "29Bolhuis TE et al. Results of a 1-year randomised double-blind placebo-controlled trial with methotrexate 25 mg/week in recently diagnosed polymyalgia rheumatica. Ann Rheum Dis. 2026.",
+        "30Leung JL et al. Changes to physical function and body composition during the first 2 years of polymyalgia rheumatica. Rheumatology (Oxford). 2025.",
+        "31Beuschlein F et al. European Society of Endocrinology and Endocrine Society Joint Clinical Guideline: Diagnosis and Therapy of Glucocorticoid-induced Adrenal Insufficiency. J Clin Endocrinol Metab. 2024.",
+        "32Hansen SB et al. Changes in Adrenal Function and Insufficiency Symptoms After Cessation of Prednisolone. JAMA Netw Open. 2025.",
+        "33Muller S et al. Is cancer associated with polymyalgia rheumatica? A cohort study in the General Practice Research Database. Ann Rheum Dis. 2014.",
+        "34Tengesdal S et al. Lifetime risk of malignancy in polymyalgia rheumatica: a population-based matched cohort study from southern Norway. Rheumatology (Oxford). 2026."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/polymyalgia-rheumatica/"
+}

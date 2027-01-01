@@ -1,0 +1,504 @@
+{
+  "id": "walking",
+  "slug": "walking",
+  "title": "Walking for Myofascial Health",
+  "summary": "Not just “go for a walk” — how pace, form, environment, and consistency shape whether walking helps or hurts",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Why Walking Is Underrated",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Walking is one of the simplest movement strategies available to pain patients. It requires very little equipment, can be scaled up or down easily, and often improves pain tolerance, stiffness, mood, and confidence in movement. It is frequently undervalued precisely because it looks so simple."
+    },
+    {
+      "kind": "p",
+      "text": "Walking is often most helpful when it feels easy enough to repeat — not when it turns into another challenge to survive."
+    },
+    {
+      "kind": "h",
+      "text": "What Walking Can Do for Pain Patients",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "CirculationWalking improves blood flow, which may help stiff or painful muscles feel less guarded and more workable.",
+        "Gentle Muscle ActivationIt keeps major muscle groups active without the higher forces associated with many formal exercise modes.",
+        "Reduced StiffnessMany patients notice less stiffness and better movement quality after an easy walk than after resting still.",
+        "Mood & Stress SupportWalking often helps mood, stress load, and pain tolerance — especially when done consistently.",
+        "Confidence in MovementA repeatable walking habit can reduce fear of movement and rebuild trust in the body.",
+        "Long-Term SustainabilityBecause walking is simple and flexible, it is one of the most sustainable exercise habits for many patients."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MediusGluteus Medius 4 trigger points mappedGastrocnemiusGastrocnemius 1 trigger point mappedSoleusSoleus 3 trigger points mappedIliopsoasIliopsoas 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Warning Signs to Stop",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Acute / Flare-UpStage 1Pain is clearly climbing during the walkYou start limping or changing your gait to protect yourselfYou feel dizzy, unwell, or unusually fatiguedYou develop sharp, unfamiliar, or clearly worsening pain"
+    },
+    {
+      "kind": "p",
+      "text": "Subacute / ImprovingStage 2Pain climbs noticeably above baseline and stays thereSymptoms remain significantly worse well after the walkYou are obviously more painful or limited the next morningYou notice new sharp or unfamiliar pain"
+    },
+    {
+      "kind": "p",
+      "text": "Chronic / MaintenanceStage 3Pain changes your gait or posture significantlySymptoms stay elevated from walk to walk instead of settlingStiffness or soreness is worsening across several sessionsThe overall walking load is outrunning recovery"
+    },
+    {
+      "kind": "p",
+      "text": "Prevention / FitnessStage 4A new pain appears and keeps buildingPain lingers well beyond the walk in a way that feels different from ordinary exertionFatigue begins to affect the rest of your day consistentlyYour walking plan starts to look like overtraining rather than health maintenance"
+    },
+    {
+      "kind": "p",
+      "text": "30 minUseful principleA comfortable, repeatable walking habit is usually more helpful than an aggressive walking plan that triggers flares"
+    },
+    {
+      "kind": "h",
+      "text": "Walking Form for Pain Patients",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "This is not about turning walking into a technical sport. It is about using a few useful cues to reduce unnecessary strain and avoid compensations that make pain worse."
+    },
+    {
+      "kind": "p",
+      "text": "Focus on One Cue at a Time Do not try to fix everything at once. Choose one cue, practice it for a while, and let the rest stay natural. Overthinking walking usually makes it stiffer, not better."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Head & NeckLook forward rather than down whenever possibleKeep the chin relaxed and the neck relatively long, not rigidAvoid a prolonged forward-head posture while walkingSmall improvements in head position usually matter more than “perfect posture”",
+        "ShouldersLet the shoulders stay relaxed rather than held up toward the earsA gentle shoulder roll before walking can help reduce bracingAllow the arms to swing naturally within a comfortable rangeDo not force a “military posture” while walking",
+        "Core & TrunkStay upright and lightly supported through the trunk without over-bracingTry to avoid large side-to-side sway if it clearly aggravates symptomsThink “tall and easy” rather than “stiff and perfect”Breathing should stay comfortable — if you cannot breathe normally, you are probably over-bracing",
+        "Hip & PelvisTry to let the hips move smoothly rather than lurching from side to sideIf one hip drops noticeably, that may be a sign to reduce pace or shorten the walkA slight whole-body forward intent is fine, but avoid bending heavily from the waistWalking should feel relatively symmetrical, even if not textbook-perfect",
+        "Knees & FeetAim for a comfortable, quiet step rather than a hard heel strikeAvoid obvious overstriding far out in front of the bodyLet the stride length feel natural rather than forcedShoe comfort and tolerance usually matter more than trying to “perfect” foot mechanics immediately",
+        "BreathingKeep breathing regular and comfortable rather than holding your breathNasal breathing can be helpful when comfortable, but do not force it if it makes you tenseIf your breathing becomes strained, you are likely walking too hard for the current goalWalking for pain relief usually works best at an effort level where breathing stays relatively easy"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/snow-walk.avif",
+      "alt": "Three people walk through the snow at night."
+    },
+    {
+      "kind": "p",
+      "text": "Three people walk through the snow at night. A short, slow walk still counts.Utagawa Hiroshige, 1833–34. The Met"
+    },
+    {
+      "kind": "h",
+      "text": "Pacing Strategies",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pacing determines whether walking becomes therapeutic or irritating. Most setbacks happen because patients walk too hard, too long, or too inconsistently — not because walking itself is a bad choice."
+    },
+    {
+      "kind": "h",
+      "text": "The Conversational Pace",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "A pace at which you can still talk comfortably is often the most useful place to start. For many pain patients, this is the sweet spot where walking helps circulation, mood, stiffness, and confidence without clearly provoking a flare."
+    },
+    {
+      "kind": "h",
+      "text": "Key Points",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "You should be able to speak in full phrases without struggling",
+        "The effort should feel easy to moderate rather than like training hard",
+        "This is often the best pace for recovery-focused walking",
+        "If symptoms rise steadily during the walk, slow down rather than “push through”"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interval Walking",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Alternating easier and slightly more active periods can help patients build tolerance without needing one continuous, demanding pace the whole time."
+    },
+    {
+      "kind": "h",
+      "text": "Key Points",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Try simple alternation between easier and slightly brisker walking",
+        "Return to an easy pace before symptoms build too much",
+        "Use intervals when continuous walking feels too demanding",
+        "The goal is pacing and tolerance, not intensity for its own sake"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Time-Based, Not Distance-Based",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "For many pain patients, time-based goals work better than distance goals. Distance can create pressure to push through pain or hurry. Time-based walking allows the body to have a better day or a worse day without turning the walk into a pass-fail test."
+    },
+    {
+      "kind": "h",
+      "text": "Key Points",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Set a duration goal rather than a mileage goal",
+        "Start with a duration that feels realistic and repeatable",
+        "Increase time gradually when recovery is consistent",
+        "Judge progress by tolerance and consistency, not only by distance covered"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Avoid the Boom-Bust Cycle",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "One of the most common walking mistakes in chronic pain is doing too much on a good day and then paying for it afterward. A slightly conservative baseline is usually more useful than an occasional heroic walk."
+    },
+    {
+      "kind": "h",
+      "text": "Key Points",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Do less than your best day would allow",
+        "Choose a walk you can repeat consistently",
+        "A shorter daily walk is often better than an exhausting long one followed by several days off",
+        "Use a diary if you need help identifying your sustainable baseline"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Activity Pacing With Breaks",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "If continuous walking is hard, build in short planned breaks. This is often more effective than waiting until the pain spikes and then stopping abruptly."
+    },
+    {
+      "kind": "h",
+      "text": "Key Points",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Break the session into smaller walking blocks if needed",
+        "Use short standing or seated recovery breaks",
+        "Gradually reduce the need for breaks over time rather than forcing continuous walking immediately",
+        "This is a useful strategy for pain-sensitive or deconditioned walkers"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Walking Programs by Pain Stage",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These stage-based suggestions are not rigid prescriptions. They are simply a way to match walking to your current irritability and tolerance. Discuss how long to walk at first, and how quickly to build up, with your doctor or therapist. Walking is generally safe for most people, but some signs mean you should stop at once and get help: sudden chest pain or tightness, severe shortness of breath that is unusual for you, sudden weakness or numbness on one side of the body, a drooping face or slurred speech, a change in consciousness, feeling faint, or one calf that is clearly swollen and tender. If any of these happens, call your local emergency number or get care at the nearest medical service. Recognizing these signs early matters much more than finishing the walk."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Acute / Flare-UpStage 1DurationShort walks onlyIntensityVery easy — more like gentle movement than exerciseTerrainFlat, predictable surfacesFrequencyOnce or twice daily if toleratedWarm-UpBegin with a very easy first minute or two instead of launching straight into a normal paceCool-DownSlow down gradually and stop before the walk becomes clearly aggravatingDuring a flare, the goal is circulation and movement confidence — not fitness. Very short walks are fine if that is all the body tolerates.",
+        "Subacute / ImprovingStage 2DurationModerate, consistent sessionsIntensityEasy to moderate, usually conversationalTerrainMostly flat with gentle variation if toleratedFrequencyMost days of the weekWarm-UpStart with a few easy minutes before settling into your intended paceCool-DownReduce speed gradually and finish feeling calmer than when you startedProgress is usually about consistency first. Increase time or challenge only when the current level feels stable and repeatable.",
+        "Chronic / MaintenanceStage 3DurationLonger steady walks as toleratedIntensityComfortable to moderately briskTerrainSome variety can be introduced graduallyFrequencyMost days, with easier days mixed in as neededWarm-UpUse a few easier minutes and allow the pace to build naturallyCool-DownFinish with a few easier minutes and simple post-walk mobility if helpfulAt this stage, walking often serves both pain maintenance and general fitness. Some patients benefit from occasional interval walking, but only if it does not re-create the flare cycle.",
+        "Prevention / FitnessStage 4DurationLonger or more varied sessionsIntensityModerate, with selected brisker segments if appropriateTerrainVaried terrain as toleratedFrequencyRegular walking with easier recovery days built inWarm-UpUse progressive pace build-up and optional dynamic movements if you respond well to themCool-DownSlow down gradually and add recovery practices that you know actually helpOnce walking becomes part of a fitness plan, the same rule still applies: it should support the rest of your life, not disrupt it."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Walking Surfaces & Environments",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Different surfaces change the demand on the body. The “best” surface is the one that matches your current symptoms, balance, confidence, and recovery goals."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Flat PavementBenefitsPredictable and easy to paceSimple to access in many neighborhoodsUseful in earlier stages when stability matters more than challengeGood for consistency and habit formationCautionsHard surfaces may feel less forgiving for some jointsVery repetitive terrain can reinforce the same movement pattern over and overRoad camber can create asymmetrical loadingBest matched with appropriate shoes and sensible duration",
+        "Trails & PathsBenefitsOften feel softer and more varied than pavementEncourage balance and proprioceptive engagementCan reduce monotony and improve enjoymentNatural environments may help stress reduction for some peopleCautionsUneven surfaces can increase ankle and balance demandsNot ideal in the most irritable or unstable phasesRequire more visual attention and body controlBetter introduced gradually rather than all at once",
+        "TreadmillBenefitsLets you control pace and incline very preciselyUseful in bad weather or when outdoor walking is impracticalCan be a good pacing tool for nervous-system-sensitive patientsEasy to stop or slow down immediatelyCautionsSome patients dislike the repetitive feelingWalking mechanics are not identical to outdoor walkingMay become monotonous for some usersBest used as a tool, not as the only walking environment if variety matters to you",
+        "Beach WalkingBenefitsCan add variety and sensory enjoymentDifferent surfaces may challenge stabilizers in new waysSome people find it calming and restorativeShoreline walking may feel more forgiving than deep sandCautionsSoft sand is much more demanding than it looksUneven sloped surfaces can load one side more than the otherNot ideal for acute flare-ups or unstable lower-limb conditionsDuration usually needs to be reduced compared with flat ground",
+        "Mall Walking / Indoor CorridorsBenefitsClimate-controlled and predictableGood in very hot, cold, or rainy conditionsUseful when restrooms, seating, or pacing breaks matterCan make routine more consistent for some patientsCautionsStill usually a hard floor surfaceOffers little terrain varietyCan become too stop-start if the walk turns into browsingBest used as a practical option, not necessarily the only one"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gear That Helps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Walking does not require much gear, but the right shoes and a few practical decisions can make the experience much easier."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comfortable Walking ShoesGood shoes matter, but “good” means comfortable, appropriate, and supportive for the individual — not necessarily the most expensive or the most technical.Key PointsReplace shoes when they are clearly worn out or no longer feel supportiveFit and comfort matter more than brand loyaltyA specialty fitting can help if walking consistently causes foot or lower-limb symptomsShoes should help you tolerate walking, not become a new source of pressure or stiffness",
+        "Insoles & Arch SupportSome walkers benefit from additional support or cushioning, especially if foot mechanics are a clear contributor. Others do better with simpler, comfortable footwear and no extra complexity.Key PointsUse added support only if it clearly improves comfort or functionDo not assume every pain problem needs an orthoticReview leg-length difference or foot-loading issues when clearly relevantFit and tolerance matter more than theory",
+        "Walking PolesWalking poles can reduce perceived load for some patients and may improve balance or rhythm. They are especially useful in hill walking, trail walking, or for patients who benefit from upper-body involvement.Key PointsUseful in selected patients, not mandatory for everyoneTechnique matters more than simply carrying the polesGood option for patients who feel more stable with themCan help distribute effort in some lower-limb-dominant pain patterns",
+        "Appropriate Clothing LayersComfort matters. Being too cold can increase guarding, and overheating can make walking unpleasant or overly fatiguing.Key PointsDress for movement, not for standing stillUse layers you can remove if you warm up quicklyAvoid fabrics that stay wet and uncomfortableThe best clothing is the clothing you will actually walk in consistently"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Integrating Walking with Other Treatments",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Walking often works best when it supports other treatments — not when it is treated as the only thing you need to do."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Walk After Manual TherapyA short, easy walk after hands-on treatment can sometimes help reinforce movement and circulation. The key is keeping it gentle enough that it supports recovery rather than becoming another training session.",
+        "Walk on Recovery DaysEasy walking can be an excellent active-recovery option between harder exercise sessions, especially when complete rest tends to increase stiffness or apprehension.",
+        "Combine with MindfulnessSome patients find that mindful walking reduces worry, body vigilance, or pain-related rumination. Paying attention to breath, pace, and body sensation can make walking more restorative.",
+        "Use Brief Pre-Walk Self-Release If HelpfulIf certain muscles repeatedly tighten during walking, a short, low-intensity self-release routine beforehand may help. The goal is not to “fix” the tissue before every walk, but to reduce obvious barriers to a comfortable session."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Mistakes",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are some of the most common reasons walking becomes less helpful than it should be."
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "The Problem",
+        "The Fix"
+      ],
+      "rows": [
+        [
+          "Walking Through Clearly Worsening Pain",
+          "Some patients assume that because walking is healthy, any pain increase should simply be pushed through. That often turns walking from a helpful tool into a flare trigger.",
+          "If pain is clearly building, slow down, shorten the walk, add a break, or stop. Walking for pain relief should feel sustainable, not punishing."
+        ],
+        [
+          "Overstriding",
+          "Reaching too far out in front with every step can increase braking forces and make walking feel harsher than it needs to.",
+          "Use a slightly shorter, quieter step and let speed come more from rhythm than from exaggerated stride length."
+        ],
+        [
+          "Looking Down at Your Phone",
+          "Walking while staring down often increases forward-head posture and upper-quarter tension, especially in people already prone to neck and shoulder trigger points.",
+          "Keep the phone away during the walk or stop briefly if you need to use it. Your walking posture will usually improve immediately."
+        ],
+        [
+          "Wearing Unsuitable Shoes",
+          "Shoes that are unsupportive, worn out, or uncomfortable can make a manageable walk feel much harder on the feet, knees, and hips.",
+          "Choose shoes that are comfortable and appropriate for the surface and duration you actually walk."
+        ],
+        [
+          "Skipping the Warm-Up Entirely",
+          "Jumping straight into the walk at your full pace often makes the session feel harsher than it needs to, especially in pain-sensitive or stiff patients.",
+          "Start a little easier than you think you need to. A gradual first few minutes often changes the whole walk."
+        ],
+        [
+          "Doing Too Much Too Soon",
+          "Rapid jumps in walking volume, pace, or terrain often lead to setbacks. This is especially common when patients feel good one day and overestimate what is sustainable.",
+          "Progress slowly and let consistency lead. Small, repeatable increases usually work better than ambitious leaps."
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Walking TechniqueStart with easy pace, easy breathing, and a quiet step. If you are unsure what to fix first, choose posture that feels tall and relaxed, then adjust only one thing at a time."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Walking ProgramStart with a duration you can repeat without a clear flare-upKeep the first few minutes slower than your target paceIncrease time gradually rather than making big jumpsUse consistency as the main marker of progress"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Walking Is One of the Most Accessible Recovery ToolsWalking is low-tech, scalable, and often easier to sustain than many formal exercise programs.",
+        "Form Matters — But Simplicity Matters TooA few good walking cues are helpful. Trying to micromanage every body segment at once is usually not.",
+        "Pacing Prevents SetbacksA repeatable, moderate baseline is more therapeutic than occasional overexertion followed by a flare-up.",
+        "Progress GraduallyThe body usually adapts best to small, consistent increases rather than sudden ambitious jumps.",
+        "Walking Works Best as Part of a Bigger PlanIt often complements manual therapy, exercise, sleep work, pacing, and stress reduction rather than replacing them.",
+        "Let Walking Support Life — Not Dominate ItThe best walking plan is one that improves health, confidence, and function without constantly provoking the pain system."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Continue Learning",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Exercise Guide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A broader guide to movement options for myofascial pain, from gentle activity to more structured training."
+    },
+    {
+      "kind": "h",
+      "text": "Aquatic Therapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Water-based movement for patients who need lower-load, more supported exercise."
+    },
+    {
+      "kind": "h",
+      "text": "Qigong & Tai Chi",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Mindful movement approaches that combine gentle exercise with breathing and regulation."
+    },
+    {
+      "kind": "h",
+      "text": "Stretching Fundamentals",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A practical guide to stretching in pain care — what helps, what does not, and how to dose it."
+    },
+    {
+      "kind": "h",
+      "text": "Ergonomics & Posture",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "How daily setup and posture can shape both walking tolerance and trigger point recurrence."
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses4 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Functional Morphology and Kinesiology (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoWalking program View steps & dosage",
+        "Play demoCalf raises View steps & dosage",
+        "Play demoChair squat View steps & dosage",
+        "Play demoInterval walking View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Effects of Physical Exercise on Anxiety and Depression of People with Fibromyalgia: Umbrella Review of Systematic Reviews and Meta-AnalysesSystematic review · Journal of Functional Morphology and Kinesiology",
+        "2019Exercise-induced hypoalgesia: A meta-analysis of exercise dosing for the treatment of chronic painMeta-analysis · PLOS ONE",
+        "2022On the superiority of a combination of aerobic and resistance exercise for fibromyalgia syndrome: A network meta-analysisMeta-analysis · Frontiers in Psychology",
+        "2025Optimal aerobic exercise dose for pain relief in fibromyalgia syndrome: a systematic review and meta-analysisMeta-analysis · Frontiers in Physiology"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/walking/"
+}

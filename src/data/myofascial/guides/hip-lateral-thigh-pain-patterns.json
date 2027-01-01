@@ -1,0 +1,544 @@
+{
+  "id": "hip-lateral-thigh-pain-patterns",
+  "slug": "hip-lateral-thigh-pain-patterns",
+  "title": "Hip & Lateral Thigh Pain — Gluteal Syndrome & Myofascial Trigger Points",
+  "summary": "Why gluteus medius and minimus are commonly the underlying contributor to many cases labeled \"hip bursitis\" and pseudo-sciatica diagnoses",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Myofascial Hip & Lateral Thigh Pain",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hip-thigh-pain-overview.jpg",
+      "alt": "Hip & Lateral Thigh Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Hip & Lateral Thigh Pain Anatomy and Pain Pattern Overview"
+    },
+    {
+      "kind": "p",
+      "text": "Most cases historically labeled \"trochanteric bursitis\" are driven by gluteal tendinopathy and surrounding soft-tissue dysfunction. In an ultrasound series of 877 patients (Long et al., 2013), roughly 50% had gluteal tendinopathy and only ~8% had isolated bursitis."
+    },
+    {
+      "kind": "p",
+      "text": "Gluteus medius, gluteus minimus, TFL, and piriformis trigger points often coexist with gluteal tendinopathy. The gluteus minimus deserves special note because its lateral thigh-to-ankle referral closely resembles L5 radiculopathy (\"pseudo-sciatica\")."
+    },
+    {
+      "kind": "p",
+      "text": "True intra-articular hip disease (osteoarthritis, labral tear, AVN) usually presents with deep groin pain and limited internal rotation, whereas greater trochanteric pain centers over the lateral hip and worsens with side-lying or single-leg stance."
+    },
+    {
+      "kind": "p",
+      "text": "In sonographic series of greater trochanteric pain syndrome, isolated bursitis is present in only a small minority of cases — gluteal tendinopathy and surrounding soft-tissue dysfunction account for the majority of findings."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Pain when lying on the affected side is a classic feature of greater trochanteric pain syndrome (primarily gluteal tendinopathy), which often coexists with gluteal muscle tenderness; minimizing hip-adduction tendon compression and progressive abductor loading are first-line."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MediusGluteus Medius 4 trigger points mappedGluteus MinimusGluteus Minimus 5 trigger points mappedTensor Fasciae LataeTensor Fasciae Latae 4 trigger points mappedPiriformisPiriformis 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Before attributing hip and lateral thigh pain to a myofascial source, always screen for the following red flags that indicate potentially serious underlying pathology requiring urgent evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Avascular Necrosis (AVN)Urgent Severity: 4 of 5Progressive, deep groin pain in a patient with risk factors (corticosteroid use, alcohol abuse, sickle cell disease, prior hip fracture) warrants MRI to exclude avascular necrosis of the femoral head. AVN presents with insidious onset groin pain that worsens with weight-bearing."
+    },
+    {
+      "kind": "p",
+      "text": "Hip FractureEmergency Severity: 5 of 5Hip or lateral thigh pain following a fall, particularly in elderly patients or those with osteoporosis, requires imaging to exclude fracture. Inability to bear weight or shortening and external rotation of the affected limb are classic fracture signs."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive Neurological DeficitUrgent Severity: 4 of 5True progressive weakness (foot drop, quadriceps weakness), dermatomal sensory loss, or loss of reflexes suggests lumbar radiculopathy from disc herniation or spinal stenosis rather than myofascial pseudo-sciatica. Progressive deficits require urgent spinal imaging."
+    },
+    {
+      "kind": "p",
+      "text": "Night Pain Unrelated to PositionInvestigate Severity: 3 of 5Hip pain that wakes the patient from sleep and is not relieved by position change raises concern for malignancy (primary bone tumor or metastasis) or infection. Myofascial pain is typically position-dependent and relieved by unloading the affected muscle."
+    },
+    {
+      "kind": "p",
+      "text": "Fever with Hip PainEmergency Severity: 5 of 5Hip pain with fever, especially with limited range of motion in all directions, raises concern for septic arthritis — a joint-destroying emergency requiring urgent aspiration and IV antibiotics. Patients at risk include immunosuppressed individuals and those with joint prostheses."
+    },
+    {
+      "kind": "p",
+      "text": "Groin Lump with Hip PainInvestigate Severity: 3 of 5A palpable mass in the groin or lateral hip region, particularly if hard, fixed, or enlarging, warrants imaging to exclude inguinal hernia, lymphadenopathy, or soft tissue tumor before attributing symptoms to a myofascial source."
+    },
+    {
+      "kind": "p",
+      "text": "92%Of \"trochanteric bursitis\" casesIn Long et al.'s 2013 sonographic series, only ~8% of patients with greater trochanteric pain syndrome had isolated bursitis — gluteal tendinopathy and related soft-tissue pathology accounted for the majority"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Key Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The lateral hip region contains multiple layers of muscle that work together to stabilize the pelvis during gait, control hip abduction, and maintain balance during single-leg stance. Trigger points in these muscles produce overlapping referral patterns that create the complex clinical presentation known as greater trochanteric pain syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Medius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-medius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral hip, iliac crest, sacrum — mimics bursitis"
+    },
+    {
+      "kind": "p",
+      "text": "The gluteus medius is the primary hip abductor and a critical stabilizer during single-leg stance and gait. Trigger points in this muscle are among the most common causes of lateral hip pain, producing referral along the posterior iliac crest, sacrum, and over the greater trochanter. Gluteus medius involvement contributes to many cases historically labeled \"trochanteric bursitis\" or \"greater trochanteric pain syndrome,\" conditions in which gluteal tendinopathy and myofascial dysfunction are now recognized as far more common than true bursal inflammation (Long et al. 2013 found isolated bursitis in only ~8% of cases on ultrasound)."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Minimus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-minimus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral thigh to ankle — classic pseudo-sciatica pattern"
+    },
+    {
+      "kind": "p",
+      "text": "The gluteus minimus lies deep to the medius and is a hip abductor and internal rotator. Its trigger points produce one of the most clinically significant referral patterns in the body: pain extending from the lateral hip down the entire lateral thigh to the ankle, closely mimicking L5 radiculopathy. Gluteus minimus trigger points are a frequent myofascial mimic of sciatica in clinical practice and can contribute to lateral thigh and leg pain that is sometimes mistaken for lumbar radiculopathy."
+    },
+    {
+      "kind": "h",
+      "text": "Tensor Fasciae Latae (TFL)",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/tensor-fasciae-latae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior-lateral hip and ITB pain"
+    },
+    {
+      "kind": "p",
+      "text": "The TFL originates from the anterior superior iliac spine and inserts into the iliotibial band. Trigger points refer pain to the anterior and lateral hip, deep into the greater trochanter region, and occasionally down the lateral thigh along the ITB. TFL TrPs frequently coexist with gluteus medius involvement and contribute to the anterolateral component of \"hip bursitis\" presentations. Patients often report difficulty lying on the affected side at night."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep buttock with posterior thigh radiation"
+    },
+    {
+      "kind": "p",
+      "text": "The piriformis is a deep external rotator that lies in direct contact with the sciatic nerve. Trigger points produce deep buttock pain with referral to the posterior hip and down the posterior thigh. In hip pain presentations, piriformis TrPs contribute a posterior component that can be confused with posterior hip capsule pathology or SI joint dysfunction. Estimates of how often piriformis syndrome accounts for sciatica vary widely across the literature (commonly cited at roughly 0.3–6%), but in any individual case it should be considered alongside disc-related causes."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Maximus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-maximus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Sacral, coccygeal, and deep buttock pain"
+    },
+    {
+      "kind": "p",
+      "text": "The largest and most powerful gluteal muscle. Trigger points in the gluteus maximus refer pain to the sacrum, coccyx, and deep buttock. Patients with gluteus maximus TrPs report an inability to sit comfortably, pain climbing stairs, and a deep ache in the buttock that worsens with prolonged hip flexion. These TrPs can mimic sacroiliac joint dysfunction and coccydynia and frequently coexist with gluteus medius and piriformis involvement."
+    },
+    {
+      "kind": "h",
+      "text": "Quadratus Lumborum",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/quadratus-lumborum.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Iliac crest, lateral hip, and flank pain"
+    },
+    {
+      "kind": "p",
+      "text": "The QL connects the last rib to the iliac crest and contributes to hip hiking and lateral trunk flexion. In the context of hip and lateral thigh pain, QL trigger points refer pain to the iliac crest, lateral hip, and greater trochanter region, overlapping significantly with gluteus medius referral. QL involvement should be suspected when hip pain extends superiorly to the flank or when patients report pain with side-bending."
+    },
+    {
+      "kind": "h",
+      "text": "Vastus Lateralis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/vastus-lateralis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral thigh from hip to knee"
+    },
+    {
+      "kind": "p",
+      "text": "The vastus lateralis is the largest of the quadriceps group, located on the lateral thigh. Trigger points refer pain along the lateral thigh from the greater trochanter to the lateral knee. Vastus lateralis TrPs can mimic or compound gluteus minimus referral and ITB syndrome, contributing to a continuous band of lateral thigh pain. Patients often describe difficulty walking downstairs and a deep ache that worsens after prolonged standing."
+    },
+    {
+      "kind": "h",
+      "text": "Iliopsoas",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/iliopsoas.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Anterior hip, groin, and deep anterior thigh"
+    },
+    {
+      "kind": "p",
+      "text": "The iliopsoas complex (psoas major and iliacus) is the primary hip flexor. Trigger points refer pain to the anterior hip, groin, and deep anterior thigh. In hip pain presentations, iliopsoas TrPs contribute an anterior component that can mimic hip joint pathology, inguinal hernia, or femoral nerve entrapment. Patients with iliopsoas TrPs adopt an antalgic posture with the trunk flexed forward and the affected hip slightly flexed."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hip-point-1869.avif",
+      "alt": "A bearded man in a grey robe stands sideways, and a line leads to a point at the side of his hip."
+    },
+    {
+      "kind": "p",
+      "text": "A bearded man in a grey robe stands sideways, and a line leads to a point at the side of his hip. The point lies in the muscle behind the bony tip of the hip.Zhang Youheng, 1869. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Hip & Lateral Thigh Pain Generators",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus MediusPrimary hip abductor referring pain across the lateral hip and iliac crest — frequently misattributed to trochanteric bursitis.",
+        "Gluteus MinimusDeep hip abductor producing the classic pseudo-sciatica pattern: pain from the lateral hip to the ankle, mimicking L5 radiculopathy.",
+        "Tensor Fasciae LataeAnterior hip muscle inserting into the ITB, referring pain to the anterolateral hip and along the lateral thigh.",
+        "PiriformisDeep external rotator producing posterior hip and buttock pain with sciatic radiation — a contributor in a subset of sciatica presentations, with estimates varying widely across studies."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hip-pain-chart.jpg",
+      "alt": "Poster “HIP PAIN”: 3D figure with red areas where it hurts, and the muscles beside each place. Groin: iliopsoas, adductor longus. Outer side of the hip: tensor fasciae latae. Buttock: gluteus maximus, gluteus medius, piriformis. Back of the pelvis: quadratus lumborum, gluteus medius. Below the buttock: hamstrings."
+    },
+    {
+      "kind": "h",
+      "text": "Where It Hurts and Which Muscles It May Be",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "GroinIliopsoas, Adductor longus",
+        "Outer sideTensor fasciae latae",
+        "ButtockGluteus maximus, Gluteus medius, Piriformis",
+        "Back of the pelvisQuadratus lumborum, Gluteus medius",
+        "Below the buttockHamstrings"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Other causes exist."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Understanding the distinct referral patterns of each gluteal and hip muscle is essential for accurate diagnosis. The gluteus minimus referral pattern is particularly important to recognize because it mimics lumbar radiculopathy so closely that it generates unnecessary MRI scans and surgical consultations."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus MediusRefers along the posterior iliac crest, sacrum, and lateral hip concentrated over the greater trochanter. Pain can extend into the upper lateral thigh. This is the most common referral pattern misdiagnosed as trochanteric bursitis. The pain typically worsens with side-lying on the affected side, prolonged standing, and walking — particularly on uneven surfaces.",
+        "Gluteus MinimusRefers from the lateral hip down the entire lateral and posterolateral thigh to the calf and ankle. This pattern is virtually indistinguishable from L4-L5 or L5-S1 radiculopathy on clinical history alone. The key differentiator is that gluteus minimus referral is not associated with dermatomal sensory loss, reflex changes, or motor weakness — findings that indicate true nerve root compression.",
+        "Tensor Fasciae LataeRefers to the anterior-lateral hip deep to the greater trochanter and can extend distally along the ITB. TFL referral overlaps with the anterior portion of gluteus medius referral and the proximal component of ITB friction syndrome, creating a complex lateral hip pain presentation that often involves multiple concurrent myofascial sources.",
+        "PiriformisRefers pain across the buttock and down the posterior thigh to the proximal calf. This pattern closely mimics S1 radiculopathy from disc herniation. When the sciatic nerve is mechanically compressed by a hypertonic piriformis, true neurological signs (numbness, tingling, weakness) may develop, blurring the line between myofascial and neurogenic pain.",
+        "Vastus LateralisRefers along the lateral thigh from the greater trochanter to the lateral knee, with concentration of pain in the mid-lateral thigh. This pattern can be mistaken for ITB syndrome or lateral femoral cutaneous nerve entrapment (meralgia paresthetica). Vastus lateralis referral typically intensifies with stair descent and prolonged standing."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Self-Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The following clinical tests and self-assessment maneuvers can help identify myofascial trigger point contributors to hip and lateral thigh pain and differentiate them from structural hip pathology, true radiculopathy, and trochanteric bursitis."
+    },
+    {
+      "kind": "h",
+      "text": "Side-Lying Gluteus Medius Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLie on the unaffected side with the top hip slightly flexed. Using firm thumb or elbow pressure, palpate the gluteus medius just superior and posterior to the greater trochanter, pressing toward the ilium. Systematically explore the muscle from the iliac crest to the trochanter. A positive finding is exquisite local tenderness with reproduction of the familiar lateral hip pain, often with referral to the sacrum or down the thigh.PositiveReproduction of lateral hip pain with referral to sacrum or thigh"
+    },
+    {
+      "kind": "h",
+      "text": "Deep Gluteus Minimus Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueIn the same side-lying position, palpate deep to the gluteus medius, pressing firmly toward the lateral ilium just above and slightly anterior to the greater trochanter. The gluteus minimus lies deep and requires sustained pressure to access. A positive finding is reproduction of the familiar lateral thigh and leg pain pattern — the pseudo-sciatica pattern.PositiveReproduction of lateral thigh pain extending toward the knee or ankle"
+    },
+    {
+      "kind": "h",
+      "text": "Single-Leg Stand Test (Trendelenburg)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueStand on the affected leg for 30 seconds while observing in a mirror. A positive Trendelenburg sign — the opposite pelvis drops below horizontal — indicates gluteus medius weakness and dysfunction. Pain reproduction during the test, even without a frank Trendelenburg drop, suggests gluteal trigger point involvement and hip stabilizer dysfunction.PositivePelvic drop, pain reproduction, or inability to maintain balance for 30 seconds"
+    },
+    {
+      "kind": "h",
+      "text": "FABER/Patrick Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLie supine and place the foot of the affected leg on the opposite knee (figure-4). Gently press the test knee toward the floor while stabilizing the opposite pelvis. This test stresses the hip joint, SI joint, and stretches the hip rotators. Lateral hip pain suggests gluteal/TFL myofascial involvement. Anterior groin pain suggests hip joint pathology. Posterior pain at the SI joint suggests sacroiliac dysfunction.PositiveLateral hip pain suggests gluteal TrPs; groin pain suggests hip joint pathology"
+    },
+    {
+      "kind": "h",
+      "text": "Ober Test for ITB/TFL Tightness",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueLie on the unaffected side with the lower hip and knee flexed for stability. The examiner (or patient, using a strap) extends and adducts the top leg behind the body, then slowly lowers it toward the table. If the leg remains elevated and cannot drop to the table surface, the ITB and TFL are tight — consistent with TFL trigger point involvement. Pain during the test localizes the myofascial source.PositiveLeg fails to drop to table level, with reproduction of lateral hip or thigh pain"
+    },
+    {
+      "kind": "p",
+      "text": "Important:While gluteal tendinopathy and myofascial trigger points are frequent contributors to lateral hip pain, structural hip pathology should be excluded in patients with deep groin pain, mechanical catching or locking, restricted internal rotation, or risk factors for avascular necrosis. Seek professional evaluation for progressive or severe symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Effective management of gluteal myofascial pain combines targeted trigger point release, stretching, and progressive strengthening of the hip abductors. The rehabilitation component is critical — without restoring normal gluteus medius strength, recurrence is common because the muscle remains vulnerable to overload and reactivation of trigger points."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Foam rolling of the gluteus medius, TFL, and ITB — slow, sustained pressure for 60-90 seconds per region, avoiding direct pressure on the greater trochanter",
+        "Tennis ball or lacrosse ball self-release for the gluteus minimus — lie on the ball against the wall, positioning it just above and anterior to the greater trochanter",
+        "Sleep position modification — place a firm pillow between the knees to prevent hip adduction that compresses the lateral hip structures",
+        "Avoid crossing legs, prolonged standing on one leg, and repetitive hip hiking — common perpetuating factors for gluteal TrPs"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression and sustained pressure release to gluteus medius, minimus, and TFL trigger points",
+        "Deep tissue massage with specific focus on the posterior and lateral gluteal region, avoiding aggressive pressure directly over the trochanter",
+        "Muscle energy techniques for the gluteus medius, piriformis, and TFL to restore normal muscle length and reduce TrP activity",
+        "Myofascial release of the ITB and lateral fascial line to address fascial continuity patterns from hip to knee",
+        "Joint mobilization of the hip and SI joint when hypomobility contributes to gluteal muscle overload"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Dry needling of the gluteus medius and minimus — an optional short-term adjunct alongside progressive hip-abductor strengthening",
+        "Trigger point injection with lidocaine into the gluteus medius or TFL as a targeted short-term symptom adjunct in selected cases",
+        "Ultrasound guidance when needling the deep gluteus minimus to ensure accurate placement and avoid neurovascular structures",
+        "Corticosteroid injection only when clinically indicated — most cases historically labeled \"bursitis\" involve gluteal tendinopathy (greater trochanteric pain syndrome), often with coexisting gluteal muscle tenderness"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive hip abductor strengthening — side-lying hip abduction, clamshells, and standing hip abduction with resistance bands",
+        "Single-leg balance training to restore gluteus medius neuromuscular control and pelvic stability during gait",
+        "Gait retraining with emphasis on eliminating Trendelenburg pattern and reducing excessive hip adduction during stance phase",
+        "Core stability training with emphasis on the lateral stabilization chain — gluteus medius, quadratus lumborum, and lateral trunk muscles",
+        "Gradual return to provocative activities (side-lying sleep, prolonged walking, stair climbing) as symptoms resolve"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Hip & Lateral Thigh Self-Care ProtocolFoam roll the lateral hip and TFL for 60-90 seconds — avoid direct pressure on the bony greater trochanterTennis ball release for the gluteus medius and minimus — position the ball on the upper-outer buttock against a wallDo side-lying or standing hip strengthening on most days, within comfort. Skip IT band stretches and any stretch that pulls the leg across your body, because they press on the sore tendon.Place a pillow between the knees when sleeping on the side to prevent hip adduction and gluteal compressionAvoid prolonged standing on one leg and crossing legs while seated — both perpetuate gluteal overload"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "The gluteus medius is one of the most common myofascial contributors to lateral hip pain. Imaging studies (e.g., Long et al. 2013) show that isolated trochanteric bursitis accounts for only a small fraction of cases historically labeled \"bursitis\" — most are driven by gluteal tendinopathy with or without coexisting myofascial dysfunction.",
+        "Gluteus minimus trigger points produce the classic pseudo-sciatica pattern: pain extending from the lateral hip down the entire lateral thigh to the ankle. This pattern leads to unnecessary MRI and surgical consultations when the true source is muscular.",
+        "The key differentiator between true radiculopathy and gluteal pseudo-sciatica is the presence of neurological findings. Myofascial referral does not produce dermatomal sensory loss, reflex changes, or progressive motor weakness — findings that mandate spinal imaging.",
+        "Pain when lying on the affected side is a classic feature of greater trochanteric pain syndrome (primarily gluteal tendinopathy), often with coexisting gluteal muscle tenderness. Avoiding hip adduction with a pillow between the knees reduces tendon compression.",
+        "First-line care combines load management, avoiding tendon compression, and progressive hip-abductor strengthening (LEAP trial). Dry needling may be discussed as a short-term adjunct in persistent cases alongside active rehabilitation.",
+        "Always consider the gluteal muscles before ordering advanced imaging for lateral hip or thigh pain — a thorough palpation exam takes 5 minutes and can prevent months of unnecessary investigation."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies1 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Journal of Manual & Manipulative Therapy (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoClamshells View steps & dosage",
+        "Play demoGluteus medius ball release View steps & dosage",
+        "Play demoGluteus medius strengthening View steps & dosage",
+        "Play demoIsometric side-lying hip abduction View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Dry needling of the gluteus-medius muscle, combined with standard care, for chronic low back pain – a pilot randomized sham-controlled trialRandomized trial · Journal of Manual & Manipulative Therapy",
+        "2022Effectiveness of Dry Needling and Ischemic Trigger Point Compression in the Gluteus Medius in Patients with Non-Specific Low Back Pain: A Randomized Short-Term Clinical TrialRandomized trial · International Journal of Environmental Research and Public Health",
+        "2025Prevalence of Myofascial Trigger Points in Patients with Radiating and Non-Radiating Low Back Pain: A Systematic ReviewSystematic review · Biomedicines",
+        "2022Improvement of Hip Pain After Total Hip Arthroplasty With Dry Needling as an Adjunct to Conventional Physiotherapy: A Case SeriesClinical study · Cureus"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/hip-lateral-thigh-pain-patterns/"
+}

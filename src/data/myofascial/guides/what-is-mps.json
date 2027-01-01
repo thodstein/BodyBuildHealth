@@ -1,0 +1,762 @@
+{
+  "id": "what-is-mps",
+  "slug": "what-is-mps",
+  "title": "What Is Myofascial Pain Syndrome?",
+  "category": "Start Here",
+  "summary": "Myofascial pain syndrome (MPS) explained: how active trigger points refer regional muscle pain, diagnostic criteria, mimics, and evidence-based care.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Basics",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The core concept:"
+    },
+    {
+      "kind": "p",
+      "text": "Muscles can develop tight, irritable areas called trigger points. These points are tender when pressed and may send pain to other parts of the body in recognizable patterns. This is called referred pain, and it is one of the main reasons the condition can feel confusing or “misplaced.”"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome is a common contributor to musculoskeletal pain, but it is not always assessed routinely in general practice."
+    },
+    {
+      "kind": "p",
+      "text": "For example, a trigger point in the neck may contribute to headache. A trigger point in the upper back may create pain felt in the front of the shoulder. A trigger point deep in the hip may create a pain pattern that resembles sciatica."
+    },
+    {
+      "kind": "p",
+      "text": "Because the painful area and the actual source may not match, imaging and testing focused only on the painful area may not explain the symptoms well."
+    },
+    {
+      "kind": "p",
+      "text": "The word “myofascial” refers to both muscle and the connective tissue around it. In practice, MPS is usually understood as a muscle-centered pain pattern with associated soft-tissue involvement and referred pain behavior."
+    },
+    {
+      "kind": "p",
+      "text": "When to consider myofascial painMPS may be worth considering when pain persists without a clear structural explanation, when symptoms and imaging do not match well, or when a repeatable referred pain pattern is present. It is not the explanation for all unexplained pain, but it is a recognized and clinically useful possibility."
+    },
+    {
+      "kind": "p",
+      "text": "Want the deeper science? Read Trigger Points 101"
+    },
+    {
+      "kind": "h",
+      "text": "Where to go from here",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A hands-on clinical exam helps clarify whether trigger points contribute to your pain and rules out other causes. Seek prompt care first for red flags such as fever, unexplained weight loss, progressive weakness, bowel/bladder changes, sudden severe headache, or chest pain."
+    },
+    {
+      "kind": "p",
+      "text": "Understanding the pattern can make the path to evaluation and treatment much clearer."
+    },
+    {
+      "kind": "p",
+      "text": "CommonIn musculoskeletal careTrigger points are commonly identified in musculoskeletal evaluation, although how consistently they are assessed varies between clinicians and settings"
+    },
+    {
+      "kind": "h",
+      "text": "What it looks like on a scan and under the microscope",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Real images from published studies. The diagnosis still comes from your history and from examining the muscle; these tests help to study it and to guide some treatments."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/muscle-biopsy.avif",
+      "alt": "Two microscope images of muscle fibers side by side"
+    },
+    {
+      "kind": "p",
+      "text": "Trapezius muscle under the microscope. On the left, tissue taken from a trigger point: the fibers look large and round (arrows). On the right, muscle from a healthy person: the fibers are smaller and fit closely together.Jin et al., Eur J Pain, 2020, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/ultrasound-knot.avif",
+      "alt": "Ultrasound image with a dark oval area circled among the muscle fibers"
+    },
+    {
+      "kind": "p",
+      "text": "Ultrasound of the calf. The knot felt with the fingers appears as a darker oval area among the fibers.Ball et al., Diagnostics, 2022, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/elastography.avif",
+      "alt": "Two ultrasound images with a colored square that shows how stiff the muscle is"
+    },
+    {
+      "kind": "p",
+      "text": "Elastography, an ultrasound that measures stiffness, on the trapezius. Blue is softer and red is stiffer. On the left, a muscle without symptoms: 75 kPa inside the circle. On the right, over a trigger point: 175 kPa.Kang et al., Healthcare, 2019, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thermography.avif",
+      "alt": "Thermal image of the neck and upper back in blue, green and red"
+    },
+    {
+      "kind": "p",
+      "text": "Thermography shows the temperature of the skin in colours; here two areas of the upper back are being compared. It does not show the trigger point itself, and skin temperature also changes with circulation and with the room.Politi et al., Cureus, 2021, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "Integrated Trigger Point Hypothesis — Step by Step",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Interactive Clinical Model"
+    },
+    {
+      "kind": "p",
+      "text": "1Overload2Contracture3Sensitization4Referral & Load"
+    },
+    {
+      "kind": "p",
+      "text": "Focal fiber stressSarcomere shorteningSensitized nociceptorsGraded active loading"
+    },
+    {
+      "kind": "h",
+      "text": "Sustained mechanical load or acute strain",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Low-level sustained contractions (such as prolonged desk work) or unaccustomed eccentric loading stress specific motor units disproportionately."
+    },
+    {
+      "kind": "h",
+      "text": "Proposed motor endplate hyperactivity",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Excess acetylcholine release is hypothesized to maintain localized sarcomere shortening, forming a palpable taut band."
+    },
+    {
+      "kind": "h",
+      "text": "Local micro-perfusion narrowing & nociception",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Sustained local tension may compress adjacent capillaries and sensitize local nociceptors in the surrounding interstitial space."
+    },
+    {
+      "kind": "h",
+      "text": "Central convergence & active rehabilitation",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Spinal dorsal-horn convergence explains predictable referred pain zones. Graded active loading and load management remain the core recovery drivers."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: This widely cited framework is a working model supported by microdialysis and EMG observations, not settled histology."
+    },
+    {
+      "kind": "h",
+      "text": "How a myofascial trigger point forms and refers pain",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Bron & Dommerholt (2012) · Etiology review"
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Low-level overloadSustained low-level contraction restricts local blood flowEven static muscle contractions as low as 10% of maximum voluntary capacity can raise intramuscular pressure enough to compress local capillaries and impair oxygen delivery.This explains why prolonged desk posture or repetitive light tasks often provoke myofascial pain more than brief heavy lifting.",
+        "2Local hypoxia & acidosisModel: reduced blood flow lowers ATP and local pHWithout adequate oxygen, contracted sarcomeres cannot detach cleanly, sustaining a taut band while local tissue becomes acidic and sensitizes nearby nociceptors.In a small in vivo microdialysis study of the upper trapezius (Shah et al., 2005/2008), active trigger-point sites showed lower local pH than latent or normal sites (p < 0.03); broader replication remains limited.",
+        "3Biochemical milieuInflammatory and pain mediators accumulate at active sitesWithin the proposed integrated hypothesis, small microdialysis studies reported higher local concentrations of substance P, CGRP, bradykinin, serotonin, norepinephrine, TNF-α, and IL-1β at active upper-trapezius sites.Shah & Gilliams (2008) measured these mediators directly inside the upper trapezius using a microdialysis needle.",
+        "4Referred painSpinal cord convergence projects pain to distant regionsSustained nociceptive input from a trigger point activates adjacent dorsal horn neurons, so the brain perceives aching in a predictable referred zone away from the taut band.Treating only the area where pain is felt—without examining the upstream muscle—frequently misses the primary source."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How It May Feel",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Common descriptions from people with myofascial pain"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "A deep ache that persistsOften not a sharp, stabbing sensation, but more like a dull, deep ache inside the muscle. Rest may reduce it temporarily, but the pain often returns with activity, posture, or stress.",
+        "Pain that seems to move or spreadThe source of the pain and the place where you feel it are not always the same. This is one reason MPS can feel confusing and hard to localize.",
+        "Morning stiffnessMany people feel stiff on waking and then loosen up with movement. The stiffness may return later in the day after prolonged sitting, stress, or overuse.",
+        "A tender spot in the muscleThere may be a focal area in the muscle — sometimes described as a knot or tight band — that is especially tender. Pressing it may reproduce a familiar pain pattern.",
+        "Pain that worsens with stressStress does not necessarily create trigger points by itself, but it often increases muscle tension, pain sensitivity, and symptom intensity.",
+        "Tingling or altered sensationSome patients report tingling, numbness, or odd sensations near painful muscles. These symptoms can overlap with nerve-related conditions, which is why proper clinical assessment matters."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "If these descriptions sound familiarThis does not prove that you have MPS, but it can be a reasonable reason to seek a hands-on musculoskeletal evaluation — especially if your symptoms have been hard to explain."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/muscle-man-back.avif",
+      "alt": "A figure without skin turns his back and raises one arm, so that the muscles of the back and legs can be seen."
+    },
+    {
+      "kind": "p",
+      "text": "A figure without skin turns his back and raises one arm, so that the muscles of the back and legs can be seen. Myofascial pain starts in muscles like these.Giulio Bonasone, 1550–59. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Could This Be Relevant to Me?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A brief checklist — not a diagnosis"
+    },
+    {
+      "kind": "p",
+      "text": "If several of these sound familiar, it may be worth discussing myofascial pain with a clinician who evaluates musculoskeletal pain patterns directly."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pressing a specific spot reproduces a familiar pain — sometimes in a different area.",
+        "Your pain tends to recur in the same area or follow the same general pattern.",
+        "Stretching, movement, or warmth helps temporarily, but symptoms return.",
+        "Your pain began after overuse, injury, poor sleep, or a period of stress or tension.",
+        "Stress, poor sleep, prolonged posture, or cold exposure seem to make it worse.",
+        "Imaging has not identified a clear structural explanation that fully matches the symptoms.",
+        "Massage or focused pressure gives at least temporary relief.",
+        "You can feel tender, firm, or ropey areas in the affected muscle.",
+        "The symptom pattern feels real and repeatable, but hard to explain with one simple diagnosis."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Want a more detailed evaluation? Take the guided Self-Assessment"
+    },
+    {
+      "kind": "h",
+      "text": "MPS and Other Conditions",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "How MPS relates to conditions it is sometimes confused with"
+    },
+    {
+      "kind": "p",
+      "text": "MPS can mimic, overlap with, or coexist with other diagnoses. A diagnosis of arthritis, fibromyalgia, neuropathy, or stress-related tension does not automatically exclude a myofascial component."
+    },
+    {
+      "kind": "h",
+      "text": "MPS vs. Fibromyalgia",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What Is Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Both can involve muscle pain, tenderness, fatigue, and poor sleep",
+        "Stress can worsen symptoms in both",
+        "Both may feel chronic and difficult to explain at first"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Is Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MPS is usually more regional and tied to specific muscles or trigger points",
+        "Fibromyalgia is typically more widespread and more centrally amplified",
+        "MPS often responds better to localized physical treatment than fibromyalgia alone"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Can They Coexist? Yes. The two can coexist. In those cases, addressing the myofascial component may still reduce the overall symptom burden, even if it does not resolve the whole pain picture."
+    },
+    {
+      "kind": "h",
+      "text": "MPS vs. Arthritis",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What Is Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Both can cause pain, stiffness, and movement limitation",
+        "Both can affect similar body regions",
+        "Both may feel worse after inactivity"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Is Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Arthritis is primarily a joint problem; MPS is primarily a muscle and soft-tissue problem",
+        "Arthritis is often visible on imaging; MPS usually is not",
+        "MPS often produces referred pain patterns that do not line up neatly with one joint"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Can They Coexist? Yes. Painful joints often lead to secondary muscle guarding and trigger points nearby, so both processes may be present at once."
+    },
+    {
+      "kind": "h",
+      "text": "MPS vs. Nerve Damage (Neuropathy)",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What Is Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Both may produce pain, tingling, numbness, or burning symptoms",
+        "Both can be difficult to localize precisely",
+        "Both may feel as if they travel down an arm or leg"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Is Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Neuropathy tends to follow more recognizable nerve distributions",
+        "MPS follows muscle and referral patterns rather than classic nerve maps",
+        "Nerve damage is more likely to show measurable neurological findings or testing changes"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Can They Coexist? Yes. Trigger points can irritate nearby nerves, and nerve problems can create muscular overload or guarding. Sorting them out requires examination, not assumption."
+    },
+    {
+      "kind": "h",
+      "text": "MPS vs. Stress-Related Muscle Tension",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "What Is Similar",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stress can increase both muscle tension and pain intensity",
+        "Both may cause neck, shoulder, or jaw discomfort",
+        "Both may improve with relaxation and better sleep"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "What Is Different",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "MPS usually includes more focal and reproducible physical findings",
+        "Ordinary stress tension may ease more fully when the stressor changes",
+        "Trigger point patterns are typically more consistent and more mechanically reproducible"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Can They Coexist? Yes. Stress is one of the most common perpetuating factors in MPS. The presence of a stress component does not make the physical findings less real."
+    },
+    {
+      "kind": "p",
+      "text": "Learn more about the diagnostic process: Getting a Diagnosis"
+    },
+    {
+      "kind": "h",
+      "text": "Why Is This Not Better Known?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Why awareness is still inconsistent"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain is well described in the literature, but awareness and comfort with diagnosis vary widely. Several practical reasons help explain that:"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "It is diagnosed mainly by examinationTrigger points are primarily identified through history and palpation, not through imaging or standard blood work. In settings that rely heavily on scans and labs, that can make MPS easier to overlook.",
+        "Training variesNot all clinicians receive the same depth of training in trigger point examination, referred pain patterns, or musculoskeletal palpation. This is a training issue, not proof that the condition is imaginary.",
+        "It overlaps with many better-known diagnosesBecause MPS can resemble headaches, radiculopathy, TMJ disorders, low back pain syndromes, or tendon problems, it may be considered only later in the process.",
+        "Stress can complicate interpretationStress is a real perpetuating factor in MPS, but that can sometimes lead people to underweight the physical findings. Stress and real muscle pain can coexist.",
+        "Coding and research history have been inconsistentHistorically, MPS has not always been tracked or studied as consistently as more imaging-visible or lab-test-supported diagnoses."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "If this has been a long roadMany people with MPS describe a long period of uncertainty before the pattern is recognized. That reflects the diagnostic challenge — not a failure of credibility on the patient’s part."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Options",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Several approaches may help, often in combination"
+    },
+    {
+      "kind": "p",
+      "text": "MPS can improve with treatment, especially when trigger points are identified and the factors keeping them active are addressed. The speed and extent of recovery vary significantly between people."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Manual TherapyHands-on work such as trigger point pressure release, soft-tissue treatment, and myofascial techniques can help reduce local pain and improve movement tolerance.",
+        "Dry NeedlingSome patients improve with dry needling, particularly in clearly localized trigger point patterns. The strength of evidence varies by region and technique.",
+        "Self-Care TechniquesHeat, stretching, pressure tools, and movement-based self-care often help reduce day-to-day symptom burden and complement professional treatment.",
+        "Addressing Contributing FactorsSleep, posture, ergonomics, movement habits, stress, and nutritional issues are often part of the treatment plan because they can strongly influence recurrence."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/guided-injection.avif",
+      "alt": "Gloved hands holding an ultrasound probe and a syringe at the base of the neck"
+    },
+    {
+      "kind": "p",
+      "text": "Injection guided by ultrasound, beside the neck: the probe shows where the needle is while it moves. Technique described at Hospital das Clínicas, University of São Paulo.Rached et al., Radiol Case Rep, 2024, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/needle-on-ultrasound.avif",
+      "alt": "Ultrasound image with the needle as a bright line between two muscles"
+    },
+    {
+      "kind": "p",
+      "text": "The same procedure on the screen. The needle, the bright line on the left, reaches the space between the trapezius (TP) and the levator scapulae (LE), where the anesthetic spreads.Rached et al., Radiol Case Rep, 2024, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "h",
+      "text": "What Recovery May Look Like",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Recent, localized trigger pointsNewer and more localized cases often improve faster than long-standing ones, especially when the main aggravating factor is identified early.",
+        "Longstanding or recurrent trigger pointsChronic cases usually need more time, more consistency, and more attention to the habits or conditions that keep the pain recurring.",
+        "General expectationsProgress is usually gradual rather than dramatic. Some people improve quickly; others improve in stages as the load pattern, sleep, stress, and movement quality improve."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Explore the full treatment overviewStart with self-care techniques"
+    },
+    {
+      "kind": "h",
+      "text": "Objective imaging & stiffness measurements of trigger points",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed data"
+    },
+    {
+      "kind": "h",
+      "text": "Ultrasound area (cm²)",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Mean cross-sectional area of hypoechoic trigger point zones on diagnostic ultrasound (Ballyns et al., 2011)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Active trigger point0.57 ± 0.20 cm²",
+        "Latent trigger point0.36 ± 0.16 cm²",
+        "Normal muscle site (comparator)0.17 ± 0.22 cm²"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "ROC analysis distinguished active trigger points from normal sites with AUC 0.90 and active from latent sites with AUC 0.80."
+    },
+    {
+      "kind": "p",
+      "text": "Ballyns et al. (2011) · J Ultrasound Med"
+    },
+    {
+      "kind": "h",
+      "text": "Tissue stiffness",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Mean elastography stiffness index comparing painful myofascial trigger points vs pain-free controls (2024)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pain group MTrP0.73 ± 0.03",
+        "No-pain comparator0.67 ± 0.03"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in symptomatic patients measured roughly 9% stiffer than sites in pain-free comparators."
+    },
+    {
+      "kind": "p",
+      "text": "MTrP Size & Elasticity Study (2024)"
+    },
+    {
+      "kind": "h",
+      "text": "Common Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Six frequently discussed muscles and their typical referral patterns"
+    },
+    {
+      "kind": "h",
+      "text": "Explore four classic myofascial pain generators in 3D",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "TrapeziusStabilizes the shoulder blade and supports head posture during sustained sitting and arm work.Classic referral: posterolateral neck rising behind the ear into the temple and angle of the jaw.",
+        "Levator scapulaeElevates the scapula and assists neck rotation; commonly overloaded by elevated shoulders or screen height.Classic referral: sharp stiffness at the angle of the neck and along the inner shoulder blade border.",
+        "InfraspinatusPosterior rotator cuff stabilizer that decelerates arm movement and external rotation.Classic referral: deep ache in the front of the shoulder radiating down the outer upper arm.",
+        "Quadratus lumborumDeep lateral lumbar stabilizer engaged during standing, walking, and trunk side-bending.Classic referral: deep low back ache projecting to the sacroiliac joint, outer hip, and lower buttock."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Open muscle profileMap pain hereOpen 3D Atlas"
+    },
+    {
+      "kind": "p",
+      "text": "BodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper TrapeziusTop of the shoulder / base of the neckTypical Referral AreaUp the side of the neck and into the templeHow It May PresentMay feel like a tension-type headache with shoulder tightness. Many people instinctively massage this area when the headache starts.",
+        "MasseterJaw muscleTypical Referral AreaTeeth, ear, eyebrow, and side of the faceHow It May PresentCan feel like dental pain or jaw pain. It is a common contributor to clenching- and TMJ-related symptom patterns.",
+        "InfraspinatusBack of the shoulder bladeTypical Referral AreaDeep ache in the front of the shoulder and upper armHow It May PresentOften confusing because the pain is felt in front, while the source is behind the shoulder.",
+        "Quadratus Lumborum (QL)Deep lower back between ribs and pelvisTypical Referral AreaLower back, hip, buttock, and sometimes around the side of the abdomenHow It May PresentOften a deep one-sided low back ache that worsens with prolonged standing, bending, or twisting.",
+        "PiriformisDeep buttockTypical Referral AreaButtock pain with possible radiation down the back of the thighHow It May PresentMay resemble sciatica, especially when sitting aggravates it. Clinical assessment is important to separate it from nerve-root pain.",
+        "GastrocnemiusCalf muscleTypical Referral AreaBack of the knee, arch, or underside of the footHow It May PresentMay show up as calf tightness, night cramps, arch pain, or vague pain behind the knee rather than just “calf pain.”"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Explore trigger points by body region",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Select a body region to explore common muscles and trigger points associated with that area and the places they may refer pain."
+    },
+    {
+      "kind": "p",
+      "text": "Open Body Map"
+    },
+    {
+      "kind": "p",
+      "text": "Learn more about referred pain: Why Does My Pain Spread?"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/muscles-front-back-1796.avif",
+      "alt": "Two standing figures show the first layer of muscles under the skin, from the front and from the back."
+    },
+    {
+      "kind": "p",
+      "text": "Two standing figures show the first layer of muscles under the skin, from the front and from the back. Trigger points can form in many of these muscles.John Pass, 1796. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "What Can Contribute to Trigger Points?",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Common influences on trigger point development and persistence"
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points usually do not arise “out of nowhere.” They tend to appear when muscles are overloaded, strained, deconditioned, held too long in one position, or recovering poorly."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Prolonged static posturesPostureLong periods in the same position — especially desk work, driving, or phone posture — can keep certain muscles under sustained low-level load.",
+        "Overuse or sudden load changesActivityA sudden increase in activity, repetitive movement, or doing more than the muscle is prepared for can contribute to trigger point development.",
+        "Stress and muscle bracingStressStress often shows up physically as jaw clenching, shoulder elevation, shallow breathing, and chronic muscle tension.",
+        "Injury or traumaInjuryFalls, accidents, sports injuries, and protective guarding after injury can all leave muscles irritable long after the initial event.",
+        "Sleep quality and sleep positionSleepPoor sleep or a sleep position that strains the neck, jaw, shoulder, or back can make muscular pain harder to settle.",
+        "Nutritional factorsNutritionIn some patients, deficiencies such as vitamin D, B12, magnesium, or iron may increase muscle irritability or slow recovery."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "An important pointDeveloping trigger points does not mean you failed your body. They are a common response to everyday mechanical, emotional, and recovery-related stressors. The real question is what keeps them active once they appear."
+    },
+    {
+      "kind": "p",
+      "text": "More on causes and contributing factors: Trigger Points 101"
+    },
+    {
+      "kind": "h",
+      "text": "How MPS May Develop",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Muscle OverloadInjury, repetition, sustained tension, or deconditioning may overload parts of a muscle.",
+        "Local IrritabilityA focal region may become unusually sensitive, tense, and harder to relax normally.",
+        "Pain SensitizationThe local area becomes more pain-responsive and may start to influence nearby movement patterns.",
+        "Referred PainPain may be felt away from the source, which is one reason the pattern is easy to misread."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "CommonIn musculoskeletal practiceTrigger points are commonly encountered in musculoskeletal care, though not every clinician evaluates them in the same way"
+    },
+    {
+      "kind": "h",
+      "text": "Next Steps",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Reasonable places to go from here"
+    },
+    {
+      "kind": "p",
+      "text": "If this page sounds familiar, the next step is usually not self-diagnosis — it is better pattern recognition and a more targeted conversation with the right clinician."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Self-Assessment ToolA guided questionnaire to help you organize whether trigger points may be relevant to your symptoms.Start assessment",
+        "Talking to Your DoctorA practical guide to discussing musculoskeletal pain clearly and productively with your clinician.Read the guide",
+        "Body MapExplore common muscles and trigger point referral patterns by body region.Open body map",
+        "Frequently Asked QuestionsAnswers to common questions about trigger points and myofascial pain.Browse questions",
+        "Treatment OverviewA practical overview of self-care, professional treatment, and what treatment usually aims to achieve.View treatments",
+        "Red Flags & Urgent SymptomsSeek prompt medical care for fever, unexplained weight loss, progressive weakness, saddle numbness or bowel/bladder changes, sudden severe headache, or cardiac-type chest pain.Review red flags"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Where evidence is clear — and where researchers still debate",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Scientific context · Ongoing debate"
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points are diagnosed clinically through history and physical examination because no single blood test or standard imaging scan confirms them. Systematic reviews (Lucas et al., Clin J Pain, 2009) note that inter-examiner agreement on individual palpatory signs varies across studies, though standardized criteria and clinician training improve reliability."
+    },
+    {
+      "kind": "p",
+      "text": "Researchers also continue to refine the underlying neurobiology — comparing the integrated motor-endplate model (Shah et al., PM&R, 2015) with critical appraisals that emphasize peripheral and central sensitization rather than a purely primary muscle lesion (Quintner, Bove & Cohen, Rheumatology, 2015). Regardless of the theoretical model, clinical care prioritizes ruling out serious conditions and combining targeted symptom relief with active rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Key reviews"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Lucas N, Macaskill P, Irwig L, Moran R, Bogduk N. Reliability of physical examination for diagnosis of myofascial trigger points: a systematic review. Clin J Pain. 2009.",
+        "Quintner JL, Bove GM, Cohen ML. A critical evaluation of the trigger point phenomenon. Rheumatology (Oxford). 2015.",
+        "Shah JP, Thaker N, Heimur J, Aredo JV, Sikdar S, Gerber L. Myofascial trigger points then and now: a historical and scientific perspective. PM&R. 2015."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Controversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "In this exploratory cohort, zone size did not correlate directly with tenderness intensity, suggesting both tissue mechanics and local nerve sensitivity shape symptoms.Blinded clinical imaging cohortSource: Ballyns JJ, Shah JP, Hammond J et al. · Journal of Ultrasound in Medicine (2011) · 44 adults (169 muscle sites)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoUpper trapezius stretch View steps & dosage",
+        "Play demoScapular clock View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage",
+        "Play demoCat-cow View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Multidimensional Analysis of the Clinical Spectrum and Symptom Burden of Unexplained Myofascial PainClinical study · Archives of Physical Medicine and Rehabilitation",
+        "2026Reframing myofascial pain syndrome: pathological disorder or adaptive protective response?Review · Therapeutic Advances in Musculoskeletal Disease",
+        "2025A Systematic Review and Meta-Analysis of the Efficacy of Kinesio Taping for Pain Management and Pressure Pain Threshold in Myofascial Pain SyndromeMeta-analysis · Pain Research and Management",
+        "2025Myofascial Pain Syndrome: An Update on Clinical Characteristics, Etiopathogenesis, Diagnosis, and TreatmentReview · Muscle & Nerve"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/what-is-mps/"
+}

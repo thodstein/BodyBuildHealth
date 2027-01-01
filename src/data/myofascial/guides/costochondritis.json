@@ -1,0 +1,354 @@
+{
+  "id": "costochondritis",
+  "slug": "costochondritis",
+  "title": "Costochondritis & Chest Wall Myofascial Pain — Differential Diagnosis",
+  "summary": "Differentiating costochondral junction inflammation from pectoralis major, pectoralis minor, and intercostal trigger points in anterior chest pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Costochondritis & Chest Wall Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Costochondritis is an inflammatory condition of the costochondral or chondrosternal joints, representing a frequent cause of anterior chest pain in outpatient settings. It is clinically distinguished from Tietze syndrome by the absence of localized swelling, though both conditions share similar pathophysiological mechanisms. Epidemiological data suggest that musculoskeletal chest wall pain accounts for a substantial share of chest pain presentations in primary care. Given the anatomical proximity to critical cardiopulmonary structures, accurate differential diagnosis is paramount to rule out life-threatening pathology while avoiding unnecessary, extensive cardiac workups for benign musculoskeletal conditions."
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial pain syndrome (MPS) frequently coexists with or mimics costochondritis, complicating the clinical picture. Trigger points within the pectoralis major, pectoralis minor, and intercostal muscles can refer pain directly to the anterior chest wall, closely resembling costochondral inflammation. Furthermore, biomechanical factors such as exaggerated thoracic kyphosis or cervical spine dysfunction can alter rib mechanics, placing increased mechanical load on the anterior costochondral junctions. Systematic reviews note that addressing these underlying myofascial and biomechanical drivers is often necessary for resolving recalcitrant anterior chest pain."
+    },
+    {
+      "kind": "p",
+      "text": "The presence of reproducible chest wall tenderness does not definitively exclude cardiac ischemia; a comprehensive clinical evaluation remains essential."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating true costochondritis from myofascial chest wall pain relies on precise palpation and movement provocation. Costochondritis typically presents with focal tenderness directly over the costochondral junctions, often exacerbated by deep inspiration or coughing. In contrast, myofascial pain is characterized by palpable taut bands within the muscle bellies, with pressure reproducing the patient's recognizable referred pain pattern. Current guidelines generally recommend a thorough clinical examination combined with targeted diagnostic testing, such as an electrocardiogram (ECG), to safely exclude cardiac ischemia before confirming a musculoskeletal etiology."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: When evaluating anterior chest pain, assess thoracic spine mobility. Hypomobility in the thoracic facet or costotransverse joints frequently causes compensatory hypermobility and subsequent inflammation at the anterior costochondral junctions."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Chest pain is a cardinal symptom of several life-threatening conditions. The following red flags necessitate immediate medical investigation to rule out severe pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Suspected Cardiac IschemiaEmergency Severity: 5 of 5Chest pain described as crushing, squeezing, or radiating to the jaw, neck, or left arm, especially if accompanied by shortness of breath, diaphoresis, or nausea."
+    },
+    {
+      "kind": "p",
+      "text": "Pulmonary EmbolismEmergency Severity: 5 of 5Sudden onset of sharp, pleuritic chest pain accompanied by severe shortness of breath, rapid heart rate, or coughing up blood."
+    },
+    {
+      "kind": "p",
+      "text": "Septic Arthritis / InfectionUrgent Severity: 4 of 5Localized swelling, intense erythema (redness), and warmth over a costochondral joint, particularly if accompanied by systemic fever or chills."
+    },
+    {
+      "kind": "p",
+      "text": "MalignancyInvestigate Severity: 3 of 5Unexplained weight loss, night sweats, or a history of cancer (especially breast, lung, or prostate) presenting with new, insidious onset chest wall pain."
+    },
+    {
+      "kind": "p",
+      "text": "Herpes Zoster (Shingles)Urgent Severity: 4 of 5Unilateral, burning chest pain that follows a dermatomal (rib) distribution, often preceding a vesicular rash by several days."
+    },
+    {
+      "kind": "p",
+      "text": "Prevalence NoteMusculoskeletal etiologies are the most common cause of non-cardiac chest pain in primary care settings."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Considerations",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The anterior chest wall is a complex interplay of skeletal articulations and overlapping muscular layers. Isolating the specific tissue generating the patient's pain depends on a working map of these overlapping layers."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPectoralis MajorPectoralis Major 1 trigger point mappedPectoralis MinorPectoralis Minor 3 trigger points mappedIntercostal MusclesIntercostal Muscles 4 trigger points mappedSerratus AnteriorSerratus Anterior 1 trigger point mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis MajorA large, fan-shaped muscle covering the upper anterior chest. Trigger points in this muscle frequently mimic the pain of angina or costochondritis. Clinical examination often reveals taut bands in the clavicular or sternal heads that reproduce the patient's primary chest pain upon palpation.Refers pain locally to the anterior chest, anterior deltoid, and occasionally down the ulnar aspect of the arm and into the medial epicondyle.",
+        "Pectoralis MinorSituated deep to the pectoralis major, this muscle attaches to the coracoid process and ribs 3-5. Hypertonicity here can alter scapular kinematics and place secondary mechanical stress on the anterior rib attachments. It is a common perpetuating factor in chronic anterior chest wall pain.Refers pain strongly to the anterior shoulder, anterior chest, and frequently mimics neurogenic pain by referring down the arm due to its proximity to the brachial plexus.",
+        "IntercostalsThe muscle groups situated between adjacent ribs that assist in respiration. Myofascial trigger points in the intercostals are often activated by excessive coughing, paradoxical breathing, or direct trauma. Their pain is typically sharp and closely mimics the localized joint pain of costochondritis.Pain is usually localized to the specific intercostal space involved, occasionally wrapping anteriorly toward the sternum or posteriorly toward the spine.",
+        "Serratus AnteriorLocated on the lateral aspect of the thorax, anchoring the scapula to the ribs. While primarily a lateral chest muscle, sensitive spots here can refer pain anteriorly and commonly coexist with pectoralis minor tenderness under sustained upper-quarter loading.Refers pain to the lateral and mid-chest wall, and frequently to the inferior angle of the scapula.",
+        "SternalisAn inconstant, superficial muscle present in a minority of the population, running parallel to the sternum. When present, trigger points in the sternalis are a classic mimic of cardiac ischemia or severe gastroesophageal reflux disease (GERD).Produces a deep, intense ache over the entire length of the sternum, occasionally radiating to the anterior shoulders.",
+        "SubclaviusA small muscle located directly inferior to the clavicle. It stabilizes the clavicle during shoulder movements. Trigger points here are often overlooked but can contribute to upper chest wall pain and thoracic outlet-like symptoms.Refers pain primarily to the anterior shoulder, clavicular region, and occasionally down the radial aspect of the arm."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Anterior Chest Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Costochondral InflammationLocalized mechanical stress or viral sequelae leading to inflammation of the cartilage connecting the ribs to the sternum.",
+        "Myofascial Trigger PointsHyperirritable nodules in the pectoralis or intercostal muscles referring pain to the anterior chest wall.",
+        "Thoracic Joint DysfunctionPosterior spinal stiffness causing compensatory excessive movement and strain at the anterior rib joints.",
+        "Visceral ReferralPain originating from internal organs (heart, lungs, esophagus) perceived in the chest wall via shared neural pathways."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the chest wall can produce distinct, predictable patterns of referred pain that frequently mimic visceral pathology, including angina and gastroesophageal reflux."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pectoralis MajorPain is typically felt as a deep ache in the anterior chest and breast region. Left-sided pectoralis major trigger points are notorious for mimicking the referral pattern of cardiac ischemia, including radiation down the medial aspect of the left arm.",
+        "IntercostalsPain remains highly localized to the affected rib space and is characteristically exacerbated by deep inspiration, coughing, or sneezing. This mechanical provocation closely mirrors the presentation of costochondral joint inflammation.",
+        "SternalisProduces a diffuse, deep retrosternal ache that patients often describe as a \"heavy\" or \"burning\" sensation. This pattern frequently prompts extensive cardiac and gastrointestinal workups.",
+        "Pectoralis MinorPain concentrates in the anterior shoulder and upper chest. Due to its anatomical relationship with the neurovascular bundle, tightness may also produce paresthesia or vague aching in the upper extremity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Differentiation Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation relies on targeted provocation tests. These assessments help distinguish between joint-based inflammation (costochondritis) and muscle-based referred pain (myofascial pain syndrome)."
+    },
+    {
+      "kind": "h",
+      "text": "Costochondral Junction Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueGently but firmly press directly on the joints where the ribs meet the sternum (breastbone), typically focusing on ribs 2 through 5. Compare the tenderness on the left side versus the right side.PositiveReproduction of the patient's familiar sharp or aching chest pain directly at the joint line suggests costochondritis, whereas absence of pain here may point toward a muscular etiology."
+    },
+    {
+      "kind": "h",
+      "text": "Pectoralis Muscle Belly Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueUsing a pincer grasp or flat palpation, examine the thick muscle tissue of the chest wall, moving laterally away from the sternum toward the armpit. Search for taut, rope-like bands within the muscle.PositiveEliciting the primary chest pain by pressing on the muscle belly (rather than the joint) strongly suggests myofascial pain syndrome."
+    },
+    {
+      "kind": "h",
+      "text": "Deep Inspiration Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile seated comfortably, take the deepest breath possible, hold it for two seconds, and then exhale fully. Note any sharp pain or restriction during the expansion of the rib cage.PositiveSharp pain at the anterior chest during maximal inhalation is common in both costochondritis and intercostal myofascial pain, indicating mechanical sensitivity of the chest wall."
+    },
+    {
+      "kind": "h",
+      "text": "Resisted Horizontal Adduction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueBring the arm across the front of the body against resistance (e.g., pushing the hand into a wall or against the opposite hand) to actively engage the pectoralis major muscle.PositivePain reproduced during this active muscle contraction suggests a contractile tissue source (pectoralis major) rather than an inert joint source (costochondritis)."
+    },
+    {
+      "kind": "p",
+      "text": "Important:These assessments are for educational purposes. Any new onset of chest pain requires immediate medical evaluation to rule out acute cardiopulmonary events before assuming a musculoskeletal cause."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of musculoskeletal chest wall pain typically involves a multimodal approach. Current evidence suggests combining load management, targeted manual therapy, and postural rehabilitation yields the most consistent outcomes."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to avoid repetitive chest compression",
+        "Application of localized heat or cold therapy",
+        "Gentle doorway stretches for the pectoralis muscles",
+        "Diaphragmatic breathing exercises to reduce accessory muscle use",
+        "Over-the-counter NSAIDs (as directed by a physician)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of pectoralis and intercostal trigger points",
+        "Myofascial release of the anterior chest wall",
+        "Thoracic spine mobilization to improve rib mechanics",
+        "Post-isometric relaxation techniques for the pectoralis minor",
+        "Soft tissue mobilization of the serratus anterior"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigger point injections for refractory pectoralis or sternalis pain",
+        "Local anesthetic/corticosteroid injection at the costochondral junction",
+        "Dry needling of the chest wall musculature (by qualified practitioners)",
+        "Intercostal nerve blocks for severe, localized rib pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Postural re-education to reduce thoracic kyphosis",
+        "Scapular stabilization exercises (e.g., lower trapezius activation)",
+        "Graded exposure to upper extremity loading",
+        "Cervicothoracic mobility exercises",
+        "Ergonomic assessment of the workspace"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Management ProtocolAvoid activities that compress the chest (e.g., tight hugging, sleeping on the stomach)Modify upper body exercises (e.g., temporarily cease bench press or push-ups)Apply a heating pad to tight pectoral muscles for 15-20 minutes dailyPractice diaphragmatic breathing to minimize intercostal muscle strainPerform gentle, pain-free doorway stretches to open the anterior chest"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Costochondritis is generally a benign condition involving the costochondral junctions, though follow-up data suggest a meaningful subset of patients still report chest pain a year after diagnosis. It remains a diagnosis of exclusion after ruling out cardiopulmonary pathology.",
+        "Myofascial trigger points in the pectoralis major, sternalis, and intercostal muscles frequently mimic or coexist with costochondritis.",
+        "Tietze syndrome is a distinct but related condition characterized by visible or palpable swelling at the costochondral junction, which is absent in typical costochondritis.",
+        "Palpation is key to differentiation: costochondritis presents with joint-line tenderness, while myofascial pain presents with tenderness in the muscle bellies.",
+        "Thoracic spine stiffness and exaggerated kyphosis can place increased mechanical stress on the anterior rib joints, perpetuating chronic chest wall pain.",
+        "The presence of reproducible chest wall tenderness on palpation does not definitively rule out concurrent cardiac ischemia; clinical vigilance is required."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Costochondritis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Costochondritis responds well to gentle thoracic mobility work — these exercises encourage rib cage expansion and restore pain-free chest wall movement without stressing the inflamed junctions. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/chest-wall-mobility-06559f8ae056.jpg",
+      "alt": "Chest wall mobility"
+    },
+    {
+      "kind": "h",
+      "text": "Chest wall mobility",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/seated-rib-mobilization-f7e043a4d6c8.jpg",
+      "alt": "Seated rib mobilization"
+    },
+    {
+      "kind": "h",
+      "text": "Seated rib mobilization",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thoracic-rotation-with-strap-b6862f6c3ffa.jpg",
+      "alt": "Thoracic rotation with strap"
+    },
+    {
+      "kind": "h",
+      "text": "Thoracic rotation with strap",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoChest wall mobility View steps & dosage",
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoPectoralis major doorway stretch View steps & dosage",
+        "Play demoPectoralis doorway stretch View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2023Comparative effects of Bowen therapy and tennis ball technique on pain and functional disability in patients with thoracic myofascial pain syndromeRandomized trial · Journal of Orthopaedic Surgery and Research",
+        "2023Utilizing an ultrasound guided 5-in-1 trigger point and hydrodissection technique for interscapular mid-thoracic myofascial pain: A retrospective reviewClinical study · Interventional Pain Medicine",
+        "2021Posterior-Chain Resistance Training Compared to General Exercise and Walking Programmes for the Treatment of Chronic Low Back Pain in the General Population: A Systematic Review and Meta-AnalysisMeta-analysis · Sports Medicine - Open"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/costochondritis/"
+}

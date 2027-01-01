@@ -1,0 +1,398 @@
+{
+  "id": "fascial-plane-blocks",
+  "slug": "fascial-plane-blocks",
+  "title": "Fascial Plane Blocks",
+  "summary": "Ultrasound-guided regional anesthesia targeting fascial compartments for selected cases of refractory myofascial pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "What Are Fascial Plane Blocks?",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/fascial-blocks-overview.jpg",
+      "alt": "Fascial Plane Blocks"
+    },
+    {
+      "kind": "p",
+      "text": "Fascial Plane Blocks Overview Diagram"
+    },
+    {
+      "kind": "p",
+      "text": "Fascial plane blocks are a category of ultrasound-guided regional anesthesia techniques in which local anesthetic is deposited between layers of fascia to influence the sensory nerves that travel through these tissue planes. Originally developed mainly for post-surgical analgesia, these blocks are increasingly being explored in chronic pain conditions, including selected cases of thoracic, chest wall, and lumbar myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "The idea is anatomically elegant: muscles are enclosed within fascial sheaths, and the nerves supplying these muscles and their overlying tissues travel through predictable compartments. By injecting local anesthetic into these compartments under ultrasound guidance, a single injection may influence multiple segmental nerves simultaneously, providing broader regional analgesia than one local trigger point injection."
+    },
+    {
+      "kind": "p",
+      "text": "Fascial plane blocks use the anatomy of tissue compartments to create regional analgesia from a single ultrasound-guided injection."
+    },
+    {
+      "kind": "p",
+      "text": "For patients with myofascial pain syndrome, fascial plane blocks serve a specific role: they may provide temporary regional analgesia that reduces the pain–spasm cycle and creates a window in which physical therapy, stretching, and functional rehabilitation become easier to perform."
+    },
+    {
+      "kind": "p",
+      "text": "Key principle: Fascial plane blocks use natural tissue compartments to deliver local anesthetic to multiple nerves within a region. By placing injectate between fascial layers, one ultrasound-guided injection may influence a broader pain territory than a single point-specific treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedPiriformisPiriformis 4 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Contraindications & Side Effects",
+      "level": 2
+    },
+    {
+      "kind": "h",
+      "text": "Absolute Contraindications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Patient Refusal or Inability to ConsentCaution Severity: 5 of 5All fascial plane blocks require informed consent. Patients who refuse or who cannot provide informed consent must not undergo the procedure."
+    },
+    {
+      "kind": "p",
+      "text": "Local Infection at the Injection SiteCaution Severity: 5 of 5Active skin or soft tissue infection overlying the proposed needle insertion site is an absolute contraindication because of the risk of introducing infection into deeper tissues."
+    },
+    {
+      "kind": "p",
+      "text": "True Allergy to the Planned Local AnestheticCaution Severity: 5 of 5Documented true allergy to the relevant local anesthetic requires careful review and alternative planning. Many reported \"allergies\" are not true immunologic reactions, so the history matters."
+    },
+    {
+      "kind": "h",
+      "text": "Relative Contraindications",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Anticoagulation or CoagulopathyCaution Severity: 3 of 5While fascial plane blocks are generally considered lower risk than neuraxial blocks, significant anticoagulation or coagulopathy still warrants careful risk–benefit assessment and timing review."
+    },
+    {
+      "kind": "p",
+      "text": "Prior Surgery Altering Fascial AnatomyCaution Severity: 3 of 5Previous thoracic or abdominal surgery may alter fascial plane anatomy and affect local anesthetic spread. Scar tissue may create barriers to spread or redirect anesthetic to unintended locations. Ultrasound assessment prior to injection helps identify altered anatomy."
+    },
+    {
+      "kind": "p",
+      "text": "Bilateral Blocks — Increased LAST RiskCaution Severity: 3 of 5Bilateral fascial plane blocks may require larger total local anesthetic volumes, increasing the risk of local anesthetic systemic toxicity (LAST). Weight-based dose limits and concentration choices must be carefully managed."
+    },
+    {
+      "kind": "p",
+      "text": "Important Safety ConsiderationsFascial plane blocks should be performed by a trained interventionalist with ultrasound guidance. Anticoagulation status must be reviewed before every block. Total local anesthetic dose limits must be respected, especially for bilateral blocks. Rescue protocols for LAST must be available, and patients should be monitored after the procedure."
+    },
+    {
+      "kind": "h",
+      "text": "Side Effects",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Fascial plane blocks are generally considered safer than neuraxial techniques when performed by trained proceduralists under ultrasound guidance, but they still require careful consent, dosing, and monitoring. Serious complications are uncommon, not impossible."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Temporary Motor WeaknessDepending on the block type, spread pattern, and local anesthetic concentration, temporary weakness of nearby muscles may occur. This is usually transient and resolves as the block wears off.",
+        "Hypotension (Occasional)ESP and QL blocks that produce broader spread may occasionally contribute to mild hypotension, particularly with bilateral techniques or in more sensitive patients. Monitoring is appropriate.",
+        "Injection Site SorenessMild tenderness at the needle insertion site is common for 1–3 days after the procedure. This is related to needle passage through soft tissues and usually resolves spontaneously.",
+        "Pneumothorax (Rare)Thoracic fascial plane blocks carry a small pneumothorax risk if the needle advances beyond the intended plane toward the pleura. Real-time ultrasound guidance and continuous tip visualization are used to minimize this risk.",
+        "Local Anesthetic Systemic Toxicity (Rare but Serious)LAST can occur with inadvertent intravascular injection or excessive systemic absorption. Symptoms may include metallic taste, tinnitus, perioral numbness, seizures, or cardiac instability. Appropriate rescue protocols and lipid emulsion availability are essential."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Several hourstypical analgesic windowSingle-injection fascial plane blocks often provide several hours of regional analgesia, though duration varies by block type, drug choice, and patient factors"
+    },
+    {
+      "kind": "p",
+      "text": "When Fascial Blocks Make Sense Over Trigger Point InjectionsConsider fascial plane blocks when trigger point injections have provided only transient relief, when pain spans multiple segmental levels, or when severe guarding prevents direct manual or needling access to the affected muscles. Fascial blocks provide broader regional coverage and a longer analgesic window than a single point-specific injection. They are complementary to — not replacements for — trigger point-specific treatments."
+    },
+    {
+      "kind": "h",
+      "text": "Types of Fascial Plane Blocks",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Erector Spinae Plane (ESP) BlockTarget:Deep to erector spinae muscle, superficial to transverse processCoverage:Variable thoracic or lumbar segmental spread depending on level, volume, and anatomyVolume:Often 20–30 mL of dilute ropivacaine or bupivacaine, adjusted to context and safety limitsLocal anesthetic may spread cranio-caudally along the erector spinae fascial plane, potentially covering multiple segmental levels with a single injectionOften used to influence posterior thoracic or lumbar pain through spread toward dorsal rami and related posterior structures, though exact spread is variableTechnically straightforward in experienced hands because the transverse process is usually an identifiable ultrasound landmarkGenerally viewed as having a favorable safety profile compared with deeper paravertebral or neuraxial techniques, while still requiring procedural cautionWidely adopted since 2016 for truncal analgesia, with chronic pain applications now expanding but still less established than post-surgical useBest for: Selected chronic thoracic and lumbar myofascial pain patterns, post-thoracotomy pain, and some posterior truncal pain syndromes",
+        "Pectoral Nerve Blocks (Pecs I & Pecs II)Target:Pecs I: between pectoralis major and minor. Pecs II: between pectoralis minor and serratus anteriorCoverage:Lateral and medial pectoral nerves, intercostobrachial nerve, and variable anterior-lateral chest wall coverageVolume:Pecs I: often around 10 mL; Pecs II: often around 20 mL of dilute local anesthetic, adjusted to patient and procedurePecs I targets the fascial plane between pectoralis major and minor, aiming to influence the lateral and medial pectoral nervesPecs II extends coverage toward the axilla and lateral chest wall by depositing local anesthetic deep to pectoralis minorCan be useful for chest wall pain patterns that do not respond adequately to manual therapy, exercise, and more local treatmentsMay be considered in patients with anterior chest wall pain patterns that have already been medically evaluated for more serious causesUsually performed supine with the arm positioned for access, with relatively straightforward ultrasound visualization of pectoral fascial layersBest for: Selected anterior chest wall myofascial pain, pectoralis trigger points, and post-breast-surgery pain patterns",
+        "Serratus Anterior Plane (SAP) BlockTarget:Superficial or deep to serratus anterior muscle at the mid-axillary lineCoverage:Lateral cutaneous branches of intercostal nerves with variable lateral thoracic wall spreadVolume:Often 20–40 mL of dilute ropivacaine or bupivacaine depending on indication and dosing limitsAims to provide analgesia to the lateral thoracic wall by blocking the lateral cutaneous branches of the intercostal nervesTwo approaches are commonly described: superficial (above serratus anterior) and deep (between serratus anterior and external intercostal tissues)The superficial approach is often considered easier and may provide broader cutaneous spread, though both approaches are usedCan be a reasonable option for suspected serratus anterior or lateral chest wall myofascial pain that is difficult to manage with standard approachesGenerally lower pneumothorax risk than direct intercostal nerve blocks when performed carefully with ultrasound and tangential needle controlBest for: Selected lateral chest wall myofascial pain, serratus-related pain, and rib-fracture-associated pain",
+        "Quadratus Lumborum (QL) BlockTarget:Adjacent to the quadratus lumborum muscle (anterior, lateral, or posterior approach)Coverage:Variable thoracolumbar abdominal wall and flank coverage depending on approach and spreadVolume:Often 20–30 mL of dilute ropivacaine or bupivacaine, adjusted to indication and total dose limitsThree commonly described approaches — QL1 (lateral), QL2 (posterior), and QL3 (anterior/transmuscular) — each with somewhat different spread patternsThe anterior (QL3) approach is often discussed as producing broader and more consistent spread in some studies, though results varyLocal anesthetic may spread along the thoracolumbar fascia and in some cases toward the paravertebral region, contributing to broader somatic analgesiaCan be particularly useful for deep quadratus lumborum-related pain patterns that are difficult to access with standard trigger point techniquesMay provide several hours of analgesia, creating a temporary window to reduce guarding and improve participation in rehabilitationBest for: Selected flank and lower back myofascial pain, quadratus lumborum-related pain, and abdominal wall pain"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanism of Action",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Fascial plane blocks likely work through a combination of peripheral nerve blockade, regional sensory modulation, and temporary reduction of ongoing nociceptive input. The key to their usefulness is the anatomy of fascial planes, which can allow local anesthetic to spread to multiple neural targets from one injection point."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fascial Plane Spread of Local AnestheticLocal anesthetic deposited between fascial layers can spread along natural tissue planes. This allows a single injection to potentially influence multiple sensory nerves traversing the compartment, providing broader regional analgesia than a single point-specific injection.",
+        "Sympathetic ModulationSome fascial plane blocks — particularly ESP and certain QL approaches — may produce partial sympathetic effects when local anesthetic spreads toward deeper paravertebral structures. This is a possible contributing mechanism, not a guaranteed effect in every case.",
+        "Sensory Nerve BlockadeLocal anesthetic molecules bind to voltage-gated sodium channels on sensory nerve fibers traversing the fascial plane, reducing depolarization and action-potential propagation. This decreases nociceptive transmission from the affected region and can provide meaningful regional analgesia.",
+        "Reduction of Ongoing Nociceptive InputChronic myofascial trigger points can maintain a persistent stream of nociceptive input into the nervous system. Fascial plane blocks may temporarily interrupt that input, which can reduce pain amplification and create a window in which movement, stretching, and therapy become easier to tolerate."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "How Fascial Plane Blocks Work",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fascial Plane SpreadLocal anesthetic may spread along natural tissue planes to reach multiple nerve branches from one injection point.",
+        "Sympathetic ModulationSome blocks may produce partial sympathetic effects when spread reaches deeper adjacent structures.",
+        "Sensory Nerve BlockadeSodium-channel blockade of sensory nerve fibers traversing the fascial compartment reduces nociceptive transmission.",
+        "Nociceptive Reset WindowTemporary interruption of ongoing nociceptive input can make movement and rehabilitation more tolerable."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Ultrasound-Guided Technique",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Ultrasound Scanning & Landmark IdentificationA high-frequency linear ultrasound probe (or curvilinear probe for deeper blocks) is used to identify the relevant anatomical landmarks. For ESP blocks, the transverse process is identified; for Pecs blocks, the pectoral fascial layers; for SAP blocks, the serratus anterior and ribs at the mid-axillary line; for QL blocks, the quadratus lumborum muscle and its fascial boundaries.",
+        "2Patient Positioning & Sterile PreparationThe patient is positioned to optimize ultrasound visualization and needle access. ESP and QL blocks are typically performed in the prone or lateral decubitus position. Pecs and SAP blocks are performed supine with arm abduction. The skin is prepared with chlorhexidine antiseptic and draped. A sterile ultrasound probe cover is applied.",
+        "3Needle Insertion Under Real-Time Ultrasound GuidanceA 22-gauge, 80–100 mm echogenic block needle is advanced in-plane with the ultrasound beam for continuous tip visualization. The needle is directed toward the target fascial plane while monitoring for correct trajectory and avoiding adjacent structures such as pleura, vessels, and deeper neural structures.",
+        "4Hydrodissection & Confirmation of Fascial PlaneA small test bolus of normal saline or dextrose 5% (1–2 mL) is injected to confirm correct needle tip position within the fascial plane. Correct placement is suggested by visualizing separation of fascial layers on ultrasound. If the injectate does not spread as expected, the needle is repositioned.",
+        "5Local Anesthetic InjectionOnce correct fascial plane placement is confirmed, the planned volume of local anesthetic is injected incrementally with intermittent aspiration to reduce the risk of intravascular injection. Real-time ultrasound visualization helps confirm spread along the intended fascial plane.",
+        "6Post-Procedure AssessmentThe patient is monitored after the procedure. Sensory testing may be used to estimate block effect, and the patient is observed for complications such as local anesthetic systemic toxicity (LAST), pleural irritation or pneumothorax for thoracic blocks, or hemodynamic changes when broader spread is suspected. Pain scores and functional response are documented before and after the procedure."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/erector-plane.avif",
+      "alt": "Drawing of the back muscles in layers, with the needle and the anesthetic in blue"
+    },
+    {
+      "kind": "p",
+      "text": "The erector spinae plane block in a drawing. The needle goes down to the transverse process of the vertebra (TP), and the anesthetic, in blue, spreads under the erector spinae.De Cassai et al., BJA Educ, 2026, CC BY 4.0"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/erector-probe.avif",
+      "alt": "Gloved hands holding a probe beside the spine and, next to it, the ultrasound image"
+    },
+    {
+      "kind": "p",
+      "text": "The same block in practice. The probe is placed lengthwise beside the spine. On the screen, the dashed arrow shows the path of the needle to the transverse process (TP), under the trapezius, the rhomboid and the erector spinae.De Cassai et al., BJA Educ, 2026, CC BY 4.0, cropped"
+    },
+    {
+      "kind": "p",
+      "text": "The serratus anterior plane block, on the side of the chest. The names mark the latissimus dorsi (LDM), the serratus anterior (SAM), the intercostal muscles (ICM), the rib and the pleura. The yellow line is the plane between the muscles, the dotted line is the needle, and the dark area is the anesthetic.Lin et al., Clin Pract Cases Emerg Med, 2020, CC BY 4.0, edited excerpt"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Evidence",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Forero et al. (2016)This landmark case series described the erector spinae plane block for thoracic neuropathic pain and helped stimulate wider adoption of the technique. It established clinical feasibility and opened the door to later chronic pain applications, including possible use in selected myofascial pain presentations.",
+        "Adhikary et al. (2018)An MRI and dissection study in three fresh cadavers traced how far the injected fluid spreads after an ESP block, including toward the nerve roots. It shows where the fluid goes; pain relief was not measured [1].",
+        "Chin et al. (2017)This work helped support QL block use for thoracolumbar and abdominal wall analgesia, with the transmuscular (anterior) approach often discussed as producing broader and more reliable spread in some settings.",
+        "Case Series — Refractory Myofascial PainSmall case series and reports suggest that some patients with chronic thoracic and lumbar myofascial pain syndrome refractory to trigger point injections, dry needling, and physical therapy may achieve meaningful short-term pain reduction after fascial plane blocks. Duration of benefit appears variable, ranging from hours to days and sometimes longer.",
+        "Post-Surgical Pain Meta-AnalysesThe strongest evidence base for fascial plane blocks remains post-surgical analgesia — particularly ESP blocks after thoracic or spinal surgery, and Pecs blocks after breast surgery. These studies support the broader analgesic plausibility of the techniques, but they are not the same as direct evidence for chronic MPS.",
+        "Emerging MPS-Specific ResearchProspective studies specifically evaluating fascial plane blocks for myofascial pain syndrome are still limited. Early reports are promising, especially when the blocks are integrated with rehabilitation rather than used alone, but the evidence remains emerging rather than definitive."
+      ]
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Meaningful Relief in Some CasesCase reports and small series suggest clinically relevant short-term pain reduction in selected refractory patients",
+        "Block DurationSingle injection often provides hours of regional analgesia, sometimes longer depending on technique and drug",
+        "Generally Favorable Safety ProfileSerious complications appear uncommon when blocks are performed under ultrasound guidance by trained clinicians"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Ideal Candidates",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Refractory Thoracic or Lumbar Myofascial PainPatients with chronic MPS of the thoracic or lumbar paraspinal muscles who have failed conservative treatments including physical therapy, manual therapy, dry needling, and trigger point injections. Fascial plane blocks offer a regional approach when point-specific treatments are insufficient.",
+        "Widespread Multi-Level Trigger PointsPatients with trigger points spanning multiple segmental levels. A regional block may be more practical than numerous individual trigger point injections when the pain pattern is broad and regionally clustered.",
+        "Chest Wall Myofascial Pain SyndromesPatients with pectoralis, serratus anterior, or intercostal-region myofascial pain that is difficult to treat with standard approaches. Pecs blocks and SAP blocks may target these regions through their fascial compartments.",
+        "Pain–Spasm Cycle BreakingPatients with severe muscle guarding and spasm overlying trigger points, making direct treatment difficult or poorly tolerated. A fascial plane block may provide a temporary analgesic window for physical therapy and stretching.",
+        "Concurrent Neuropathic and Myofascial PainPatients with mixed pain presentations — both myofascial trigger points and underlying neuropathic pain components — may sometimes benefit when a regional technique addresses more than one contributor at once."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "VariableShort-term pain responseCase reports and small series suggest that some patients with refractory chronic myofascial pain experience meaningful short-term benefit, but stronger MPS-specific evidence is still needed."
+    },
+    {
+      "kind": "h",
+      "text": "Fascial Blocks vs Other Treatments",
+      "level": 2
+    },
+    {
+      "kind": "table",
+      "head": [
+        "Comparison",
+        "Fascial Block Advantage",
+        "Fascial Block Limitation"
+      ],
+      "rows": [
+        [
+          "vs Trigger Point Injections",
+          "Broader regional coverage from a single injection; may influence multiple trigger points simultaneously",
+          "Less precise for one specific trigger point; requires ultrasound equipment and procedural expertise"
+        ],
+        [
+          "vs Dry Needling",
+          "May provide hours of meaningful regional analgesia and reduce guarding without depending on a local twitch response",
+          "More resource-intensive, uses larger injectate volumes, and requires post-procedure monitoring"
+        ],
+        [
+          "vs Epidural Steroid Injection",
+          "Avoids the neuraxis and therefore avoids some neuraxial-specific risks such as dural puncture or epidural hematoma",
+          "Does not create the same central neuraxial block and is usually limited to truncal or regional targets"
+        ],
+        [
+          "vs Oral Analgesics",
+          "Targeted regional effect without the burden of chronic systemic medication exposure",
+          "Requires a procedural setting; benefit is usually temporary, and it is not a stand-alone solution"
+        ]
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Fascial plane blocks are not a standalone treatment for myofascial pain syndrome. They are most useful when integrated into a multimodal plan that includes physical therapy, exercise, ergonomic modification, and work on perpetuating factors. The temporary analgesic window is what makes them clinically valuable."
+    },
+    {
+      "kind": "h",
+      "text": "Expected Timeline",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "15–30 mBlock OnsetSensory change often develops within about 15 to 30 minutes after injection, though onset varies",
+        "HoursAnalgesic DurationA single injection commonly provides several hours of regional analgesia and sometimes longer depending on anesthetic choice and spread",
+        "VariableTreatment SeriesSome chronic MPS patients may benefit from repeated blocks combined with physical therapy, but there is no single fixed series that fits every case"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fascial plane blocks are ultrasound-guided regional anesthesia techniques that deposit local anesthetic between fascial layers, providing broader regional analgesia for selected truncal myofascial pain syndromes.",
+        "Four commonly discussed block types for these pain regions are ESP block, Pecs I/II, SAP block, and QL block.",
+        "The mechanism likely involves local anesthetic spread along fascial planes to sensory nerves, with possible additional sympathetic and central-modulation effects in some cases.",
+        "Direct evidence for MPS is still emerging. The strongest evidence base remains post-surgical analgesia, while chronic myofascial pain evidence is mainly early-stage and case-series based.",
+        "These blocks can create a temporary analgesic window that makes physical therapy, stretching, and rehabilitation easier to tolerate in selected patients.",
+        "Fascial plane blocks require a trained interventionalist with ultrasound proficiency and should be integrated into a multimodal plan, not treated as a stand-alone cure.",
+        "The safety profile is generally favorable compared with neuraxial techniques, but anticoagulation status, dosing limits, and post-procedure monitoring still matter."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Both arms improved at 2 weeks (2.9 vs 3.6), while PRF maintained larger pain and SF-36 quality-of-life gains through 4 weeks (2.5 vs 4.2) and 8 weeks (p < 0.001) with zero reported adverse events.Randomized clinical trialSource: Cho IT, Cho YW, Kwak SG, Chang MC · Medicine (2017) · 36 adults (18 PRF, 18 IFB; 1 lost)Read study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Targeted needling, focal washout & tissue environment reset",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Anatomical guidancePalpation or ultrasound pinpoints the active focus safelyImage guidance helps avoid neurovascular and pleural structures when treating deep gluteal, cervical, or lumbar targets.Precision improves both safety and diagnostic clarity.",
+        "2Mechanical disruptionNeedle placement interrupts focal sarcomere contracturePhysical engagement of the taut band breaks the local spasm cycle, often producing a brief twitch.Active control trials show mechanical needling itself accounts for part of the analgesia.",
+        "3Local modulationInjectate calms nociceptors or frees tethered fascial planesDepending on indication, local anesthetic, hydrodissection fluid, or biologic agents reduce peripheral irritation.Agent selection should weigh short-term relief against tissue safety and evidence strength.",
+        "4Rehabilitation windowReduced pain opens a structured window for loadingScheduled stretching and progressive strengthening during the post-procedure window prevent rapid recurrence.Procedures serve best as catalysts inside a comprehensive care plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses0 / 4",
+        "Randomized clinical trials2 / 4",
+        "Observational & mechanistic studies2 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical Oral Investigations (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Effectiveness of intra-oral botulinum toxin injection in comparison to the extra-oral approach on pain and quality of life in patients with myofascial pain: a randomized clinical trialRandomized trial · Clinical Oral Investigations",
+        "2025Efficacy of ultrasound-guided myofascial hydrodissection technique in myofascial pain syndrome of upper trapezius: a randomized controlled trialRandomized trial · Scientific Reports",
+        "2022Bladder pain syndrome/interstitial cystitis response to nerve blocks and trigger point injectionsClinical study · BJUI Compass",
+        "2025Integrating Ultrasound-Guided Injections and Peripheral Magnetic Stimulation in Chronic Myofascial/Lumbar PainReview · Life"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Adhikary SD et al. Erector Spinae Plane Block Versus Retrolaminar Block: A Magnetic Resonance Imaging and Anatomical Study. Reg Anesth Pain Med. 2018."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/fascial-plane-blocks/"
+}

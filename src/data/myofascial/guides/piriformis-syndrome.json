@@ -1,0 +1,607 @@
+{
+  "id": "piriformis-syndrome",
+  "slug": "piriformis-syndrome",
+  "title": "Piriformis Syndrome & Sciatica Mimicry",
+  "category": "Start Here",
+  "summary": "Piriformis syndrome vs. true sciatica: deep buttock symptoms, referred pain, clinical exam tests, differential diagnosis, and rehab exercises.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding Piriformis Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The piriformis is a small deep hip muscle that helps with external rotation and contributes to pelvic and hip stability. Because it lies close to the sciatic nerve, irritation in this region can sometimes create pain patterns that resemble sciatica."
+    },
+    {
+      "kind": "p",
+      "text": "In some people, the sciatic nerve and piriformis have anatomical relationships that may make the region more sensitive to compression or irritation. That said, anatomy alone does not diagnose the syndrome — the full clinical picture still matters."
+    },
+    {
+      "kind": "p",
+      "text": "Piriformis syndrome is best thought of as one member of the broader “deep gluteal pain” family. Buttock pain with leg referral can also come from the lumbar spine, gluteus minimus, gluteus medius, quadratus lumborum, hamstrings, SI region, or other neural structures."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical challenge is that piriformis-related symptoms and true lumbar radicular symptoms can look similar. Good assessment focuses on pain behavior, movement provocation, neural signs, and how the hip and lumbopelvic region behave together."
+    },
+    {
+      "kind": "p",
+      "text": "Key distinction: Piriformis-region myalgia and sciatic nerve entrapment are distinct possibilities. Familiar muscle pain may coexist with neurological symptoms, which need their own examination; a normal lumbar scan does not automatically identify the piriformis as the cause."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DPiriformisPiriformis 4 trigger points mappedGluteus MediusGluteus Medius 4 trigger points mappedGluteus MinimusGluteus Minimus 5 trigger points mappedGemelli and Obturator InternusGemelli and Obturator Internus 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags — When to See a Doctor",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Deep buttock pain with leg symptoms can come from serious spinal or systemic causes. The following features should prompt medical review rather than routine self-treatment."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive lower-extremity weaknessCaution Severity: 5 of 5This raises concern for more serious neural compression or other pathology and should not be assumed to be simple piriformis syndrome."
+    },
+    {
+      "kind": "p",
+      "text": "Bladder or bowel dysfunctionCaution Severity: 5 of 5Urgent spinal or neurological causes must be excluded immediately."
+    },
+    {
+      "kind": "p",
+      "text": "Bilateral sciatica-like symptomsCaution Severity: 5 of 5Bilateral symptoms are less consistent with a simple local piriformis presentation and deserve broader evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Fever or unexplained weight lossCaution Severity: 5 of 5These symptoms raise concern for infection, inflammatory disease, or malignancy rather than isolated myofascial pain."
+    },
+    {
+      "kind": "p",
+      "text": "Pain at rest that does not change with positionCaution Severity: 3 of 5Piriformis-related pain is usually mechanically influenced. Position-independent pain deserves broader review."
+    },
+    {
+      "kind": "p",
+      "text": "History of trauma with sudden onsetCaution Severity: 3 of 5Acute traumatic hip, sacral, or pelvic injury can mimic deep gluteal pain and should be assessed appropriately."
+    },
+    {
+      "kind": "p",
+      "text": "Sciatica MimicClinical overlapPiriformis-related pain is important because it can resemble sciatica, which is why careful differential diagnosis matters"
+    },
+    {
+      "kind": "h",
+      "text": "Anatomy & Trigger Points",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Piriformis lies deep to gluteus maximus, running from the anterior sacrum toward the superior greater trochanter. Its relationship to the sciatic nerve matters for examination and guided procedures; surface tenderness cannot identify the exact compressing structure."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Primary deep hip external rotator"
+    },
+    {
+      "kind": "p",
+      "text": "Deep buttock pain with possible referral down the posterior thigh and sometimes below the knee. In some patients this can resemble sciatica, especially when sitting aggravates symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Minimus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-minimus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Hip abductor and stabilizer"
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute to posterior-lateral hip pain and pseudo-sciatic referral patterns that overlap with piriformis-related symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Medius",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-medius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Primary lateral hip stabilizer"
+    },
+    {
+      "kind": "p",
+      "text": "Lateral hip pain during side-lying, stairs or abductor loading can indicate a gluteal tendon or muscle contribution and deserves a separate hip assessment."
+    },
+    {
+      "kind": "h",
+      "text": "Quadratus Lumborum",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/quadratus-lumborum.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Lateral trunk stabilizer and hip hiker"
+    },
+    {
+      "kind": "p",
+      "text": "Low-back or iliac-crest ache can accompany buttock pain; assess trunk movement and flank symptoms rather than assuming QL changes pelvic alignment."
+    },
+    {
+      "kind": "h",
+      "text": "Obturator Internus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gemelli-obturator.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Deep lateral rotator companion to piriformis"
+    },
+    {
+      "kind": "p",
+      "text": "Can contribute to deep pelvic, gluteal, or coccygeal discomfort and is often overlooked when piriformis syndrome is assumed to be the only deep hip driver."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/hip-muscles-1749.avif",
+      "alt": "Hip and thigh muscles are drawn one by one over outlines of the bones."
+    },
+    {
+      "kind": "p",
+      "text": "Hip and thigh muscles are drawn one by one over outlines of the bones. The piriformis is the small one that runs from the sacrum to the top of the thigh bone.G. Scotin, 1749. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The classic complaint is deep buttock pain with referral into the posterior thigh, especially during prolonged sitting or hip rotation positions."
+    },
+    {
+      "kind": "p",
+      "text": "Some patients also report tingling, calf discomfort, or foot symptoms. These features make the condition easy to confuse with lumbar or peripheral nerve pain, which is why neuro exam findings matter."
+    },
+    {
+      "kind": "p",
+      "text": "Document deep buttock pain, sitting tolerance and any leg symptoms separately; they do not all imply the same diagnosis."
+    },
+    {
+      "kind": "h",
+      "text": "Referral signature",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep ButtockCommon epicenter of symptoms",
+        "Posterior ThighCommon referral direction",
+        "Sitting WorseA common aggravating pattern"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Sitting aggravation: Pain that worsens with prolonged sitting is common in piriformis syndrome, but it is not unique to it. Use this as a clue, not as proof."
+    },
+    {
+      "kind": "p",
+      "text": "Self-Release TechniqueKeep gluteal self-release gentle and symptom-guided. If pressure triggers sharp radiating pain, significant numbness, or a lasting flare, stop and use a gentler strategy instead."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis-anatomy-poster.jpg",
+      "alt": "Poster “PIRIFORMIS”: 3D anatomy, piriformis in colour."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis Muscle: Where It Is, on One Anatomy Poster",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "A small muscle deep in the buttock, from the sacrum to the top of the thigh bone. The sciatic nerve usually passes just below it."
+    },
+    {
+      "kind": "p",
+      "text": "Download to printSave to Pinterest"
+    },
+    {
+      "kind": "p",
+      "text": "See all the posters"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The following are clinician examinations. Active and seated piriformis tests assess a possible deep gluteal nerve-entrapment presentation; neither establishes a trigger point. Interpret hip findings with the lumbar, neurological and hamstring examination."
+    },
+    {
+      "kind": "h",
+      "text": "Active Piriformis Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Clinician-Performed Deep Gluteal Provocation"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueSide-lying with the symptomatic side uppermost, the clinician resists hip abduction/external rotation while assessing the deep gluteal region. Familiar buttock or leg pain is recorded alongside neurological findings. A small study used endoscopically observed sciatic entrapment as the reference; the maneuver does not diagnose a trigger point."
+    },
+    {
+      "kind": "h",
+      "text": "Seated Piriformis Stretch Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Clinician-Performed Deep Gluteal Assessment"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the patient seated, the clinician brings the flexed hip into adduction and internal rotation while extending the knee as appropriate, then records familiar symptoms. This loads deep rotator and neural tissues and is not a home stretch. Interpret with the active test and the wider examination, without forcing pain."
+    },
+    {
+      "kind": "h",
+      "text": "Lumbar and Neurological Examination",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Strength, Sensation, Reflexes and Symptom Response"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueCompare lower-limb strength, sensation and reflexes and observe what comfortable lumbar movement does to the leg complaint. A clinician may add straight-leg raise. Objective deficits or symptoms changing with lumbar movement guide a nerve assessment; a negative scan or isolated test does not identify piriformis as the cause."
+    },
+    {
+      "kind": "h",
+      "text": "Hip and Hamstring Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Localize the Posterior-Hip Complaint"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueAssess hip range, groin symptoms, abductor loading and the proximal hamstring attachment at the sit bone. Sitting pain can reflect hamstring tendon or other deep gluteal conditions. Record sitting duration and walking tolerance as follow-up measures instead of interpreting every tender buttock spot as nerve entrapment."
+    },
+    {
+      "kind": "p",
+      "text": "Assessment sourcesMartin et al. (2014): Diagnostic accuracy of clinical tests for sciatic nerve entrapment in the gluteal regionA small study using endoscopy as the reference assessed active and seated tests. It did not validate a trigger-point diagnosis in general buttock pain.Martin et al. (2015): Deep gluteal syndromeClinical review describing the maneuvers and the wider lumbar, hip, hamstring and neural differential; not an intervention trial."
+    },
+    {
+      "kind": "h",
+      "text": "Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment usually starts conservatively and progresses only if symptoms, function, and diagnostic certainty justify doing more."
+    },
+    {
+      "kind": "h",
+      "text": "Sitting and Activity Adjustments",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start with the activity that reliably aggravates symptoms and keep comfortable movement in the day."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Remove back-pocket objects and try a comfortable seat support",
+        "Take a short walk before sitting symptoms build",
+        "Temporarily reduce provoking hills, running or sustained hip positions",
+        "Try gentle hip motion only if it improves comfort",
+        "Stop stretching or pressure that spreads pain, tingling or numbness down the leg"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinician-Guided Movement and Manual Care",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "A regional examination can select tolerable hip loading and a brief manual-care adjunct if it helps useful movement."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Distinguish local buttock ache from lumbar, tendon and neural findings",
+        "Measure a relevant hip movement and sitting or walking task",
+        "Use comfortable soft-tissue contact only when it improves the chosen task",
+        "Select hip strength and mobility exercises from the examination",
+        "Revisit the diagnosis if function fails to improve"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Needling, Shockwave and Selected Injections",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Persistent assessed piriformis syndrome may warrant a limited specialist procedure. Choose by the clinical presentation, preference and a measurable sitting or walking goal."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ultrasound-guided DN: a 32-person waitlist trial favored pain at one week; durable benefit was not established [1]",
+        "Ultrasound-assisted radial ESWT or guided DN: a 2026 trial randomized 48, with 44 completing; both improved with stretching at 1–3 months, without a clear difference or an equivalence design [2]",
+        "Local-anesthetic injection: a 2015 trial randomized 50 patients and analyzed the 47 whose pain fell by at least half after injection; adding steroid gave no extra benefit through three months [3]",
+        "IncobotulinumtoxinA plus PT: a 56-person trial in patients selected by an electrodiagnostic (H-reflex) test favored pain over saline plus PT at 2–12 weeks [4]",
+        "Review function and any weakness before considering further treatment; a transient injection response does not prove a trigger-point diagnosis"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Build Hip and Walking Capacity",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Progress activity according to tolerance and measured impairment. Strengthening need not rest on an assumed compensation pattern."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Begin hip strengthening at a load that does not worsen sitting or next-day symptoms",
+        "Increase walking, stairs or running exposure one variable at a time",
+        "Use hip mobility for measured limitation when it feels helpful",
+        "Reserve neural mobility for clinician-selected presentations and avoid pushing into leg symptoms",
+        "Record comfortable sitting duration, walking distance and neurological changes separately"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Treatment evidence and limitsTabatabaiee et al. (2019): Ultrasound-guided dry needling decreases pain in patients with piriformis syndromeA 32-person waitlist-controlled trial with one-week follow-up; long-term benefit was not tested.Dede et al. (2026): Extracorporeal shock wave therapy versus dry needling for piriformis syndrome48 randomized, 44 completed; stretching in both groups and follow-up at one and three months. No sham group or equivalence design.Misirlioglu et al. (2015): Local anesthetic and corticosteroid injections for piriformis syndrome50 randomized; analysis retained 47 initial responders. Steroid added no clear advantage over local anesthetic alone through three months.Fishman et al. (2017): Incobotulinum toxin A and physical therapy for electrophysiologically identified piriformis syndrome56 participants selected by electrophysiological findings; both groups received physical therapy. Results concern that selected presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Optional Stretching, If SelectedStretching is optional; use it only if your clinician selects it and it eases symptomsA gentle figure-4–style stretch is one option; keep the hold comfortable rather than forcing rangeShort, gentle sessions are enough; avoid one aggressive sessionStop if stretching spreads pain, tingling or numbness down the legCombine any stretching with the hip strengthening and activity adjustments chosen from your examination"
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Piriformis syndrome is one possible cause of deep buttock pain and sciatic-like symptoms, but it is not the only one.",
+        "No single test or tender spot confirms it; the diagnosis becomes more likely when the history, clinician-performed deep gluteal tests and the lumbar and neurological examination together point to a deep gluteal source rather than a spinal one.",
+        "The piriformis is only one part of the deep gluteal picture — gluteal muscles, obturator internus, QL, and lumbopelvic mechanics often matter too.",
+        "Care starts with activity adjustments and appropriate hip rehabilitation; persistent assessed cases may warrant a condition-specific procedure discussion.",
+        "Red flags such as progressive weakness, bowel or bladder changes, bilateral symptoms, or systemic features require prompt medical review."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Piriformis Syndrome",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Choose exercises after assessing hip strength, movement and leg symptoms. Begin with comfortable loading or walking. Stretching and nerve glides are optional, clinician-selected tools; stop if symptoms spread or neurological symptoms appear."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/clamshells-b58744494faf.jpg",
+      "alt": "Clamshells"
+    },
+    {
+      "kind": "h",
+      "text": "Clamshells",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis-stretch-52eb7ba2ea60.jpg",
+      "alt": "Piriformis stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/sciatic-nerve-glide-7b1e792fdfac.jpg",
+      "alt": "Sciatic nerve glide"
+    },
+    {
+      "kind": "h",
+      "text": "Sciatic nerve glide",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Full-text comparisons",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Extracted from 1 recent full-text peer-reviewed studies (14 head-to-head comparisons)."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Comparisons favoring active care11 / 14",
+        "Similar to comparator (no clear difference)3 / 14",
+        "Favors the comparator or unclear0 / 14"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Counts reflect full-text outcomes mined across active vs control or standard-care arms without omitting null comparisons."
+    },
+    {
+      "kind": "p",
+      "text": "Archives of Orthopaedic and Trauma Surgery (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Archives of Orthopaedic and Trauma Surgery (2026)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoClamshells View steps & dosage",
+        "Play demoPiriformis stretch View steps & dosage",
+        "Play demoSciatic nerve glide View steps & dosage",
+        "Play demoBanded crab walks View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "p",
+      "text": "1 recent full-text studies · 14 comparisons (11 favored active care · 3 similar to comparator)"
+    },
+    {
+      "kind": "p",
+      "text": "1–4 weeks · 1–3 months · 6+ months"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2026Conservative management of piriformis syndrome: a systematic review of rehabilitation approaches and clinical outcomesSystematic review · Archives of Orthopaedic and Trauma Surgery",
+        "2026Ultrasonographic identification of pelvic floor myofascial trigger points and their correlation with clinical symptoms in patients with pelvic floor myofascial painClinical study · Quantitative Imaging in Medicine and Surgery",
+        "2020Ultrasound-guided trigger point injection for piriformis syndrome in the emergency departmentClinical study · JACEP Open",
+        "2013Botulinum Toxin for the Treatment of Myofascial Pain Syndromes Involving the Neck and Back: A Review from a Clinical PerspectiveReview · Evidence-based Complementary and Alternative Medicine : eCAM"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Tabatabaiee A et al. Ultrasound-guided dry needling decreases pain in patients with piriformis syndrome. Muscle Nerve. 2019.",
+        "2Dede BT et al. Extracorporeal shock wave therapy versus dry needling for piriformis syndrome: A randomized clinical trial. Turk J Phys Med Rehabil. 2026.",
+        "3Misirlioglu TO et al. Piriformis syndrome: comparison of the effectiveness of local anesthetic and corticosteroid injections: a double-blinded, randomized controlled study. Pain Physician. 2015.",
+        "4Fishman LM et al. Electrophysiologically identified piriformis syndrome is successfully treated with incobotulinum toxin a and physical therapy. Muscle Nerve. 2017."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/piriformis-syndrome/"
+}

@@ -1,0 +1,347 @@
+{
+  "id": "de-quervains-tenosynovitis",
+  "slug": "de-quervains-tenosynovitis",
+  "title": "De Quervain's Tenosynovitis & Thumb Myofascial Pain — Differential Diagnosis",
+  "summary": "Differentiating first dorsal compartment stenosing tenosynovitis from brachioradialis, extensor pollicis, and scalene trigger points at the wrist and thumb",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Clinical Picture",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "De Quervain's tenosynovitis is classically described as a stenosing tenosynovitis of the first dorsal compartment of the wrist, affecting the abductor pollicis longus (APL) and extensor pollicis brevis (EPB) tendons. The condition is characterized by myxoid degeneration and thickening of the extensor retinaculum rather than acute inflammation, making \"tendinosis\" or \"tendinopathy\" more accurate histopathological descriptors. Epidemiological data indicate a higher prevalence among individuals engaging in repetitive thumb abduction and ulnar deviation, with a notably high incidence in postpartum populations due to the biomechanics of lifting infants. Accurate diagnosis is essential, as the radial wrist is a complex anatomical crossroads susceptible to various overlapping pathologies."
+    },
+    {
+      "kind": "p",
+      "text": "The clinical presentation of De Quervain's is frequently complicated by, or entirely mimicked by, myofascial pain syndrome (MPS). The brachioradialis muscle, in particular, harbors trigger points that refer pain directly to the radial styloid and the dorsal web space of the thumb. Furthermore, mechanical overloading of the forearm musculature—often seen in repetitive strain scenarios—can lead to the simultaneous development of true compartment stenosis and proximal myofascial trigger points. Scalene trigger points can also refer pain distally along the C6 dermatomal distribution, creating a complex pain pattern that may be misdiagnosed as isolated distal tendinopathy or peripheral nerve entrapment."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating true stenosing tenosynovitis from brachioradialis referred pain is critical, as the former often responds to localized corticosteroid injection, while the latter requires proximal myofascial intervention."
+    },
+    {
+      "kind": "p",
+      "text": "Differentiating true stenosing tenosynovitis from myofascial referred pain requires a meticulous physical examination. While traditional provocative maneuvers like Finkelstein's and Eichhoff's tests place tension on the APL and EPB, they also stretch the overlying superficial radial nerve and can provoke pain in a sensitized brachioradialis. Current clinical guidelines generally recommend combining these distal provocative tests with proximal palpation of the forearm and cervical musculature. High-resolution diagnostic ultrasound has emerged as a critical tool in this differential diagnosis, allowing clinicians to visualize retinacular thickening, peritendinous fluid, and the presence of an EPB sub-compartment, which is a known risk factor for conservative treatment failure."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Eichhoff's test (active fist with ulnar deviation) is frequently misidentified in literature as Finkelstein's test. Eichhoff's is significantly more provocative and yields a higher rate of false positives; true Finkelstein's involves passive, isolated traction of the thumb."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation While radial wrist pain is typically benign and mechanically driven, certain signs and symptoms warrant immediate medical imaging or specialist referral to rule out severe pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Traumatic Tendon RuptureUrgent Severity: 4 of 5Sudden loss of ability to actively extend the thumb, often following a distal radius fracture or rheumatoid arthritis flare. Requires urgent orthopedic evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "Septic TenosynovitisEmergency Severity: 5 of 5Erythema, significant swelling, severe pain with minimal movement, and systemic signs such as fever. This is a medical emergency requiring immediate surgical consultation and antibiotics."
+    },
+    {
+      "kind": "p",
+      "text": "Scaphoid FractureUrgent Severity: 4 of 5Tenderness in the anatomical snuffbox following a fall on an outstretched hand (FOOSH). High risk of avascular necrosis if missed; requires radiographic imaging."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical Radiculopathy (C6)Investigate Severity: 3 of 5Radial wrist pain accompanied by progressive motor weakness in wrist extension or elbow flexion, diminished brachioradialis reflex, and dermatomal sensory changes."
+    },
+    {
+      "kind": "p",
+      "text": "Basal Joint OsteoarthritisInvestigate Severity: 3 of 5Deep, aching pain at the base of the thumb, positive grind test, and radiographic evidence of trapeziometacarpal joint degeneration. Often coexists with De Quervain's."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic OverlapStudies suggest a significant percentage of patients with radial wrist pain exhibit concomitant proximal myofascial trigger points that exacerbate distal symptoms."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical & Myofascial Context",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The radial aspect of the wrist is a densely packed anatomical region where tendons, nerves, and myofascial referral zones intersect. Understanding the relationship between the first dorsal compartment and proximal musculature is vital for accurate diagnosis."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DBrachioradialisBrachioradialis 2 trigger points mappedAbductor Pollicis LongusAbductor Pollicis Longus Muscle guideExtensor Pollicis BrevisExtensor Pollicis Brevis Muscle guideScalenesScalenes 3 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "BrachioradialisA superficial forearm muscle that flexes the elbow, especially in a semi-pronated position. Trigger points in the brachioradialis frequently refer pain directly to the radial styloid and the dorsal web space of the thumb. This referral pattern is a primary myofascial mimic of De Quervain's tenosynovitis. Clinical differentiation requires palpation of the proximal muscle belly rather than the distal tendon insertions.Strong referral to the radial styloid, base of the thumb, and the first dorsal web space.",
+        "Abductor Pollicis Longus (APL)One of the two tendons passing through the first dorsal compartment of the wrist. The APL frequently features multiple tendon slips, which anatomical studies suggest may contribute to compartment crowding and stenosing tenosynovitis. Myofascial trigger points in the APL belly can cause localized pain that exacerbates tension on the distal tendon, complicating the clinical picture.Pain localized to the radial aspect of the wrist, occasionally extending distally to the base of the first metacarpal.",
+        "Extensor Pollicis Brevis (EPB)The second tendon of the first dorsal compartment. The EPB is often housed in its own distinct sub-compartment within the first dorsal compartment, a variation noted in surgical and ultrasound studies that may explain cases refractory to single-compartment corticosteroid injections. Tension from the EPB muscle belly directly loads this potentially stenosed sheath.Pain primarily at the radial styloid, worsening with thumb extension and abduction.",
+        "Scalene GroupThe anterior, middle, and posterior scalenes are lateral neck muscles involved in respiration and cervical movement. Trigger points in the anterior and middle scalenes can refer pain down the radial aspect of the arm, forearm, and into the thumb and index finger. This C6-like distribution can mimic or coexist with distal peripheral nerve entrapments or tenosynovitis.Broad referral pattern extending down the anterolateral arm, radial forearm, and into the thumb and index finger.",
+        "Pronator TeresA forearm pronator and weak elbow flexor. While its primary referral is to the volar forearm and wrist, altered biomechanics secondary to pronator teres tightness can change the functional axis of the wrist. This compensatory shift often places increased mechanical demand on the APL and EPB during gripping and lifting tasks.Deep aching pain in the volar forearm, occasionally extending to the palmar aspect of the radial wrist."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/washerwomen.avif",
+      "alt": "Washerwomen beat and wring sheets by hand."
+    },
+    {
+      "kind": "p",
+      "text": "Washerwomen beat and wring sheets by hand. De Quervain’s tenosynovitis was once called washerwoman’s sprain.1805. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Radial Wrist Pain",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Stenosing TenosynovitisThickening of the extensor retinaculum causing mechanical friction and impaired glide of the APL and EPB tendons.",
+        "Myofascial ReferralTrigger points in the brachioradialis or scalenes projecting nociceptive signals to the radial styloid and thumb.",
+        "Intersection SyndromeFriction at the crossing point of the first dorsal compartment (APL/EPB) and second dorsal compartment (ECRL/ECRB) tendons, typically 4-6 cm proximal to the wrist.",
+        "Nerve EntrapmentIrritation of the superficial branch of the radial nerve (Wartenberg's syndrome), often exacerbated by tight wrist wear or handcuffs."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Referral Patterns & Mimics",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain at the radial styloid is not pathognomonic for De Quervain's tenosynovitis. Several proximal muscles can project pain into this exact region, confounding the clinical picture."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "BrachioradialisReferred pain concentrates intensely over the radial styloid and the base of the thumb, often indistinguishable from the localized pain of first dorsal compartment tenosynovitis based on patient history alone.",
+        "Scalene GroupPain and aching radiate from the lateral neck down the radial aspect of the upper extremity, terminating in the thumb and index finger, frequently mimicking a C6 radiculopathy or contributing to double-crush phenomena.",
+        "Extensor Pollicis Longus (EPL)Pain refers to the dorsum of the thumb and occasionally the radial aspect of the wrist. The EPL passes around Lister's tubercle (third dorsal compartment), making its pain pattern slightly more dorsal than the APL/EPB."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment Techniques",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical assessment must differentiate between local tendon pathology, nerve irritation, and myofascial referred pain. The following tests help isolate the involved structures."
+    },
+    {
+      "kind": "h",
+      "text": "Finkelstein's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe examiner grasps the patient's thumb and passively deviates the hand in an ulnar direction. This places isolated stretch on the APL and EPB tendons. It is generally considered more specific than Eichhoff's test.PositiveSharp pain over the radial styloid (first dorsal compartment), suggesting tenosynovitis. Note that severe brachioradialis trigger points may also be provoked by this stretch."
+    },
+    {
+      "kind": "h",
+      "text": "Eichhoff's Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient actively places their thumb within their palm, closes their fingers over the thumb to make a fist, and actively ulnar deviates the wrist. This test is highly provocative.PositivePain at the radial styloid. Literature suggests this test produces a higher rate of false positives compared to Finkelstein's test due to the broad tension placed on multiple structures."
+    },
+    {
+      "kind": "h",
+      "text": "WHAT (Wrist Hyperflexion and Abduction of the Thumb) Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient hyperflexes the wrist and actively abducts the thumb against the examiner's resistance. This actively loads the APL and EPB rather than passively stretching them.PositivePain at the first dorsal compartment. Some studies suggest the WHAT test may have higher sensitivity and specificity for De Quervain's than traditional passive stretch tests."
+    },
+    {
+      "kind": "h",
+      "text": "Brachioradialis Pincer Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe examiner uses a pincer grasp to palpate the proximal third of the brachioradialis muscle belly, searching for taut bands and applying sustained pressure to suspected trigger points.PositiveReproduction of the patient's familiar radial wrist and thumb pain, indicating a myofascial referral component rather than, or in addition to, local tendon pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocative tests for De Quervain's can be intensely painful. They should be performed gently, and bilateral comparison is essential to establish the patient's baseline tissue mobility and sensitivity."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management strategies should be tailored to the specific etiology identified during assessment. Current evidence supports a multimodal approach, particularly when myofascial and tendinopathic conditions coexist."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Thumb spica splinting (typically leaving the interphalangeal joint free)",
+        "Activity modification to avoid repetitive ulnar deviation with thumb flexion",
+        "Ergonomic assessment of lifting mechanics (e.g., avoiding \"L-shaped\" lifting of infants)",
+        "Gentle, pain-free range of motion exercises to maintain glide",
+        "Application of ice to the radial styloid during acute exacerbations"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of brachioradialis and scalene trigger points",
+        "Soft tissue mobilization of the proximal APL and EPB muscle bellies",
+        "Cross-friction massage proximal to the extensor retinaculum (avoiding the inflamed sheath)",
+        "Joint mobilization of the radiocarpal and trapeziometacarpal joints",
+        "Nerve gliding exercises for the superficial radial nerve"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ultrasound-guided corticosteroid injection into the first dorsal compartment",
+        "Verification of EPB sub-compartmentalization during ultrasound assessment",
+        "Trigger point injections into the brachioradialis for refractory referred pain",
+        "Diagnostic local anesthetic block to differentiate local vs. referred pain",
+        "Surgical release of the first dorsal compartment (for cases failing conservative management)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Progressive eccentric loading of the thumb extensors and abductors",
+        "Isometric strengthening of the wrist and hand in neutral positions",
+        "Forearm supination and pronation strengthening",
+        "Scapular and proximal shoulder stabilization exercises",
+        "Gradual return-to-work or return-to-sport activity simulation"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Management ProtocolUtilize a thumb spica splint during aggravating activities to rest the APL/EPB.Modify lifting techniques to maintain a neutral wrist position.Perform gentle self-massage on the proximal brachioradialis muscle belly.Avoid repetitive ulnar deviation combined with forceful gripping.Apply cold therapy to the radial styloid for 10-15 minutes during acute pain flares."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "De Quervain's tenosynovitis involves stenosing of the APL and EPB tendons within the first dorsal compartment, but its symptoms are frequently mimicked by myofascial trigger points.",
+        "The brachioradialis muscle is a primary myofascial mimic, capable of referring intense pain directly to the radial styloid and thumb base.",
+        "Clinical literature suggests Eichhoff's test produces more false positives than Finkelstein's test; both should be interpreted with caution if proximal trigger points are present.",
+        "Ultrasound imaging is highly valuable for confirming tenosynovial thickening, identifying EPB sub-compartments, and guiding corticosteroid injections.",
+        "Corticosteroid injections show meaningful short-term benefit for true De Quervain's in pooled analyses, but failure to respond may indicate an unrecognized EPB sub-compartment or a primary myofascial etiology.",
+        "Treatment should address both the local tendon pathology and proximal biomechanical contributors, including forearm and cervical myofascial restrictions."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for De Quervains Tenosynovitis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "Care starts with resting the thumb: a splint, and gentle thumb movement that does not hurt. Light band work comes later, once everyday use is comfortable. Bending the wrist toward the little finger with the thumb held in the fist is the test for this condition, not a treatment, and it can make the pain worse."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gentle-thumb-opposition-65407d7bc074.jpg",
+      "alt": "Gentle thumb opposition"
+    },
+    {
+      "kind": "h",
+      "text": "Gentle thumb opposition",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thumb-band-strengthening-ea54fcfabc20.jpg",
+      "alt": "Thumb band strengthening"
+    },
+    {
+      "kind": "h",
+      "text": "Thumb band strengthening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoGentle thumb opposition View steps & dosage",
+        "Play demoThumb band strengthening View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Intramuscular stimulation vs sham needling for the treatment of chronic midportion Achilles tendinopathy: A randomized controlled clinical trialRandomized trial · PLOS ONE",
+        "2026Effectiveness of Percutaneous Needle Electrolysis (PNE) and Intramuscular Electrical Stimulation (IMES) in the Management of Myofascial Pain Syndrome and Tendinopathies: A Systematic ReviewSystematic review · Journal of Clinical Medicine",
+        "2024Pain, function and peritendinous effusion improvement after dry needling in patients with long head of biceps brachii tendinopathy: a single-blind randomized clinical trialRandomized trial · Annals of Medicine",
+        "2026Shoulder-Focused Exercise for External-Rotator Capacity and Rotator-Cuff Strength Balance in Overhead Athletes: A Systematic Review and Meta-AnalysisSystematic review · Med. Sci."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/de-quervains-tenosynovitis/"
+}

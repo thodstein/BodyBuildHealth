@@ -1,0 +1,453 @@
+{
+  "id": "cervicogenic-headache",
+  "slug": "cervicogenic-headache",
+  "title": "Cervicogenic Headache & Suboccipital Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing upper cervical joint-referred headache from suboccipital, SCM, and upper trapezius trigger point patterns — a diagnostic challenge with…",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding the Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Cervicogenic headache (CGH) is a secondary headache arising from upper cervical structures, most commonly the C2-C3 facet joint. Population studies estimate CGH affects roughly 1% to 4% of adults (Sjaastad & Bakketeig, 2008), while specialty headache-clinic cohorts report up to 15%–20% of chronic recurrent headaches depending on referral patterns and diagnostic criteria."
+    },
+    {
+      "kind": "p",
+      "text": "Cervicogenic headache frequently overlaps with myofascial pain in the suboccipitals, sternocleidomastoid (SCM), and upper trapezius. Because C1–C3 cervical afferents converge with trigeminal afferents at the trigeminocervical nucleus, either facet joints or cervical muscles can project pain into the forehead, temple, or eye."
+    },
+    {
+      "kind": "p",
+      "text": "The neuroanatomical convergence at the trigeminocervical nucleus means that a C2-C3 joint irritation and a suboccipital trigger point can produce an identical frontal headache."
+    },
+    {
+      "kind": "p",
+      "text": "Controlled diagnostic blocks (C2–C3 or third occipital nerve) remain the invasive reference standard for confirming joint-mediated CGH. At the bedside, the Cervical Flexion-Rotation Test helps detect upper-cervical joint restriction alongside muscle palpation, and guidelines favor multimodal manual therapy and exercise before interventional diagnostics."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: Do not assume a headache is strictly cervicogenic just because neck pain is present. Migraines frequently feature prodromal neck stiffness, and tension-type headaches often involve pericranial muscle tenderness. A thorough history regarding symptom onset, mechanical provocation, and response to targeted therapy is essential for accurate differentiation."
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Seek Immediate Evaluation Headaches can occasionally be the presenting symptom of serious underlying pathology. The presence of any of the following \"red flag\" symptoms necessitates prompt medical investigation to rule out vascular, neoplastic, or infectious etiologies."
+    },
+    {
+      "kind": "p",
+      "text": "Thunderclap HeadacheEmergency Severity: 5 of 5A sudden, explosive headache reaching maximum intensity within one minute. This requires immediate emergency evaluation to rule out subarachnoid hemorrhage or other acute vascular events."
+    },
+    {
+      "kind": "p",
+      "text": "Cervical Artery Dissection / Horner SyndromeEmergency Severity: 5 of 5Sudden or severe unilateral neck or head pain with drooping eyelid (ptosis), constricted pupil (miosis), double vision, facial numbness, dizziness, or ataxia requires emergency vascular evaluation; avoid cervical manipulation."
+    },
+    {
+      "kind": "p",
+      "text": "Unilateral Headache with Prominent Tearing or Nasal CongestionUrgent Severity: 4 of 5Severe unilateral orbital or temporal headache with prominent lacrimation, eye redness, or nasal congestion suggests a trigeminal autonomic cephalalgia (such as cluster headache or paroxysmal hemicrania) rather than a trigger point and requires prompt medical evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "New Onset in Older AdultsUrgent Severity: 4 of 5A new, severe headache presentation in a patient over 50 years of age. This warrants investigation to exclude temporal arteritis, mass lesions, or other secondary causes."
+    },
+    {
+      "kind": "p",
+      "text": "Neurological DeficitsEmergency Severity: 5 of 5Headache accompanied by focal neurological signs, altered mental status, unilateral weakness, or visual changes. Suggests central nervous system pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Systemic SymptomsUrgent Severity: 4 of 5Headache associated with fever, unexplained weight loss, night sweats, or a history of malignancy. May indicate infection (e.g., meningitis) or metastasis."
+    },
+    {
+      "kind": "p",
+      "text": "Strictly Positional HeadacheInvestigate Severity: 3 of 5Headache that significantly worsens upon standing and improves when lying flat (or vice versa). May suggest intracranial hypotension (CSF leak) or hypertension."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic ComplexityBecause upper cervical afferents and trigeminal afferents synapse on the same second-order neurons, the brain often cannot distinguish whether pain originates from a neck joint, a neck muscle, or the head itself."
+    },
+    {
+      "kind": "h",
+      "text": "Anatomical Convergence",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The upper cervical spine (C1-C3) is anatomically unique, lacking intervertebral discs between the occiput, atlas, and axis. This region relies heavily on the suboccipital musculature for stability, making it highly susceptible to both articular dysfunction and myofascial overload."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DSuboccipital GroupSuboccipital Group 3 trigger points mappedSternocleidomastoidSternocleidomastoid 3 trigger points mappedTrapeziusTrapezius 6 trigger points mappedSemispinalis CapitisSemispinalis Capitis 2 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Suboccipital GroupA cluster of four small muscles located at the base of the skull (rectus capitis posterior major/minor, obliquus capitis inferior/superior). They are primarily responsible for fine proprioceptive control and micro-movements of the head. Trigger points in this region are among the most frequent mimickers of cervicogenic headache, and they often accompany upper cervical joint dysfunction or long periods with the head held in one position.Deep, aching pain extending from the occiput to the temporal region, often concentrating behind the ipsilateral eye.",
+        "Sternocleidomastoid (SCM)A prominent two-headed muscle on the anterolateral neck. The SCM is frequently overloaded in whiplash-associated disorders and chronic postural faults. Its complex referral pattern is notorious for mimicking primary headaches, atypical facial pain, and autonomic symptoms like dizziness or tinnitus, complicating the differential diagnosis of cervicogenic headache.Sternal head refers to the vertex, occiput, cheek, and over the eye. Clavicular head refers to the frontal region and deep into the ear.",
+        "Upper TrapeziusThe most superficial muscle of the posterior neck and upper back. It is highly susceptible to emotional stress and sustained postural loading. While it rarely causes isolated cervicogenic headache, its trigger points frequently coexist with upper cervical joint pathology, contributing to a mixed tension-type and cervicogenic presentation.Unilateral pain extending up the posterolateral neck to the mastoid process, occasionally wrapping around the side of the head to the temple.",
+        "Semispinalis CapitisA thick, powerful extensor muscle lying deep to the trapezius and splenius capitis. It plays a significant role in maintaining upright head posture. Entrapment of the greater occipital nerve as it pierces this muscle is a proposed mechanism for some presentations of occipital neuralgia, which must be differentiated from cervicogenic headache.Band-like pain across the side of the head, often peaking in the frontal region above the eye.",
+        "Splenius CapitisA broad, strap-like muscle that extends and rotates the cervical spine. Trigger points here are commonly activated by sudden trauma or prolonged rotation of the head. The referral pattern is highly specific and can mimic the vertex pain sometimes reported in complex cervicogenic or tension-type headaches.A distinct, localized ache at the vertex (crown) of the head.",
+        "Levator ScapulaeConnects the upper cervical transverse processes to the superior angle of the scapula. It is frequently implicated in \"stiff neck\" presentations. While its primary referral is to the neck and shoulder, the resulting biomechanical restriction often exacerbates upper cervical joint dysfunction, indirectly contributing to cervicogenic headache.Angle of the neck and superior medial border of the scapula, occasionally extending to the posterior shoulder."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Symptom Overlap",
+      "level": 4
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Trigeminocervical ConvergenceAfferent signals from the upper three cervical nerves and the trigeminal nerve converge in the brainstem, causing cervical nociception to be perceived as head or facial pain.",
+        "Joint SensitizationInflammation or mechanical dysfunction at the C2-C3 or C1-C2 joints lowers the firing threshold of local nociceptors, leading to chronic afferent bombardment.",
+        "Myofascial PerpetuationProtective muscle guarding secondary to joint dysfunction can lead to the development of active trigger points, which then become independent sources of referred pain.",
+        "Postural OverloadHolding the head forward for long periods adds load to the upper cervical facet joints and the suboccipital extensors, and may add to joint and muscle pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Overlapping Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Trigger points in the cervical musculature frequently refer pain to the head and face. Recognizing these specific patterns is crucial for distinguishing myofascial pain from joint-referred cervicogenic headache or primary headache disorders."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Suboccipital GroupPain typically originates at the base of the skull and radiates anteriorly over the side of the head, frequently settling deep within or behind the ipsilateral orbit. This pattern strongly mimics the C2-C3 facet joint referral.",
+        "Sternocleidomastoid (Sternal Head)Refers pain to the occipital ridge, vertex, cheek, and around the eye. Drooping eyelid (ptosis), unequal pupils, or prominent unilateral tearing should never be attributed to SCM trigger points — they warrant urgent evaluation for cervical artery dissection (Horner syndrome) or a trigeminal autonomic cephalalgia.",
+        "Upper TrapeziusCharacterized by a \"question mark\" pattern: pain travels up the posterolateral neck, hooks behind the ear, and extends into the temporal region. It is a classic contributor to tension-type headache phenotypes.",
+        "Semispinalis CapitisProduces a unilateral, band-like distribution of pain that wraps around the side of the head, often concentrating in the frontal region and mimicking a frontal tension headache."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical assessment aims to provoke or alleviate the familiar headache through mechanical testing. These assessments help differentiate between articular restrictions and myofascial hyperalgesia."
+    },
+    {
+      "kind": "h",
+      "text": "Cervical Flexion-Rotation Test (CFRT)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile lying supine, the neck is maximally flexed to lock out the lower cervical spine. The head is then rotated to the left and right. This test isolates movement at the C1-C2 (atlantoaxial) joint.PositiveA restriction of 10 degrees or more compared to the asymptomatic side, or reproduction of the familiar headache, suggests upper cervical joint dysfunction."
+    },
+    {
+      "kind": "h",
+      "text": "Suboccipital Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWith the head supported in a neutral position, apply sustained, moderate pressure to the muscular tissue immediately inferior to the occipital ridge (base of the skull).PositiveReproduction of the patient's familiar frontal or orbital headache suggests a significant myofascial trigger point contribution, though it does not rule out underlying joint pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Active Range of Motion (AROM) Assessment",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient actively moves the head through full flexion, extension, lateral flexion, and rotation, noting any onset of headache symptoms or significant asymmetry in movement.PositiveHeadache provoked by specific, sustained cervical postures or movements is a key diagnostic criterion for cervicogenic headache according to the International Headache Society."
+    },
+    {
+      "kind": "h",
+      "text": "SCM Pincer Palpation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe examiner gently grasps only the belly of the sternocleidomastoid between the thumb and index finger, away from the carotid region, and rolls it to identify taut bands and tender nodules along both the sternal and clavicular heads.PositiveEliciting referred pain to the forehead, ear, or vertex of the head indicates active SCM trigger points, which may mimic or complicate a cervicogenic presentation."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocative testing should be performed gently and within patient tolerance. Severe exacerbation of symptoms or the presence of neurological signs during testing requires immediate cessation and further medical evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Management",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Management of cervicogenic headache and associated myofascial pain typically requires a multimodal approach. Systematic reviews suggest that combining manual therapy with specific therapeutic exercise yields the most favorable outcomes for upper cervical dysfunction."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ergonomic modification to reduce sustained forward head posture",
+        "Gentle active range of motion exercises within pain-free limits",
+        "Application of heat or ice to the suboccipital region based on patient preference",
+        "Ischemic compression using a massage tool or tennis ball on upper trapezius",
+        "Diaphragmatic breathing to reduce accessory respiratory muscle tone"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Upper cervical (C1-C3) joint mobilization (or manipulation only after vascular and red-flag screening)",
+        "Sustained natural apophyseal glides (SNAGs) for cervical rotation",
+        "Myofascial release targeting the suboccipital triangle and SCM",
+        "Muscle energy techniques for the upper cervical extensors",
+        "Soft tissue mobilization of the cervicothoracic junction"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Diagnostic medial branch blocks (C2-C3, third occipital nerve)",
+        "Fluoroscopically guided intra-articular facet joint injections",
+        "Trigger point injections for refractory suboccipital or SCM myofascial pain",
+        "Radiofrequency ablation of the medial branches for chronic, confirmed joint pain",
+        "Greater occipital nerve blocks for overlapping occipital neuralgia"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Deep cervical flexor (longus colli/capitis) endurance training",
+        "Scapulothoracic strengthening (lower/middle trapezius, serratus anterior)",
+        "Sensorimotor and proprioceptive training (e.g., laser pointer tracking)",
+        "Postural re-education targeting the cervicothoracic junction",
+        "Graded exposure to provocative movements to reduce fear-avoidance"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/headache-exercise-1513.avif",
+      "alt": "Chinese woodcut of an exercise for headache: seated, with both hands behind the head."
+    },
+    {
+      "kind": "p",
+      "text": "Chinese woodcut of an exercise for headache: seated, with both hands behind the head.1513. Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Management ProtocolTake regular movement breaks to vary sustained neck positions rather than holding a single fixed screen posture for hours.Perform regular, gentle cervical range of motion exercises to maintain joint mobility.Utilize targeted heat therapy on the posterior neck to reduce resting muscle tension.Engage in deep flexor endurance exercises to improve dynamic cervical stability.Avoid aggressive self-manipulation or forceful stretching of the upper cervical spine."
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Cervicogenic headache and suboccipital myofascial pain frequently overlap due to neuroanatomical convergence at the trigeminocervical nucleus.",
+        "The C2-C3 zygapophyseal joint is the most common articular source of cervicogenic headache, often referring pain to the occiput and frontal regions.",
+        "Trigger points in the suboccipital muscles and sternocleidomastoid can closely resemble the referral patterns of upper cervical joint pathology.",
+        "The Cervical Flexion-Rotation Test (CFRT) is a highly useful clinical tool for identifying upper cervical joint dysfunction, though it does not rule out concurrent myofascial pain.",
+        "Current guidelines generally recommend a trial of multimodal conservative care, including manual therapy and exercise, before pursuing invasive diagnostic blocks.",
+        "Diagnostic nerve blocks remain the reference standard for confirming a joint-mediated cervicogenic headache in refractory cases."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for Cervicogenic Headache",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "These exercises restore upper cervical mobility and retrain the deep flexors that are commonly inhibited in cervicogenic headache — thoracic extension helps offload the suboccipital joints that drive referred head pain. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/levator-scapulae-stretch-2607e50f9ebd.jpg",
+      "alt": "Levator scapulae stretch"
+    },
+    {
+      "kind": "h",
+      "text": "Levator scapulae stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/scm-gentle-stretch-e78f5413854f.jpg",
+      "alt": "SCM gentle stretch"
+    },
+    {
+      "kind": "h",
+      "text": "SCM gentle stretch",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/snags-with-towel-2fbfea2b9f15.jpg",
+      "alt": "SNAGs with towel"
+    },
+    {
+      "kind": "h",
+      "text": "SNAGs with towel",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/thoracic-extension-mobility-243bdeee3bf4.jpg",
+      "alt": "Thoracic extension mobility"
+    },
+    {
+      "kind": "h",
+      "text": "Thoracic extension mobility",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/deep-neck-flexor-activation-78b76bddb93a.jpg",
+      "alt": "Deep neck flexor activation"
+    },
+    {
+      "kind": "h",
+      "text": "Deep neck flexor activation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "p",
+      "text": "Neither passive option beat the other, and improvements held at 4-week follow-up. Choice can rest on patient comfort, access, and integration with neck rehabilitation.Randomized clinical trialSource: Xia C, Zhao Y, Lin L et al. · Turkish Journal of Physical Medicine and Rehabilitation (2025) · 42 adultsRead study summary Replay animation"
+    },
+    {
+      "kind": "h",
+      "text": "Peripheral triggers, spinal convergence & central amplification",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Peripheral driverFocal muscular or articular nociception initiates persistent inputActive trigger points in deep stabilizers generate steady nociceptive signaling along shared nerve roots.Identifying the primary peripheral driver prevents chasing secondary referred symptoms.",
+        "2Segmental convergenceShared spinal pathways project pain across adjacent zonesAfferents from neck, jaw, shoulder, or gluteal muscles converge onto overlapping dorsal horn neurons.This explains why gluteus minimus mimics sciatica or suboccipitals mimic eye pressure.",
+        "3Central gainPoor sleep, stress, and prolonged pain turn up central sensitivityCentral sensitization amplifies normal touch or load into disproportionate aching and widespread tenderness.Addressing sleep, stress, and pain education directly lowers central gain.",
+        "4Dual-track careCombine local muscle rehabilitation with central calmingTreating both the focal biomechanical trigger and central nervous system sensitivity yields durable relief.Progress is measured by expanding activity tolerance alongside lower flare intensity."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses3 / 4",
+        "Randomized clinical trials1 / 4",
+        "Observational & mechanistic studies0 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "Turkish Journal of Physical Medicine and Rehabilitation (2025)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoSNAGs with towel View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoCervical retractions View steps & dosage",
+        "Play demoScapular retraction View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2025Comparison of extracorporeal shock wave therapy and manual therapy on active trigger points of the sternocleidomastoid muscle in cervicogenic headache: A randomized controlled trialRandomized trial · Turkish Journal of Physical Medicine and Rehabilitation",
+        "2025Comparative safety and efficacy of manual therapy interventions for cervicogenic headache: a systematic review and network meta-analysisMeta-analysis · Frontiers in Neurology",
+        "2026Effects of Spinal Manipulation and Dry Needling on Headache and Migraine: A Systematic Review of Randomized Controlled TrialsSystematic review · Journal of Clinical Medicine",
+        "2022Effectiveness of dry needling for headache: A systematic reviewSystematic review · Neurología"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/cervicogenic-headache/"
+}

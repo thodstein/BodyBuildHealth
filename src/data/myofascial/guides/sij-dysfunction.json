@@ -1,0 +1,540 @@
+{
+  "id": "sij-dysfunction",
+  "slug": "sij-dysfunction",
+  "title": "Sacroiliac Joint Dysfunction & Pelvic Myofascial Pain — Differential Diagnosis",
+  "summary": "Distinguishing SIJ ligamentous and articular pain from gluteus maximus, piriformis, and quadratus lumborum trigger points in buttock and low back pain",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "Understanding SIJ & Pelvic Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "In interventional pain-clinic cohorts evaluated with diagnostic blocks, the sacroiliac joint (SIJ) accounts for roughly 15% to 30% of chronic low back pain (Cohen et al., 2013), though rates vary by setting and criteria. Presentations often emerge postpartum, after pelvic trauma, or gradually without a clear trigger."
+    },
+    {
+      "kind": "p",
+      "text": "SIJ pain and pelvic myofascial pain frequently overlap and reinforce each other. Irritated SIJ ligaments can drive protective guarding in the gluteals, piriformis, and quadratus lumborum, while trigger points in those same muscles project deep ache directly over the posterior pelvis and thigh."
+    },
+    {
+      "kind": "p",
+      "text": "Effective management of posterior pelvic pain requires recognizing that sacroiliac joint dysfunction and pelvic myofascial pain are frequently concurrent, mutually perpetuating conditions."
+    },
+    {
+      "kind": "p",
+      "text": "No single bedside test confirms SIJ pain. Systematic reviews show that a cluster of three or more positive provocation tests (such as thigh thrust, FABER, and Gaenslen's) improves clinical specificity alongside muscle palpation, while fluoroscopically guided dual diagnostic blocks remain the reference standard in refractory cases."
+    },
+    {
+      "kind": "p",
+      "text": "Clinical note: If a patient presents with apparent SIJ pain but provocation tests are negative, carefully evaluate the quadratus lumborum and gluteus maximus. Trigger points in these muscles are common primary drivers of pain that patients and clinicians frequently misattribute to the sacroiliac joint."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DGluteus MaximusGluteus Maximus 4 trigger points mappedPiriformisPiriformis 4 trigger points mappedQuadratus LumborumQuadratus Lumborum 4 trigger points mappedMultifidusMultifidus 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Red Flags & Differential Diagnosis",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "While mechanical SIJ dysfunction and myofascial pain are common, posterior pelvic pain can occasionally be the presenting symptom of serious underlying systemic or structural pathology."
+    },
+    {
+      "kind": "p",
+      "text": "Inflammatory Arthropathy (e.g., Ankylosing Spondylitis)Investigate Severity: 3 of 5Insidious onset of pain in patients under 40, alternating buttock pain, and significant morning stiffness that improves with exercise but not rest. May indicate axial spondyloarthritis."
+    },
+    {
+      "kind": "p",
+      "text": "Traumatic FractureEmergency Severity: 5 of 5Severe, acute pelvic pain following high-energy trauma (e.g., motor vehicle accident, fall from height) or low-energy falls in osteoporotic individuals."
+    },
+    {
+      "kind": "p",
+      "text": "Pelvic Infection (Sacroiliitis)Urgent Severity: 4 of 5Unilateral SIJ pain accompanied by fever, chills, night sweats, or a history of recent systemic infection, IV drug use, or immunosuppression."
+    },
+    {
+      "kind": "p",
+      "text": "Cauda Equina SyndromeEmergency Severity: 5 of 5Saddle anesthesia, recent onset of bladder or bowel dysfunction, or progressive bilateral lower extremity neurological deficits."
+    },
+    {
+      "kind": "p",
+      "text": "MalignancyInvestigate Severity: 3 of 5History of cancer (especially prostate, breast, or lung), unexplained weight loss, pain that is worse at night, and failure to improve with conservative care."
+    },
+    {
+      "kind": "p",
+      "text": "Diagnostic SpecificityMeta-analyses suggest that utilizing a cluster of 3 or more positive SIJ provocation tests provides the most reliable clinical indication of symptomatic SIJ dysfunction prior to diagnostic injection."
+    },
+    {
+      "kind": "h",
+      "text": "Posterior Pelvic Pain — Three Overlapping Sources",
+      "level": 3
+    },
+    {
+      "kind": "table",
+      "head": [
+        "",
+        "SIJ Articular Pain",
+        "Myofascial (Glute / QL / Piriformis)",
+        "Lumbar Spine Referral"
+      ],
+      "rows": [
+        [
+          "Pain location",
+          "Localized over the joint, inferior to the PSIS; Fortin finger test classically points within 1 cm of the SIJ.",
+          "Diffuse buttock and posterior pelvis; reproduced by deep palpation of taut bands rather than the joint line.",
+          "Centralizes or peripheralizes with lumbar movement; often accompanies dermatomal radiation."
+        ],
+        [
+          "Provocation pattern",
+          "Three or more positive provocation tests (thigh thrust, FABER, distraction, compression, Gaenslen, sacral thrust).",
+          "Pain reproduced on palpation of gluteus maximus, QL, or piriformis trigger points; SIJ provocation cluster typically negative.",
+          "Worse with sustained flexion or extension; positive slump or straight-leg raise when nerve root is involved."
+        ],
+        [
+          "Active SLR test",
+          "Effort or pain reduces meaningfully when the examiner manually compresses the pelvis (force closure deficit).",
+          "May be uncomfortable but not consistently improved by manual pelvic compression.",
+          "Usually unaffected by pelvic compression; symptoms track with lumbar position."
+        ],
+        [
+          "Reference standard",
+          "Fluoroscopically guided diagnostic intra-articular SIJ injection with significant short-term pain relief.",
+          "Resolution of familiar pain with trigger point release, dry needling, or local anesthetic infiltration.",
+          "MRI plus selective lumbar nerve root or facet block as appropriate."
+        ],
+        [
+          "First-line treatment",
+          "SIJ stabilization belt, motor control, force-closure exercise; intra-articular injection if recalcitrant.",
+          "Manual release and dry needling of the implicated muscles, plus address pelvic asymmetry drivers (QL, hip flexors).",
+          "Directional preference exercise, neural mobilization, lumbar-targeted manual therapy."
+        ]
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Muscular & Biomechanical Anatomy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The stability of the sacroiliac joint relies on both form closure (bony architecture and ligaments) and force closure (muscular compression). Dysfunction in the surrounding musculature directly impacts this delicate biomechanical balance."
+    },
+    {
+      "kind": "h",
+      "text": "Key Muscles",
+      "level": 3
+    },
+    {
+      "kind": "h",
+      "text": "Gluteus Maximus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gluteus-maximus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain locally to the buttock, the gluteal fold, and frequently directly over the sacroiliac joint and sacrum."
+    },
+    {
+      "kind": "p",
+      "text": "The gluteus maximus provides critical force closure across the sacroiliac joint. Myofascial trigger points in this muscle frequently develop secondary to SIJ instability or inflammation. When active, these trigger points produce a deep, aching pain that closely mimics intrinsic SIJ or sacrotuberous ligament pathology. Clinical evaluation must differentiate between primary gluteal myofascial pain and secondary hypertonicity guarding an unstable joint."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/piriformis.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the sacroiliac region, entire buttock, and posterior hip, occasionally extending down the posterior thigh (mimicking sciatica)."
+    },
+    {
+      "kind": "p",
+      "text": "Originating on the anterior sacrum and inserting on the greater trochanter, the piriformis directly influences sacral mechanics. Trigger points here can alter sacral nutation, potentially exacerbating SIJ shear forces. Furthermore, piriformis syndrome and SIJ dysfunction frequently coexist, both presenting with deep buttock pain that may radiate down the posterior thigh. Palpation for taut bands is essential to determine the myofascial contribution to the patient's pain profile."
+    },
+    {
+      "kind": "h",
+      "text": "Quadratus Lumborum",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/quadratus-lumborum.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the sacroiliac joint, lower buttock, and occasionally the anterior iliac crest and greater trochanter."
+    },
+    {
+      "kind": "p",
+      "text": "The quadratus lumborum (QL) attaches to the iliac crest and the lower ribs, playing a major role in pelvic positioning. Unilateral QL trigger points or shortening can elevate the hemipelvis, creating a functional leg length discrepancy that abnormally loads the SIJ. Addressing QL myofascial dysfunction is often a prerequisite for achieving lasting relief in mechanical SIJ pain. It is a frequent primary driver of pain that patients misattribute to the SIJ."
+    },
+    {
+      "kind": "h",
+      "text": "Lumbar Multifidus",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/multifidus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the spinous processes of adjacent vertebrae, the sacrum, and occasionally the posterior thigh."
+    },
+    {
+      "kind": "p",
+      "text": "The multifidus muscles are essential for segmental spinal stability and contribute to the stabilization of the sacrum. Chronic SIJ dysfunction is frequently associated with ipsilateral multifidus atrophy and fatty infiltration, observable on MRI. Trigger points in the lower multifidi refer pain directly to the sacral region, complicating the differential diagnosis of posterior pelvic pain."
+    },
+    {
+      "kind": "h",
+      "text": "Iliopsoas",
+      "level": 4
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/iliopsoas.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Refers pain to the ipsilateral lower back, anterior thigh, and groin region."
+    },
+    {
+      "kind": "p",
+      "text": "As the primary hip flexor, the iliopsoas contributes to anterior hip and lumbar load transfer during standing, walking, and stair climbing. Sensitivity or stiffness in the iliopsoas can coexist with sacroiliac discomfort, making progressive hip and trunk conditioning a practical component of comprehensive pelvic rehabilitation."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/spine-pelvis-1798.avif",
+      "alt": "An engraved plate shows the spine from the front, with the ribs above and the pelvis below."
+    },
+    {
+      "kind": "p",
+      "text": "An engraved plate shows the spine from the front, with the ribs above and the pelvis below. The sacroiliac joints lie where the base of the spine meets the pelvis.Andrew Bell, 1798. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Mechanisms of Pelvic Pain",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Articular InflammationTrue sacroiliitis or intra-articular pathology generating localized nociceptive signals from the joint capsule.",
+        "Ligamentous StrainMicrotrauma or laxity in the sacrotuberous or interosseous ligaments, often seen postpartum or post-trauma.",
+        "Myofascial ReferralPain projected to the SIJ region from active trigger points in the gluteals, QL, or piriformis.",
+        "Impaired Force ClosureFailure of the stabilizing musculature (multifidus, transversus abdominis) leading to abnormal joint shear."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Myofascial Referral Patterns",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Myofascial trigger points in the pelvic and lower back musculature frequently project pain directly into the sacroiliac region. Recognizing these patterns is essential for an accurate differential diagnosis."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Gluteus MaximusTrigger points typically refer a deep, aching pain directly over the sacroiliac joint, the sacrum, and the lower buttock. This pattern is frequently indistinguishable from ligamentous SIJ pain based on patient history alone.",
+        "PiriformisPain is primarily experienced in the sacroiliac region and the greater sciatic notch, often extending over the entire buttock. It may radiate down the posterior thigh, mimicking both SIJ referral and radicular pain.",
+        "Quadratus LumborumDeep trigger points refer intense, aching pain to the sacroiliac joint and lower buttock. Superficial trigger points may refer to the iliac crest and greater trochanter, often exacerbated by coughing or sneezing."
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/lumbar-eyes-1869.avif",
+      "alt": "Seen from behind, a standing figure has two points marked at the waist, one on each side of the spine."
+    },
+    {
+      "kind": "p",
+      "text": "Seen from behind, a standing figure has two points marked at the waist, one on each side of the spine. Their Chinese name, yaoyan, means lumbar eyes.Zhang Youheng, 1869. Wellcome Collection"
+    },
+    {
+      "kind": "h",
+      "text": "Clinical Assessment Tests",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Clinical differentiation relies on provocation tests designed to stress the SIJ ligaments and articular surfaces. A cluster of positive tests is required to suggest SIJ involvement over purely myofascial sources."
+    },
+    {
+      "kind": "h",
+      "text": "FABER (Patrick's) Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueWhile lying supine, the patient places the foot of the symptomatic side on the opposite knee (Flexion, Abduction, External Rotation). The clinician or patient gently applies downward pressure on the flexed knee while stabilizing the opposite pelvis. This stresses the anterior sacroiliac ligaments and the hip joint.Positive SignReproduction of familiar posterior pelvic or SIJ pain suggests SIJ involvement; groin pain suggests hip joint pathology."
+    },
+    {
+      "kind": "h",
+      "text": "Thigh Thrust (Posterior Shear) Test",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies supine with the symptomatic hip flexed to 90 degrees. The examiner applies a posteriorly directed axial force through the femur, driving the ilium posteriorly relative to the sacrum. This test applies significant shear stress to the SIJ.Positive SignReproduction of the patient's familiar sacroiliac joint pain."
+    },
+    {
+      "kind": "h",
+      "text": "Active Straight Leg Raise (ASLR)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies supine and is asked to actively lift the symptomatic leg about 20 centimeters off the table. The patient rates the difficulty or pain. The examiner then manually compresses the pelvis (force closure) and asks the patient to repeat the movement.Positive SignDifficulty or pain during the initial raise that is significantly reduced when the examiner applies manual pelvic compression, suggesting SIJ instability or impaired load transfer."
+    },
+    {
+      "kind": "h",
+      "text": "Piriformis Stretch Test (FAIR Test)",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe patient lies in a lateral decubitus position on the unaffected side. The symptomatic hip is flexed, adducted, and internally rotated. This stretches the piriformis muscle and can compress the sciatic nerve.Positive SignReproduction of buttock pain or radiating posterior thigh pain, suggesting piriformis syndrome or myofascial involvement rather than isolated SIJ articular pain."
+    },
+    {
+      "kind": "p",
+      "text": "Important:Provocation tests are designed to reproduce the patient's familiar pain. Pain in a different location (e.g., groin pain during FABER) suggests an alternative pathology, such as hip joint osteoarthritis."
+    },
+    {
+      "kind": "h",
+      "text": "Evidence-Based Treatment Pathways",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Managing posterior pelvic pain pairs force-closure motor-control training and pelvic load stabilization with targeted relief of secondary gluteal, piriformis, and quadratus lumborum guarding."
+    },
+    {
+      "kind": "h",
+      "text": "Self-Care",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Activity modification to avoid asymmetrical pelvic loading",
+        "Use of a non-elastic sacroiliac belt for temporary stabilization",
+        "Application of heat or ice to the posterior pelvis",
+        "Gentle, pain-free stretching of the gluteals and piriformis",
+        "Ergonomic adjustments to sitting posture and sleep positioning"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Manual Therapy",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Ischemic compression of gluteal and piriformis trigger points",
+        "Myofascial release of the quadratus lumborum and thoracolumbar fascia",
+        "SIJ mobilization techniques (if hypomobility is identified)",
+        "Muscle energy techniques (MET) to correct pelvic asymmetries",
+        "Soft tissue mobilization of the sacrotuberous and sacrospinous ligaments"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Interventional",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Fluoroscopically guided intra-articular SIJ corticosteroid injections",
+        "Trigger point injections in the piriformis or gluteus maximus",
+        "Radiofrequency ablation (RFA) of the lateral branch nerves",
+        "Prolotherapy or regenerative medicine injections (evidence is emerging)",
+        "Minimally invasive SIJ fusion (for refractory, chronic instability)"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Rehabilitation",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Motor control training for the transversus abdominis and pelvic floor",
+        "Strengthening of the gluteus maximus and medius for force closure",
+        "Lumbar multifidus activation and endurance exercises",
+        "Correction of functional leg length discrepancies",
+        "Gradual return to symmetrical, load-bearing activities"
+      ]
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rider-1887.avif",
+      "alt": "Thirty-six small photographs follow a rider on a white horse, seen from the side, from the front and from behind."
+    },
+    {
+      "kind": "p",
+      "text": "Thirty-six small photographs follow a rider on a white horse, seen from the side, from the front and from behind. The pelvis is where the rider meets every step of the horse.Eadweard Muybridge, 1887. Wellcome Collection"
+    },
+    {
+      "kind": "p",
+      "text": "Conservative Management ProtocolAvoid standing on one leg or crossing legs while sittingUtilize a sacroiliac stabilization belt during weight-bearing activitiesPerform gentle, pain-free piriformis and gluteal stretchingApply targeted heat to myofascial trigger points in the buttockEngage in progressive core and pelvic floor stabilization exercisesSleep with a pillow between the knees to maintain neutral pelvic alignment"
+    },
+    {
+      "kind": "h",
+      "text": "Key Clinical Takeaways",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "In interventional pain-clinic cohorts evaluated with diagnostic blocks, the sacroiliac joint contributes to roughly 15% to 30% of chronic low back pain (Cohen et al., 2013), though prevalence varies by clinical setting.",
+        "Myofascial trigger points in the gluteus maximus, piriformis, and quadratus lumborum frequently mimic or coexist with SIJ pathology.",
+        "No single physical examination test is diagnostic for SIJ pain; current guidelines recommend a composite of three or more positive provocation tests.",
+        "Altered pelvic mechanics from myofascial shortening can increase shear forces across the SIJ, perpetuating joint irritation.",
+        "Fluoroscopically guided, dual-diagnostic intra-articular injections remain the reference standard for confirming the SIJ as the primary pain generator.",
+        "Conservative management should concurrently address joint mechanics, motor control, and regional myofascial trigger points for optimal outcomes."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Exercises for SIJ Dysfunction",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Movement therapy"
+    },
+    {
+      "kind": "p",
+      "text": "SIJ dysfunction requires motor control work that closes the joint through coordinated gluteal and deep abdominal activation — these exercises address pelvic load transfer rather than joint mobility. Start with 2–3 and progress as tolerated."
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/banded-glute-bridge-6c8f29c35e24.jpg",
+      "alt": "Banded glute bridge"
+    },
+    {
+      "kind": "h",
+      "text": "Banded glute bridge",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/clamshells-b58744494faf.jpg",
+      "alt": "Clamshells"
+    },
+    {
+      "kind": "h",
+      "text": "Clamshells",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-hip-abduction-f361e26d800d.jpg",
+      "alt": "Isometric hip abduction"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric hip abduction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/isometric-hip-adduction-0401031c1c47.jpg",
+      "alt": "Isometric hip adduction"
+    },
+    {
+      "kind": "h",
+      "text": "Isometric hip adduction",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supine-tra-activation-8c3b6689c16e.jpg",
+      "alt": "Supine TrA activation"
+    },
+    {
+      "kind": "h",
+      "text": "Supine TrA activation",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Start Exercise"
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoBanded glute bridge View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoClamshells View steps & dosage",
+        "Play demoBird-dog View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2020Comparison of efficacy of corticosteroid injection versus extracorporeal shock wave therapy on inferior trigger points in the quadratus lumborum muscle: a randomized clinical trialRandomized trial · BMC Musculoskeletal Disorders",
+        "2018Is dry needling effective for low back pain? A systematic review and PRISMA-compliant meta-analysisSystematic review · Medicine",
+        "2015Anaesthetic injection versus ischemic compression for the pain relief of abdominal wall trigger points in women with chronic pelvic painRandomized trial · BMC Anesthesiology",
+        "2024Recent clinical practice guidelines for the management of low back pain: a global comparisonSystematic review · BMC Musculoskeletal Disorders"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/sij-dysfunction/"
+}

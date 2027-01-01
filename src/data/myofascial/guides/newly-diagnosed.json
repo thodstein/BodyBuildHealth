@@ -1,0 +1,278 @@
+{
+  "id": "newly-diagnosed",
+  "slug": "newly-diagnosed",
+  "title": "Newly Diagnosed? Start Here.",
+  "summary": "Five short reads, a first-week plan, and answers to common worries, arranged from the basics to practical next steps.",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "The Good News",
+      "level": 2
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/newly-diag-overview.jpg",
+      "alt": "Newly Diagnosed"
+    },
+    {
+      "kind": "p",
+      "text": "Newly Diagnosed Overview Illustration"
+    },
+    {
+      "kind": "p",
+      "text": "If you have recently been told that myofascial pain may be part of your symptoms, the first thing to know is that feeling overwhelmed is normal."
+    },
+    {
+      "kind": "p",
+      "text": "Your pain is real. It deserves to be taken seriously. And there are reasonable next steps."
+    },
+    {
+      "kind": "p",
+      "text": "Many people spend months or longer trying to understand persistent musculoskeletal pain before myofascial contributors are considered. That can be frustrating, especially if scans were normal or earlier explanations did not fit."
+    },
+    {
+      "kind": "p",
+      "text": "A new diagnosis is not a conclusion. It is a starting point for understanding what is happening and what to do next."
+    },
+    {
+      "kind": "p",
+      "text": "You do not need to understand everything at once. The most useful first step is building a simple, accurate picture of your condition and then moving forward in a structured way."
+    },
+    {
+      "kind": "p",
+      "text": "This page is meant to reduce overwhelm, not add to it. Start with a few essentials, move at your own pace, and come back to the rest when you are ready."
+    },
+    {
+      "kind": "p",
+      "text": "Many improveGeneral clinical outlookMany people improve meaningfully when treatment is multimodal, realistic, and matched to the drivers of their pain"
+    },
+    {
+      "kind": "h",
+      "text": "Your First 5 Reads",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These five articles are arranged to build gradually from basic understanding to practical next steps. You do not need to finish them all in one sitting."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1What Is Myofascial Pain?Start with the basics: what myofascial pain is, how it is usually understood clinically, and why it can feel confusing at first.",
+        "2Symptoms & Self-AssessmentUse the self-assessment as a structured way to compare your symptoms with common myofascial patterns. It is a guide, not a diagnosis on its own.",
+        "3The Treatment FrameworkSee how treatment is often organized in phases so the process feels more understandable and less overwhelming.",
+        "4Flare-Up Survival GuideFor bad pain days: practical early steps that may help reduce escalation and keep you from panicking when symptoms spike.",
+        "5When to See a DoctorLearn when to seek a clinician, what questions to ask, and how to look for someone comfortable with musculoskeletal and pain assessment."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "No need to read everything today A slower pace is fine. Start with the first article, bookmark this page, and return when you are ready for the next step."
+    },
+    {
+      "kind": "h",
+      "text": "\"Things I Wish I'd Known\"",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "These are the ideas many people wish they had heard earlier. They reflect common clinical patterns and practical lessons."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "This is a real pain condition with real treatment optionsMyofascial pain is widely recognized in musculoskeletal and pain medicine, and there are several reasonable treatment approaches. That does not mean every case is simple, but it does mean the condition is real and treatable.",
+        "Recovery isn't linear — flare-ups do not automatically mean failureMany people improve unevenly, with better days and harder days. A flare does not necessarily mean the treatment is wrong; it often means the system is still sensitive or that an aggravating factor is still active.",
+        "Your pain pattern can be clinically usefulMyofascial pain often follows recognizable patterns. The exact pattern is not always perfect, but where the pain starts, where it spreads, and what reproduces it can all help guide assessment.",
+        "Reproducing familiar pain during examination can be a helpful clueWhen a clinician presses on a muscle or taut band and it reproduces the familiar pain, that is clinically useful. It supports the diagnosis, though it should still be interpreted alongside the rest of the examination.",
+        "Some clinicians know this area well — others do notMyofascial pain is not emphasized equally across all training pathways. If one clinician is not comfortable evaluating it, that does not invalidate your symptoms. It may just mean you need someone with stronger musculoskeletal or pain-focused experience.",
+        "Self-care at home often mattersSimple measures such as movement, stretching, sleep improvement, stress reduction, heat, and symptom tracking often make a meaningful difference — especially when used consistently and paired with the right broader plan."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Common Fears & Reassurance",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "New diagnoses often trigger anxious questions. Most of them have more reassuring and more practical answers than people expect."
+    },
+    {
+      "kind": "h",
+      "text": "Is this going to last forever?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Not necessarily. Many people improve substantially with appropriate treatment, load adjustment, and self-management. The course depends on how long the problem has been present, what is perpetuating it, and whether the treatment plan matches the real drivers of the pain."
+    },
+    {
+      "kind": "h",
+      "text": "Am I making it worse by moving or exercising?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Usually not, as long as the movement is appropriately selected and not clearly aggravating symptoms. Gentle movement is often more helpful than complete rest. The goal is to find tolerable activity rather than to push through sharp pain or stop moving entirely."
+    },
+    {
+      "kind": "h",
+      "text": "Why doesn't my doctor seem to know about this?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Not every clinician receives the same depth of training in trigger point assessment or myofascial pain. Some physicians, physical therapists, osteopaths, and pain specialists have much more experience with it than others. That variation in training is common and does not mean your symptoms are imaginary or unimportant."
+    },
+    {
+      "kind": "h",
+      "text": "Is this the same as fibromyalgia?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "No, although the two can overlap. Myofascial pain is usually more localized or region-based and often linked to specific trigger points or muscle groups. Fibromyalgia is a broader pain-processing condition with more widespread symptoms. Some patients have features of both."
+    },
+    {
+      "kind": "h",
+      "text": "Will I need surgery?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Surgery is not a treatment for ordinary myofascial pain itself. Most treatment is conservative and may include manual therapy, dry needling, exercise, load modification, and self-care. Surgery is considered only when a separate structural diagnosis clearly requires it."
+    },
+    {
+      "kind": "h",
+      "text": "Can stress really cause physical pain?",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Stress can absolutely worsen physical pain. It can increase muscle tension, change breathing patterns, reduce sleep quality, and lower pain tolerance. That does not mean the pain is “all in your head.” It means stress is one of several real physiological factors that can help keep pain active."
+    },
+    {
+      "kind": "h",
+      "text": "Your First Week Plan",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "This is a gentle first-week framework, not a rigid schedule. Adapt it to your energy, symptoms, and bandwidth."
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "Learn the BasicsDay 1-2Read \"What Is Myofascial Pain?\" as your starting foundationUse the self-assessment to organize your symptomsWrite down where the pain is, what makes it worse, and what helps",
+        "Start Gentle Self-CareDay 3Try one simple home strategy for your main pain areaExperiment with heat if muscle tightness is prominentNotice which postures or activities aggravate symptoms most clearly",
+        "Optimize RecoveryDay 4-5Read about sleep and pain recoveryTry one realistic sleep improvement tonightExplore one or two gentle stretches or mobility drills for your region",
+        "Explore the Bigger PictureDay 6Look through the condition pathways that match your symptomsConsider whether posture, stress, repetitive activity, or poor sleep may be contributingThink about what has been keeping the pain going",
+        "Plan Your Next StepsDay 7Bookmark the treatment framework as your ongoing referenceDecide whether you need a clinician with relevant experienceReview the flare-up guide so you know what to do if symptoms spike"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "This is a guide, not a prescription If it takes longer than a week, that is fine. The goal is steady orientation, not speed."
+    },
+    {
+      "kind": "p",
+      "text": "Your First Steps ChecklistRead \"What Is Myofascial Pain?\" to understand the basic frameworkFind a clinician experienced in musculoskeletal or pain assessment if neededStart a symptom journal — location, intensity, aggravators, and what helpsLearn which muscles or regions are most likely involvedBegin gentle self-care rather than trying everything at onceAddress one perpetuating factor this week — posture, sleep, stress, or repetitive load"
+    },
+    {
+      "kind": "p",
+      "text": "Recovery Rarely Follows a Straight LineRecovery from myofascial pain is often uneven. Expect some better days and some harder days. What matters most is staying engaged with a plan that is realistic, tolerable, and responsive to what your body is showing you over time."
+    },
+    {
+      "kind": "h",
+      "text": "When You're Ready for More",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Once the basics feel clearer, these next resources can help you go deeper without trying to learn everything at once."
+    },
+    {
+      "kind": "h",
+      "text": "Learn Hub",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "The full library of articles, guides, and deeper explanations, organized by topic."
+    },
+    {
+      "kind": "h",
+      "text": "Caregivers & Family",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Resources to help the people around you understand what you are dealing with."
+    },
+    {
+      "kind": "h",
+      "text": "Condition Pathways",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Follow a guided route based on your main pain region and symptom pattern."
+    },
+    {
+      "kind": "h",
+      "text": "Where Do I Start?",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Use the interactive guide if you are unsure what to read next."
+    },
+    {
+      "kind": "h",
+      "text": "You've got a workable next step.",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Recovery is often uneven, but many people improve once the pain pattern is understood and the right contributors are addressed. You do not need to solve everything at once."
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoDiaphragmatic breathing View steps & dosage",
+        "Play demoChild's pose View steps & dosage",
+        "Play demoLower trunk rotation View steps & dosage",
+        "Play demoWalking program View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Ultrasound-Guided Dry Needling for Trigger Point Inactivation in the Treatment of Postherpetic Neuralgia Mixed with Myofascial Pain Syndrome: A Prospective and Controlled Clinical StudyRandomized trial · Pain Research and Management",
+        "2021Potential Role of MRI Imaging for Myofascial Pain: A Scoping Review for the Clinicians and Theoretical ConsiderationsReview · Journal of Pain Research",
+        "2020Chronic Facial Pain: Trigeminal Neuralgia, Persistent Idiopathic Facial Pain, and Myofascial Pain Syndrome—An Evidence-Based Narrative Review and Etiological HypothesisReview · International Journal of Environmental Research and Public Health",
+        "2015Signs and Symptoms of Myofascial Pain: An International Survey of Pain Management Providers and Proposed Preliminary Set of Diagnostic CriteriaClinical study · Pain Medicine"
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/newly-diagnosed/"
+}

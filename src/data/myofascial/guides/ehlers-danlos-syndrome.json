@@ -1,0 +1,511 @@
+{
+  "id": "ehlers-danlos-syndrome",
+  "slug": "ehlers-danlos-syndrome",
+  "title": "Ehlers-Danlos Syndrome & MPS",
+  "summary": "When hypermobility is genetic — understanding EDS-related myofascial pain, joint instability, and why treatment often needs to be adapted",
+  "blocks": [
+    {
+      "kind": "h",
+      "text": "How EDS Can Drive Myofascial Pain",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobile Ehlers-Danlos syndrome (hEDS) is a heritable connective tissue condition in which joints and soft tissues are more lax than usual. For pain patients, the most important practical consequence is that muscles often have to work harder to provide stability when passive structures are insufficient."
+    },
+    {
+      "kind": "p",
+      "text": "That extra stabilizing demand helps explain why trigger points are so common and so persistent in hEDS. The painful muscle is often not simply “too tight” — it may also be overworked because the joint or region is less stable than it should be."
+    },
+    {
+      "kind": "p",
+      "text": "This is one reason routine trigger point treatment may help temporarily but not hold: the painful muscle may still be filling a necessary stabilizing role. If the instability, movement strategy, or load pattern is not addressed, the trigger point often returns."
+    },
+    {
+      "kind": "p",
+      "text": "Many hypermobile patients also struggle with fatigue, orthostatic intolerance, poor sleep, and pain amplification. These do not replace the musculoskeletal explanation — they often amplify it and make the whole pain pattern harder to treat with local techniques alone."
+    },
+    {
+      "kind": "p",
+      "text": "A practical correction to common advice Many hypermobile patients do worse with generic “stretch more” advice. In hEDS, treatment often works better when it emphasizes controlled range, stability, and pacing rather than greater flexibility."
+    },
+    {
+      "kind": "p",
+      "text": "Explore key muscles in 3DTrapeziusTrapezius 6 trigger points mappedSerratus AnteriorSerratus Anterior 1 trigger point mappedGluteus MediusGluteus Medius 4 trigger points mappedErector SpinaeErector Spinae 6 trigger points mappedRotate in 3DMuscle guideMap pain hereOpen 3D AtlasBodyParts3D, © The Database Center for Life Science, CC BY 4.0"
+    },
+    {
+      "kind": "h",
+      "text": "Warning Signs in EDS",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Not every hypermobile patient needs specialist referral, but some findings should clearly widen the differential and change the urgency of care."
+    },
+    {
+      "kind": "p",
+      "text": "Vascular warning signs or family history of arterial or organ ruptureUrgent Severity: 5 of 5These features raise concern for a vascular connective-tissue disorder and require specialist evaluation before routine musculoskeletal treatment proceeds. In someone who has or may have the vascular type, sudden severe pain in the chest, belly, back or head is an emergency: call 911 or your local emergency number, or go to the emergency department, and mention the suspicion when you arrive [1, 2]."
+    },
+    {
+      "kind": "p",
+      "text": "Acute joint dislocation with pulse change, pallor, or severe neurological symptomsUrgent Severity: 5 of 5This may indicate neurovascular compromise and needs emergency assessment rather than self-management."
+    },
+    {
+      "kind": "p",
+      "text": "Severe orthostatic symptoms, syncope, or clear autonomic instabilityCaution Severity: 3 of 5Marked dizziness, fainting, or severe orthostatic intolerance deserves medical evaluation before intensifying exercise or rehabilitation."
+    },
+    {
+      "kind": "p",
+      "text": "Progressive neurological symptoms, bladder / bowel change, or myelopathic featuresCaution Severity: 3 of 5Neck or spine hypermobility with progressive neurological findings needs urgent specialist evaluation rather than routine conservative care alone."
+    },
+    {
+      "kind": "p",
+      "text": "Severe GI dysfunction, major weight loss, or inability to maintain nutritionCaution Severity: 3 of 5Significant dysmotility or nutritional compromise needs medical assessment because it can worsen both fatigue and pain burden substantially."
+    },
+    {
+      "kind": "p",
+      "text": "Exercise modifications in hEDSHypermobile patients often benefit more from controlled strengthening, positional awareness, and endurance of stabilizers than from deeper flexibility or end-range training. The safest exercise is usually the one the patient can repeat without paying for it afterward."
+    },
+    {
+      "kind": "p",
+      "text": "CommonClinical patternIn hEDS, trigger points often reflect ongoing stabilizing overload rather than a simple isolated muscle problem"
+    },
+    {
+      "kind": "h",
+      "text": "Commonly Affected Areas & Muscles",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "The areas most affected are usually the ones where instability and repetitive stabilizing demand are highest: knees, shoulders, spine, hips, and ankles. Those regions often develop muscular pain that reflects compensation as much as local tissue irritation."
+    },
+    {
+      "kind": "h",
+      "text": "Quadriceps",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/rectus-femoris.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Knee Stabilizer Overload"
+    },
+    {
+      "kind": "p",
+      "text": "In hEDS, the quadriceps often work harder to stabilize a more mobile knee. That persistent stabilizing demand may contribute to trigger points, anterior thigh pain, and anterior-knee symptoms. These symptoms can overlap with patellofemoral pain, which is also common in hypermobile patients."
+    },
+    {
+      "kind": "h",
+      "text": "Rotator Cuff (Supraspinatus)",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/supraspinatus.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Shoulder Stability Compensator"
+    },
+    {
+      "kind": "p",
+      "text": "When the glenohumeral joint is very mobile, the rotator cuff may be asked to provide more dynamic stability than usual. Over time this can contribute to trigger points, lateral shoulder pain, and upper-arm referral that may mimic cuff overload, tendinopathy, or partial tear."
+    },
+    {
+      "kind": "h",
+      "text": "Paraspinals",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/erector-spinae.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Spinal Co-contraction Muscles"
+    },
+    {
+      "kind": "p",
+      "text": "In hEDS, cervical and lumbar spinal mobility may increase the stabilizing demand on the paraspinals. Patients often describe broad spinal aching, fatigue, and a sense that the back muscles “never fully switch off.” This can create pain patterns that are harder to calm than ordinary mechanical back pain."
+    },
+    {
+      "kind": "h",
+      "text": "Gastrocnemius / Soleus",
+      "level": 3
+    },
+    {
+      "kind": "img",
+      "src": "/myofascial/figures/gastrocnemius.webp",
+      "alt": ""
+    },
+    {
+      "kind": "p",
+      "text": "Ankle Stabilizer"
+    },
+    {
+      "kind": "p",
+      "text": "Ankle and subtalar hypermobility may shift more stabilizing work into the calf muscles, especially during walking or prolonged standing. Calf trigger points in this setting can contribute to heel, ankle, or plantar-foot pain that overlaps with plantar fasciitis or Achilles-region pain."
+    },
+    {
+      "kind": "h",
+      "text": "Patterns Seen in Hypermobile Patients",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Pain in hEDS often feels more widespread, more fatiguing, and more persistent than ordinary localized trigger point pain. This does not mean that every hypermobile patient has central sensitization — only that broader system involvement is common enough to be considered."
+    },
+    {
+      "kind": "p",
+      "text": "Autonomic symptoms, widespread tenderness, and fatigue often coexist with myofascial pain in hEDS. The result is a pain picture that may be harder to classify neatly as “just trigger points” or “just central sensitization.”"
+    },
+    {
+      "kind": "p",
+      "text": "In hEDS, painful muscles are often doing protective work the passive tissues are not doing well enough."
+    },
+    {
+      "kind": "h",
+      "text": "What EDS pain patterns look like",
+      "level": 3
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Multi-RegionPain is often not strictly local",
+        "FrequentFatigue and orthostatic overlap",
+        "CommonNeed for pacing and adaptation"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "The bigger-picture rule When a hypermobile patient has chronic pain, fatigue, orthostatic symptoms, and repeated flare-ups, it is often more useful to think in systems and patterns than in single-muscle explanations alone."
+    },
+    {
+      "kind": "h",
+      "text": "Diagnosis & Screening",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Diagnosing hEDS requires clinical assessment. Screening scores and symptom history are important, but they must be interpreted in context and with appropriate exclusion of other connective-tissue disorders when needed."
+    },
+    {
+      "kind": "h",
+      "text": "Beighton Score",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Hypermobility Screening Score"
+    },
+    {
+      "kind": "p",
+      "text": "Screen"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueThe Beighton score is a simple screening tool for generalized joint hypermobility. It is useful, but it is not by itself a diagnosis of hEDS. Scores vary by age, sex, ethnicity, and the clinical context, so the result must be interpreted as part of a larger evaluation.Positive SignFindings that justify formal hypermobility or connective-tissue evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "2017 hEDS Clinical Criteria",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Current Clinical Diagnostic Framework"
+    },
+    {
+      "kind": "p",
+      "text": "Screen"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquehEDS is diagnosed clinically, and a positive Beighton score is not enough. Three criteria have to be met at the same time. First, generalized hypermobility on the Beighton score. Second, two of these three groups: five or more of twelve systemic signs; a first-degree relative with the diagnosis; daily pain in two or more limbs for three months or more, widespread pain for three months or more, or recurrent dislocations or frank joint instability without trauma. Third, no unusual skin fragility, and other conditions ruled out. In someone with an autoimmune connective-tissue disease, both the systemic signs and the family history are needed [3].Positive SignFindings that justify formal hypermobility or connective-tissue evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Orthostatic Vitals / POTS Screening",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Autonomic Symptom Screening"
+    },
+    {
+      "kind": "p",
+      "text": "Screen"
+    },
+    {
+      "kind": "p",
+      "text": "TechniqueOrthostatic heart-rate and blood-pressure assessment can be important when patients report dizziness, palpitations, fatigue, or exercise intolerance. POTS and broader autonomic symptoms are common enough in hypermobile populations that they should be considered when they fit the history. What counts is a rise of 30 bpm or more, or 40 bpm from 12 to 19 years of age, that lasts more than 30 seconds while standing, without a drop in systolic pressure of more than 20 mmHg, and with symptoms [4].Positive SignFindings that justify formal hypermobility or connective-tissue evaluation."
+    },
+    {
+      "kind": "h",
+      "text": "Genetic Evaluation When Indicated",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Subtype Differentiation and Red-Flag Review"
+    },
+    {
+      "kind": "p",
+      "text": "Screen"
+    },
+    {
+      "kind": "p",
+      "text": "TechniquehEDS currently has no single confirmatory genetic test. However, genetic referral can be essential when the history or exam raises concern for another EDS subtype or another connective-tissue disorder with higher vascular, ocular, or organ risk.Positive SignFindings that justify formal hypermobility or connective-tissue evaluation."
+    },
+    {
+      "kind": "p",
+      "text": "The classification is under discussion In December 2026, an international group of specialists published a new proposal for classifying the Ehlers-Danlos syndromes. It leaves out the hypermobile type and the hypermobility spectrum, because the molecular basis of the two is not yet clear. How to classify them, and how they relate to each other, is still under review [5]. Two articles that came with the proposal drew strong criticism from readers and have been taken offline for now, until a further review is done [6, 7, 8]. This page follows the 2017 criteria."
+    },
+    {
+      "kind": "h",
+      "text": "Dentist, Surgery, and Pregnancy",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Lidocaine may work less well: in a skin test, at 15 minutes, 60% of people with Ehlers-Danlos were adequately numb, against 84% of the others [9]. Tell your dentist, and ask them to test the area before they start."
+    },
+    {
+      "kind": "p",
+      "text": "Before an operation, tell the team about bleeding, scars, dizziness on standing and joints that come out of place. They will protect your neck, jaw and skin [10]."
+    },
+    {
+      "kind": "p",
+      "text": "In pregnancy with the hypermobile type, most births go well. Active labor may be fast, bleeding may be heavier and scars may take longer to heal. Plan the anesthesia ahead of time [11]. With the vascular type, pregnancy is high-risk and calls for specialist care [1]."
+    },
+    {
+      "kind": "h",
+      "text": "Children and Adolescents",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Children are naturally more flexible. The Beighton cut-off is 6 out of 9, and the 2023 guidance uses categories of its own. The diagnosis of hypermobile Ehlers-Danlos is kept for adolescents who are already mature and meet the 2017 criteria [12]."
+    },
+    {
+      "kind": "h",
+      "text": "EDS-Adapted Treatment Principles",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Treatment in hEDS usually needs to be adapted. The best question is often not “How do we release this muscle?” but “How do we reduce the stabilizing burden that keeps overloading this muscle?”"
+    },
+    {
+      "kind": "h",
+      "text": "Stability-First Physiotherapy",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Physiotherapy in hEDS usually works best when it prioritizes joint stability, movement control, and pacing rather than flexibility for its own sake. Standard musculoskeletal protocols may need significant adaptation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Proprioceptive and balance training when joint position sense is poor",
+        "Low-load strengthening and endurance work for stabilizing muscles",
+        "Scapular, core, and hip control work when larger regional instability patterns are present",
+        "Joint protection strategies, activity adaptation, and pacing",
+        "Careful avoidance of overloading end range when end-range control is poor"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Gentle Myofascial Work",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Trigger point work can still help in hEDS, but the tissue is often more reactive and the painful muscles are sometimes acting as compensatory stabilizers. That means treatment usually has to be lighter, more selective, and more carefully integrated with rehabilitation."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Use gentler manual techniques rather than highly aggressive tissue work",
+        "Treat the most relevant trigger points rather than trying to treat everything in one session",
+        "Avoid assuming that every “tight” muscle should be released aggressively",
+        "Reassess whether the painful muscle is also functioning as a necessary stabilizer",
+        "Coordinate local symptom treatment with strengthening and movement support"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Autonomic Management",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Autonomic dysfunction can strongly influence pain, fatigue, exercise tolerance, and post-exertional worsening in hypermobile patients. Addressing this in parallel often improves the overall treatment response."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Orthostatic symptom assessment when dizziness, palpitations, or fatigue are prominent",
+        "Hydration, salt strategies, and compression if medically appropriate",
+        "Graduated conditioning that matches autonomic tolerance rather than forcing upright exercise too early",
+        "Pacing and recovery planning to reduce crashes",
+        "Medical review when non-pharmacologic strategies are not enough"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Pain Psychology & Pacing",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Pain psychology is often important in hEDS — not because the condition is “psychological,” but because chronic instability, diagnostic delay, trauma from repeated dismissal, and long-term pain can change the whole recovery environment."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Pacing to avoid repeated boom-bust cycles",
+        "Sleep support and energy management",
+        "ACT, CBT, or other pain-psychology approaches when pain has become persistent and threatening",
+        "Education that validates the condition without over-pathologizing every symptom",
+        "Peer support and clinician support for the long diagnostic journey many patients have experienced"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Protect Joint Stability Before Pushing LoadThe most useful habit in hEDS is often learning to create light, timely muscular support before movement rather than waiting until the joint or region already feels unstable. That kind of pre-activation can reduce both subluxation anxiety and trigger point overload."
+    },
+    {
+      "kind": "h",
+      "text": "Key Takeaways for EDS-Related Pain",
+      "level": 2
+    },
+    {
+      "kind": "list",
+      "items": [
+        "hEDS is a connective-tissue disorder in which abnormal ligament and soft-tissue support can increase muscular stabilizing demand and contribute to persistent trigger point pain.",
+        "The painful muscles in hEDS are often compensating for instability, which is one reason local treatment alone is often insufficient.",
+        "“Stretch more” is often poor advice in hypermobile patients. Many do better with stability, control, pacing, and careful movement exposure rather than deeper range.",
+        "Autonomic dysfunction, fatigue, sleep problems, and pain amplification often shape the pain picture and need to be considered alongside the musculoskeletal findings.",
+        "Treatment usually works best when it combines gentle local care, stability-focused rehabilitation, pacing, and realistic long-term management rather than one isolated technique."
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Clinical guidance · Active rehabilitation & pain science Regional muscle pain often overlaps with joint, nerve, tendon, or daily load factors rather than a single isolated tissue issue. Lasting recovery usually centers on pain neuroscience education, progressive exercise, load pacing, and sleep, with hands-on or targeted care as optional short-term support.Therapeutic exercisesPain neuroscience educationControversies in Myofascial Pain"
+    },
+    {
+      "kind": "h",
+      "text": "Progressive loading, motor control & recurrence prevention",
+      "level": 3
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Irritability checkMatch initial exercise volume to current symptom sensitivityStarting with tolerable isometric or low-load drills calms fear of movement without provoking multi-day flares.Mild tolerable discomfort during exercise is acceptable if symptoms settle within 24 hours.",
+        "2Capacity buildingProgressive strengthening raises tissue load toleranceStronger, fatigue-resistant muscles resist the low-level capillary overload that drives recurrent trigger points.Network meta-analyses consistently rank structured strengthening high for chronic back and shoulder pain.",
+        "3Frequency sweet spotConsistent 2–3 sessions per week outperform sporadic extremesRegular stimulus with recovery days supports collagen remodeling, endurance, and neuromuscular coordination.Consistency over 8–12 weeks matters far more than maximal intensity on day one.",
+        "4Long-term autonomyGraduated exposure restores confident daily & sport functionIntegrating posture breaks, strength maintenance, and sleep recovery sharply lowers flare frequency.Active capacity is the strongest long-term safeguard against chronic myofascial pain."
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Study balance from our 547-study research library",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Peer-reviewed evidence snapshot"
+    },
+    {
+      "kind": "h",
+      "text": "Linked study designs",
+      "level": 4
+    },
+    {
+      "kind": "p",
+      "text": "Design mix of the 4 peer-reviewed studies linked directly to this guide."
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Systematic reviews & meta-analyses1 / 4",
+        "Randomized clinical trials0 / 4",
+        "Observational & mechanistic studies3 / 4"
+      ]
+    },
+    {
+      "kind": "p",
+      "text": "Every linked study includes a full 6-block clinical appraisal in our Research Library."
+    },
+    {
+      "kind": "p",
+      "text": "BMC Primary Care (2022)"
+    },
+    {
+      "kind": "h",
+      "text": "Guided video exercises for this topic",
+      "level": 3
+    },
+    {
+      "kind": "p",
+      "text": "Browse all video exercises"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "Play demoClamshells View steps & dosage",
+        "Play demoGlute bridge View steps & dosage",
+        "Play demoDeep neck flexor activation View steps & dosage",
+        "Play demoIsometric external rotation View steps & dosage"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "Peer-reviewed studies in our library",
+      "level": 2
+    },
+    {
+      "kind": "p",
+      "text": "Browse full research library"
+    },
+    {
+      "kind": "list",
+      "items": [
+        "2022Dry needling for the treatment of acute myofascial pain syndrome in general practitioners’ clinics: a cohort studyClinical study · BMC Primary Care",
+        "2022Long-Term Effects of a Single Application of Botulinum Toxin Type A in Temporomandibular Myofascial Pain Patients: A Controlled Clinical TrialClinical study · Toxins",
+        "2025Plantar pressures and stabilometry effects of ischemic compression in Flexor digitorum brevis muscle Myofascial Trigger Point: A prepost studyClinical study · PLOS One",
+        "2021Intramuscular Injections and Dry Needling within Masticatory Muscles in Management of Myofascial Pain. Systematic Review of Clinical TrialsSystematic review · International Journal of Environmental Research and Public Health"
+      ]
+    },
+    {
+      "kind": "h",
+      "text": "References",
+      "level": 2
+    },
+    {
+      "kind": "steps",
+      "items": [
+        "1Byers PH. Vascular Ehlers-Danlos Syndrome. GeneReviews. 1999, updated 2025.",
+        "2Bowen JM et al. Diagnosis and management of vascular Ehlers-Danlos syndrome: Experience of the UK national diagnostic service, Sheffield. Eur J Hum Genet. 2023.",
+        "3Malfait F et al. The 2017 international classification of the Ehlers-Danlos syndromes. Am J Med Genet C Semin Med Genet. 2017.",
+        "4Sheldon RS et al. 2015 heart rhythm society expert consensus statement on the diagnosis and treatment of postural tachycardia syndrome, inappropriate sinus tachycardia, and vasovagal syncope. Heart Rhythm. 2015.",
+        "5Malfait F et al. A Dyadic Classification Framework for the Ehlers-Danlos Syndromes. Am J Med Genet C Semin Med Genet. 2026.",
+        "6Kazkaz H et al. Rethinking Hypermobile Ehlers-Danlos Syndrome and Hypermobility Spectrum Disorders: Collaborative Efforts of the International Consortium to Progress Understanding, Diagnosis, and Care. Am J Med Genet C Semin Med Genet. 2026.",
+        "7Mendoza-Londono R et al. The Road to 2026 Steering Committee: Review of the Ehlers-Danlos Syndromes and Hypermobility Spectrum Disorders, and Rationale for Classification and Nomenclature Recommendations. Am J Med Genet C Semin Med Genet. 2026.",
+        "8Iacobucci G. Ehlers-Danlos syndromes: What you need to know about classification changes amid patient backlash and U turn. BMJ. 2026.",
+        "9Bourne KM et al. Patients with Ehlers-Danlos syndrome experience reduced effectiveness of lidocaine local anesthetic: a randomized cross-over clinical trial. Reg Anesth Pain Med. 2026.",
+        "10Wiesmann T et al. Recommendations for anesthesia and perioperative management in patients with Ehlers-Danlos syndrome(s). Orphanet J Rare Dis. 2014.",
+        "11Pezaro S et al. Management of childbearing with hypermobile Ehlers-Danlos syndrome and hypermobility spectrum disorders: A scoping review and expert co-creation of evidence-based clinical guidelines. PLoS One. 2024.",
+        "12Tofts LJ et al. Pediatric joint hypermobility: a diagnostic framework and narrative review. Orphanet J Rare Dis. 2023."
+      ]
+    }
+  ],
+  "sourceUrl": "https://myofascialpain.com/en/learn/ehlers-danlos-syndrome/"
+}

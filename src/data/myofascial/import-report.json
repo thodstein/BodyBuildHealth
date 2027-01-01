@@ -1,0 +1,108 @@
+{
+  "parserVersion": 1,
+  "importedAt": "2027-01-01T16:13:36.829Z",
+  "counts": {
+    "muscles": 119,
+    "triggerPoints": 250,
+    "locatorAreas": 16,
+    "exercises": 258,
+    "guides": 206,
+    "studies": 547,
+    "diagnosePages": 0,
+    "treatPages": 0
+  },
+  "missing": [
+    "muscle-clinical/abductor-pollicis-longus: HTTP 404",
+    "muscle-clinical/extensor-pollicis-brevis: HTTP 404",
+    "muscle-clinical/mentalis: HTTP 404",
+    "muscle-clinical/obturator-externus: HTTP 404",
+    "muscle-clinical/quadratus-femoris: HTTP 404",
+    "muscle-clinical/transversus-abdominis: HTTP 404",
+    "pain map: abductor-pollicis-longus",
+    "pain map: adductor-hallucis",
+    "pain map: coccygeus",
+    "pain map: extensor-pollicis-brevis",
+    "pain map: extensor-pollicis-longus",
+    "pain map: foot-interossei",
+    "pain map: longus-capitis",
+    "pain map: mentalis",
+    "pain map: obturator-externus",
+    "pain map: pronator-quadratus",
+    "pain map: quadratus-femoris",
+    "pain map: transversus-abdominis"
+  ],
+  "errors": [
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    },
+    {
+      "error": "TypeError: Failed to parse URL from undefined"
+    }
+  ],
+  "notes": [
+    "sitemap urls: 644",
+    "title differs adductor-longus: \"Adductor Longus\" vs \"Adductor Longus/Brevis\"",
+    "title differs foot-interossei: \"Foot Interossei (Dorsal and Plantar Group)\" vs \"Foot Interossei (Dorsal and Plantar)\""
+  ],
+  "media": {
+    "files": 1780,
+    "bytes": 211543627,
+    "byKind": {
+      "figures": {
+        "files": 961,
+        "bytes": 39499261
+      },
+      "covers": {
+        "files": 289,
+        "bytes": 10981934
+      },
+      "exercises": {
+        "files": 65,
+        "bytes": 1762434
+      },
+      "videos": {
+        "files": 231,
+        "bytes": 148921096
+      },
+      "tiles": {
+        "files": 119,
+        "bytes": 1995447
+      },
+      "pain-maps": {
+        "files": 115,
+        "bytes": 8383455
+      }
+    }
+  },
+  "durationMs": 127730
+}
