@@ -222,3 +222,18 @@ desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторич�
    clean-файлов, `vite build`, затем `qa.mjs` и `contrast.mjs` (0 новых находок; цель волны — 0 на затронутых поверхностях).
 5. Тесты-сторожа, читающие CSS (`shared-contrast`, `apk-top-pack`, `profile-token-contrast`, `athletic-design-guards`,
    `design-tokens-v2` и др.), обновляйте осознанно: проверки не удаляются, только перенастраиваются на новые значения/классы.
+
+## Дополнение 02.01.2027 — волны 24–34 (JT, доноры D, VBT, VX)
+
+- **Новые scoped-префиксы CSS** (только токены темы, без сырых hex/rgb/градиентов/`!important`, 44px,
+  `:focus-visible`, `prefers-reduced-motion`): `.jts-*` (дашборд студии суставов), `.tp-*` (триггерные точки,
+  включая `.tp-onboarding`), `.mv-*` (раздел «Движение»), `.tstudio-daily-*` (Daily scores), `.tstudio-weekly-*`
+  (BodyTrack/фото прогресса), `.tstudio-joints-*` (осанка/ЛФК), `.holiday-*` (праздничный эффект), `.label-nut-*`
+  (этикетка/Nutri-Score), `.lab-arch-*` (архив бланков), `.sup-plasma-*` (таймлайн плазмы), `.lib-*` (ExerciseLab:
+  Booca/ SportsReflector-справочники).
+- **Медиа-паки (VX-01/VX-02, волна 34)**: по решению пользователя бюджет видео не ограничен 4 МБ — взяты
+  полные наборы SportsReflector (108 MP4 + 108 постеров, ~30.5 МБ) и Booca fitness-постеры (375 шт., ~29.7 МБ)
+  в `public/exercise-media/{sportsreflector,booca}/`; PWA precache их не включает (`workbox.globIgnores:
+  exercise-media/**`), в UI — `preload="none"`/`loading="lazy"`; вес `dist`/APK вырос осознанно.
+- **Проверки дизайна**: `npm run verify:apk-design` (Rust CLI), `verify:biomechanics` (0 Python-файлов),
+  `e2e/a11y-axe-audit.mjs` + `e2e/perf-lighthouse.mjs` (D-23), профильные vitest-сторожа.

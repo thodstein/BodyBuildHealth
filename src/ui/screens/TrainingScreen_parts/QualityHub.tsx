@@ -25,14 +25,8 @@ import {
 } from '../../../engines/studios/quality-audit-v2.engine';
 import { loadTrainingProfile } from './training-profile';
 import { GymProfileSheet } from '../SRCBBScreen_parts/session-player/GymProfileSheet';
-import {
-  GYM_ACTIVE_PROFILE_KEY,
-  GYM_PROFILES_KEY,
-  activeGymProfile,
-  defaultGymProfiles,
-  type GymProfile,
-} from '../../../engines/gym-profile.engine';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import { useGymSummary } from './useGymSummary';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { loadUserPrograms, trySaveUserProgram } from '../../../engines/user-program/program-store';
 import {
@@ -91,30 +85,6 @@ function safeLoadPrograms(): UserProgram[] {
   } catch {
     return [];
   }
-}
-
-/** X-09: активный профиль зала; при недоступном/битом хранилище — дефолтный «Зал». */
-function readActiveGym(): GymProfile {
-  try {
-    return activeGymProfile();
-  } catch {
-    return defaultGymProfiles()[0];
-  }
-}
-
-/** Дефолтный профиль (не сохранён кастомный зал) — показываем честную подсказку. */
-function isDefaultGymProfile(profile: GymProfile): boolean {
-  const d = defaultGymProfiles()[0];
-  if (!d) return true;
-  return (
-    profile.id === d.id &&
-    profile.name === d.name &&
-    profile.barWeightKg === d.barWeightKg &&
-    profile.platesKg.join(',') === d.platesKg.join(',') &&
-    profile.dumbbellStepKg === d.dumbbellStepKg &&
-    profile.machineStepKg === d.machineStepKg &&
-    (profile.equipment || []).join(',') === (d.equipment || []).join(',')
-  );
 }
 
 function toast(message: string, kind: 'success' | 'warning' | 'error' = 'success'): void {
@@ -224,21 +194,11 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const [shareStatus, setShareStatus] = useState<ProgramTransferStatus>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
-  const [gymProfile, setGymProfile] = useState<GymProfile>(() => readActiveGym());
-  const [gymSheetOpen, setGymSheetOpen] = useState(false);
+  const { gymProfile, setGymProfile, gymSheetOpen, setGymSheetOpen, gymIsDefault, gymSummary, gymEquipment } =
+    useGymSummary();
   const [profileRev, setProfileRev] = useState(0);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const currentProgramId = program?.meta.id || '';
-
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === GYM_PROFILES_KEY || e.key === GYM_ACTIVE_PROFILE_KEY) {
-        setGymProfile(readActiveGym());
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
 
   // Травмы/avoidAxialLoad (training-profile) и лимит времени сессии (he_profile_v2)
   // читаются внутри auditV2 useMemo: подписка на шину профиля, storage/focus и
@@ -668,7 +628,6 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
   const canUndo = undoStack.length > 0;
   const showAutoFix = autoFixItems.length > 0 || !!diff || canUndo;
   const showCompare = programs.length >= 2 && !!aProgram && !!bProgram;
-  const gymIsDefault = isDefaultGymProfile(gymProfile);
 
   return (
     <div
@@ -706,13 +665,13 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion 
         desc="Активный профиль зала: гриф, блины и шаг веса для калькулятора блинов и выбора веса"
       >
         <div className="tstudio-small" data-q="gym-summary">
-          <b>{gymProfile.name}</b> · гриф {gymProfile.barWeightKg} кг · блинов: {gymProfile.platesKg.length} (
-          {gymProfile.platesKg.join(' / ')} кг) · гантели: шаг {gymProfile.dumbbellStepKg} кг · тренажёры: шаг{' '}
-          {gymProfile.machineStepKg} кг
+          <b>{gymSummary.name}</b> · гриф {gymSummary.barWeightKg} кг · блинов: {gymSummary.plateCount} (
+          {gymSummary.platesText} кг) · гантели: шаг {gymSummary.dumbbellStepKg} кг · тренажёры: шаг{' '}
+          {gymSummary.machineStepKg} кг
         </div>
-        {gymProfile.equipment && gymProfile.equipment.length > 0 ? (
+        {gymEquipment ? (
           <div className="tstudio-small tstudio-muted" data-q="gym-equipment">
-            Оборудование: {gymProfile.equipment.join(', ')}
+            {gymEquipment}
           </div>
         ) : null}
         {gymIsDefault ? (

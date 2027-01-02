@@ -137,6 +137,20 @@ interface NumberCellProps {
   placeholder?: string;
 }
 
+/** Типизированное чтение поля строки без `any` (ключ ограничен полями ProExerciseRow). */
+function getRowField<K extends keyof ProExerciseRow>(row: ProExerciseRow, field: K): ProExerciseRow[K] {
+  return row[field];
+}
+
+/** Типизированная запись поля строки: значение обязано совпадать с типом ключа. */
+function setRowField<K extends keyof ProExerciseRow>(
+  row: ProExerciseRow,
+  field: K,
+  val: ProExerciseRow[K],
+): ProExerciseRow {
+  return { ...row, [field]: val };
+}
+
 function sameRowContent(a: ProExerciseRow[], b: ProExerciseRow[]): boolean {
   if (a === b) return true;
   if (a.length !== b.length) return false;
@@ -378,11 +392,16 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   );
 
   const upd = useCallback(
-    (id: string, field: keyof ProExerciseRow, val: any, opts?: { firstInSession?: boolean }) => {
+    <K extends keyof ProExerciseRow>(
+      id: string,
+      field: K,
+      val: ProExerciseRow[K],
+      opts?: { firstInSession?: boolean },
+    ) => {
       mutateRows((prev) => {
         const cur = prev.find((r) => r.id === id);
-        if (!cur || Object.is((cur as any)[field], val)) return prev;
-        return prev.map((r) => (r.id === id ? { ...r, [field]: val } : r));
+        if (!cur || Object.is(getRowField(cur, field), val)) return prev;
+        return prev.map((r) => (r.id === id ? setRowField(r, field, val) : r));
       }, opts);
     },
     [mutateRows],

@@ -14,6 +14,7 @@ Project root instructions (kept intentionally short). Full audit/changelog histo
 
 ## Working rules
 
+- Roadmap UI v2 и доноров (волны 16–34, R/S-серии, VBT, VX): `docs/MASTER-PLAN-2026-12-30.md`; отчёты волн — `docs/UI-V2-WAVE*-REPORT-*.md`.
 - Prefer Edit/Write tools for file changes; do not touch unrelated WIP files.
 - After TypeScript changes, run `npm run type-check`; after behavior changes, run targeted tests (`npm test`).
 - Do not commit, amend, or push unless the user explicitly asks.
