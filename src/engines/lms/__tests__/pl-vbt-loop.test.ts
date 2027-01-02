@@ -137,3 +137,127 @@ describe('adviseVBTNextSet — шаг и доверие', () => {
     expect(a.notes.join(' ')).toMatch(/MCV\/MPV/);
   });
 });
+
+describe('V-04 · adviseVBTNextSet: Velocity Loss только с флагом качества', () => {
+  const withQ = (weight: number, velocity: number, q: Partial<VBTSetSample>): VBTSetSample => ({
+    weight,
+    velocity,
+    ...q,
+  });
+
+  it('vlQuality=ok (и detectionRate ≥ 0.7) → VL принимается: порог 20% пробит → вес вниз', () => {
+    const explicit = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { vlQuality: 'ok' }), withQ(100, 0.38, { vlQuality: 'ok' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(explicit.vlQuality).toBe('ok');
+    expect(explicit.vlIgnored).toBe(false);
+    expect(explicit.action).toBe('decrease');
+    expect(explicit.nextWeight).toBe(95);
+    expect(explicit.reason).toMatch(/порог 20% пробит/);
+    expect(explicit.vlQualityNote).toBeUndefined();
+
+    // detectionRate 0.9 ≥ 0.7 → ok без явного vlQuality.
+    const byRate = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { detectionRate: 0.9 }), withQ(100, 0.38, { detectionRate: 0.9 })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(byRate.vlQuality).toBe('ok');
+    expect(byRate.vlIgnored).toBe(false);
+    expect(byRate.action).toBe('decrease');
+    expect(byRate.nextWeight).toBe(95);
+  });
+
+  it('vlQuality=low → VL игнорируется: 24% падение не опускает вес (в зоне → hold), dropPct остаётся справочно', () => {
+    const a = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { vlQuality: 'low' }), withQ(100, 0.38, { vlQuality: 'low' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(a.vlQuality).toBe('low');
+    expect(a.vlIgnored).toBe(true);
+    expect(a.dropPct).toBe(24);
+    expect(a.action).toBe('hold');
+    expect(a.nextWeight).toBe(100);
+    expect(a.reason).toMatch(/Velocity Loss не используется/);
+    expect(a.reason).toMatch(/качество трекинга низкое/);
+    expect(a.vlQualityNote).toMatch(/низкое/);
+    expect(a.notes.join(' ')).toMatch(/Velocity Loss используется в решении только при качестве/);
+  });
+
+  it('detectionRate < 0.7 или vlQuality=unknown → VL игнорируется, зона скорости остаётся метрикой', () => {
+    const byRate = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { detectionRate: 0.5 }), withQ(100, 0.38, { detectionRate: 0.5 })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(byRate.vlQuality).toBe('low');
+    expect(byRate.vlIgnored).toBe(true);
+    expect(byRate.action).toBe('hold');
+
+    const unknown = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { vlQuality: 'unknown' }), withQ(100, 0.38, { vlQuality: 'unknown' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(unknown.vlQuality).toBe('unknown');
+    expect(unknown.vlIgnored).toBe(true);
+    expect(unknown.action).toBe('hold');
+    expect(unknown.reason).toMatch(/качество трекинга неизвестно/);
+    expect(unknown.vlQualityNote).toMatch(/неизвестно/);
+
+    // Медленнее зоны — зона остаётся метрикой и без VL: снижение по зоне (не по VL).
+    const slow = adviseVBTNextSet({
+      samples: [withQ(100, 0.29, { vlQuality: 'low' }), withQ(100, 0.29, { vlQuality: 'low' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(slow.vlIgnored).toBe(true);
+    expect(slow.action).toBe('decrease');
+    expect(slow.nextWeight).toBe(95);
+    expect(slow.reason).toMatch(/ниже зоны/);
+    expect(slow.reason).toMatch(/Velocity Loss не используется/);
+
+    // Быстрее зоны при низком качестве — без подтверждённого тренда не повышаем.
+    const fast = adviseVBTNextSet({
+      samples: [withQ(100, 0.6, { vlQuality: 'low' }), withQ(100, 0.57, { vlQuality: 'low' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(fast.vlIgnored).toBe(true);
+    expect(fast.action).toBe('hold');
+    expect(fast.reason).toMatch(/выше зоны/);
+    expect(fast.reason).toMatch(/вес не повышаем/);
+  });
+
+  it('переопределение vlQuality на уровне вызова и обратная совместимость без флага', () => {
+    const override = adviseVBTNextSet({
+      samples: [withQ(100, 0.5, { vlQuality: 'ok' }), withQ(100, 0.38, { vlQuality: 'ok' })],
+      plannedNextWeight: 100,
+      intent: 'strength',
+      vlQuality: 'low',
+    });
+    expect(override.vlQuality).toBe('low');
+    expect(override.vlIgnored).toBe(true);
+    expect(override.action).toBe('hold');
+
+    // Без флага (ручной ввод/BarPath PRO) — прежнее поведение: VL принят, пометка о совместимости.
+    const legacy = adviseVBTNextSet({
+      samples: [s(100, 0.5), s(100, 0.38)],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(legacy.vlQuality).toBe('ok');
+    expect(legacy.vlIgnored).toBe(false);
+    expect(legacy.action).toBe('decrease');
+    expect(legacy.vlQualityNote).toMatch(/обратная совместимость/);
+
+    // Пустые данные: VL не используется.
+    const empty = adviseVBTNextSet({ samples: [], plannedNextWeight: 100, intent: 'strength' });
+    expect(empty.vlIgnored).toBe(true);
+    expect(empty.vlQuality).toBe('unknown');
+    expect(empty.action).toBe('no-data');
+  });
+});

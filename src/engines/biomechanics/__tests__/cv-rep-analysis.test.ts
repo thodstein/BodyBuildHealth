@@ -96,9 +96,10 @@ function collectNumbers(value: unknown, out: number[] = []): number[] {
 }
 
 describe('cv-rep-analysis: профили видеоанализа (локальный JSON)', () => {
-  it('VIDEO_ANALYSIS_PROFILES: 4 профиля, t_bar_row 8 правил, row/squat/deadlift anchor, пороги иллюстративны и конечны', () => {
+  it('VIDEO_ANALYSIS_PROFILES: 5 профилей (4 прежних + жим), t_bar_row 8 правил, бенч — 2 правила паузы с источником', () => {
     expect(Object.keys(VIDEO_ANALYSIS_PROFILES).sort()).toEqual([
       'barbell_back_squat_high_bar',
+      'barbell_bench_press_flat',
       'barbell_deadlift_conventional',
       'barbell_row_bent_over',
       't_bar_row',
@@ -131,7 +132,9 @@ describe('cv-rep-analysis: профили видеоанализа (локаль
     expect(byId.pullTimeMs.max).toBe(2500);
 
     for (const profile of Object.values(VIDEO_ANALYSIS_PROFILES)) {
-      expect(profile.illustrativeThresholds).toBe(true);
+      // V-04: пороги T-Bar Row/row-аппроксимации иллюстративны; у профиля жима правила с источником
+      // (docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md, pl_profile: 500 мс, 0.02 м/с).
+      expect(profile.illustrativeThresholds).toBe(profile.id !== 'barbell_bench_press_flat');
       expect(profile.noteRu.length).toBeGreaterThan(10);
       expect(profile.noteEn.length).toBeGreaterThan(10);
       expect(profile.noteEn).not.toMatch(CYRILLIC);
@@ -167,6 +170,21 @@ describe('cv-rep-analysis: профили видеоанализа (локаль
       expect(p.rules).toEqual([]);
     }
     expect(VIDEO_ANALYSIS_PROFILES.barbell_deadlift_conventional.aliases).toContain('conventional_deadlift');
+
+    // V-04: профиль жима — только правила с источником (пауза ≥500 мс, скорость паузы ≤0.02 м/с).
+    const bench = VIDEO_ANALYSIS_PROFILES.barbell_bench_press_flat;
+    expect(bench.rules.map((r) => r.id)).toEqual(['pauseMs', 'pauseVelocityMps']);
+    const benchRules = Object.fromEntries(bench.rules.map((r) => [r.id, r]));
+    expect(benchRules.pauseMs).toMatchObject({ op: '>=', value: 500, unit: 'ms', weight: 1 });
+    expect(benchRules.pauseVelocityMps).toMatchObject({ op: '<=', value: 0.02, unit: 'm/s', weight: 1 });
+    expect(bench.illustrativeThresholds).toBe(false);
+    expect(bench.noteRu).toContain('BIOMECHANICS-TZ-ADDENDUM-2026-12-27');
+    expect(bench.noteEn).toContain('min_bench_pause_ms 500');
+    expect(bench.noteEn).not.toMatch(CYRILLIC);
+    expect(bench.anchor).toMatchObject({ primary: 'bar', reference: 'chest' });
+    expect(bench.aliases).toEqual(expect.arrayContaining(['bench_press', 'competition_bench_press_paused']));
+    expect(getVideoAnalysisProfile('barbell_bench_press_flat')).toBe(bench);
+    expect(getVideoAnalysisProfile('bench_press')).toBe(bench);
 
     expect(getVideoAnalysisProfile(' T_BAR_ROW ')).toBe(tBar);
     expect(getVideoAnalysisProfile('conventional_deadlift')?.id).toBe('barbell_deadlift_conventional');
@@ -257,6 +275,9 @@ describe('cv-rep-analysis: FIND THE REPS + SCORE + COACH', () => {
       pullMs: 800,
       squeezeMs: 400,
       loweringMs: 1600,
+      // V-04: пауза внизу = под-окно stretch (pauseBottomMs 300); кадров с barVyMps нет → null (na).
+      pauseMs: 300,
+      pauseVelocityMps: null,
       avgSpeedUpMps: 0.7,
       peakSpeedMps: 1,
       peakSpeedVsRep1Pct: 100,
@@ -266,7 +287,10 @@ describe('cv-rep-analysis: FIND THE REPS + SCORE + COACH', () => {
       torsoDeviationDeg: 2,
       hipsDisplacementCm: 1.1,
     });
+    // V-04: tempoLabel 4 фаз: lower 1600→1.6, stretch 300→0.3, pull 800→0.8, squeeze 400→0.4.
+    expect(r0.tempoLabel).toBe('1.6-0.3-0.8-0.4');
     const r1 = res.reps[1];
+    expect(r1.tempoLabel).toBe('1.6-0.3-0.8-0.0');
     expect(r1.timings.pullMs).toBe(800);
     expect(r1.timings.squeezeMs).toBe(0);
     expect(r1.timings.loweringMs).toBe(1600);
@@ -717,5 +741,140 @@ describe('cv-pipeline: аддитивные identification/repAnalysis и пер
     expect(res.fatigueSummary.maxTorsoLeanDriftDeg).toBe(8);
     expect(res.fatigueSummary.maxBarDriftDeltaCm).toBe(5);
     expect(res.fatigueSummary.noteEn).not.toMatch(CYRILLIC);
+    // V-04: раздельные VL — primary по MCV (first→last) и отдельно по пиковой скорости; старые поля-алиасы целы.
+    expect(res.fatigueDrift[0].vlByMcvPct).toBe(res.fatigueDrift[0].avgVelocityLossPct);
+    expect(res.fatigueDrift[0].vlByPeakPct).toBe(res.fatigueDrift[0].velocityLossPct);
+    expect(res.fatigueDrift[1].vlByMcvPct).toBeCloseTo(15, 1);
+    expect(res.fatigueDrift[1].vlByPeakPct).toBeCloseTo(16.7, 1);
+    expect(res.fatigueDrift[2].vlByMcvPct).toBeCloseTo(30, 1);
+    expect(res.fatigueDrift[2].vlByPeakPct).toBeCloseTo(25, 1);
+    expect(res.fatigueSummary.vlByMcvPct).toBeCloseTo(30, 1);
+    expect(res.fatigueSummary.vlByPeakPct).toBeCloseTo(25, 1);
+    // primary VL по MCV ≠ VL по пику (0.56/0.8 vs 0.9/1.2) — поля не схлопнуты.
+    expect(res.fatigueSummary.vlByMcvPct).not.toBe(res.fatigueSummary.vlByPeakPct);
+  });
+
+  it('V-04: пустой/одиночный сет — vlByMcvPct и vlByPeakPct = 0; детерминизм', () => {
+    const zero = analyzeReps({ vbt: { reps: [] }, frames: [], profileId: 't_bar_row' });
+    expect(zero.fatigueSummary.vlByMcvPct).toBe(0);
+    expect(zero.fatigueSummary.vlByPeakPct).toBe(0);
+    const single = analyzeReps({
+      vbt: { reps: [rep({ startMs: 0, bottomMs: 1600, endMs: 2400 })] },
+      frames: [],
+      profileId: 't_bar_row',
+    });
+    expect(single.fatigueSummary.vlByMcvPct).toBe(0);
+    expect(single.fatigueSummary.vlByPeakPct).toBe(0);
+    expect(single.reps[0].tempoLabel).toBe('1.6-0.3-0.8-0.0');
+  });
+});
+
+/** Кадр с вертикальной скоростью грифа (V-04: скорость на паузе для профиля жима). */
+function benchFrame(tMs: number, barVyMps?: number | null): RepAnalysisFrameLike {
+  return { tMs, ...(barVyMps !== undefined ? { barVyMps } : {}) };
+}
+
+describe('cv-rep-analysis: профиль жима (V-04, источник — docs/BIOMECHANICS-TZ-ADDENDUM)', () => {
+  const mkRep = (
+    startMs: number,
+    bottomMs: number,
+    endMs: number,
+    pauseBottomMs: number,
+    mcvMps: number,
+    pcvMps: number,
+  ): RepVbtRepLike => ({ startMs, bottomMs, endMs, pauseBottomMs, mcvMps, pcvMps, romCm: 30 });
+
+  function benchInput(
+    pauseBottomMs: number,
+    vy: number | null | undefined,
+    opts?: { omitVy?: boolean },
+  ): AnalyzeRepsInput {
+    const reps = [mkRep(0, 1600, 2400, pauseBottomMs, 0.5, 0.9), mkRep(3200, 4800, 5600, pauseBottomMs, 0.45, 0.8)];
+    const vyAt = vy === undefined ? 0.01 : vy;
+    const pauseStart0 = 1600 - pauseBottomMs;
+    const pauseStart1 = 4800 - pauseBottomMs;
+    const frames: RepAnalysisFrameLike[] = [
+      benchFrame(0, 0),
+      benchFrame(pauseStart0, opts?.omitVy ? undefined : vyAt),
+      benchFrame((pauseStart0 + 1600) / 2, opts?.omitVy ? undefined : vyAt),
+      benchFrame(1600, opts?.omitVy ? undefined : 0),
+      benchFrame(2400, 0),
+      benchFrame(3200, 0),
+      benchFrame(pauseStart1, opts?.omitVy ? undefined : vyAt),
+      benchFrame((pauseStart1 + 4800) / 2, opts?.omitVy ? undefined : vyAt),
+      benchFrame(4800, opts?.omitVy ? undefined : 0),
+      benchFrame(5600, 0),
+    ];
+    return { vbt: { reps }, frames, profileId: 'barbell_bench_press_flat', planeView: 'SAGITTAL' };
+  }
+
+  it('пауза 600 мс и |v| ≤ 0.02 м/с → оба правила pass, score 100/green', () => {
+    const res = analyzeReps(benchInput(600, 0.015));
+    expect(res.profileId).toBe('barbell_bench_press_flat');
+    expect(res.titleEn).toBe('Bench press (paused)');
+    expect(res.illustrativeThresholds).toBe(false);
+    expect(res.noteEn).toContain('min_bench_pause_ms 500');
+    for (const r of res.reps) {
+      expect(r.checks).toHaveLength(2);
+      expect(r.timings.pauseMs).toBe(600);
+      expect(r.timings.pauseVelocityMps).toBe(0.015);
+      const byId = Object.fromEntries(r.checks.map((c) => [c.ruleId, c]));
+      expect(byId.pauseMs.status).toBe('pass');
+      expect(byId.pauseVelocityMps.status).toBe('pass');
+      expect(byId.pauseMs.targetTextEn).toBe('≥ 0.5 s');
+      expect(byId.pauseVelocityMps.targetTextEn).toBe('≤ 0.02 m/s');
+      expect(r.score).toBe(100);
+      expect(r.status).toBe('green');
+    }
+    expect(res.averageScore).toBe(100);
+    expect(res.overallStatus).toBe('green');
+    expect(res.mainError).toBeNull();
+  });
+
+  it('пауза 300 мс < 500 мс → fail pauseMs с cue; 0.05 м/с > 0.02 м/с → fail pauseVelocityMps с cue', () => {
+    const short = analyzeReps(benchInput(300, 0.005));
+    expect(short.reps[0].timings.pauseMs).toBe(300);
+    expect(short.reps[0].timings.pauseVelocityMps).toBe(0.005);
+    const shortCheck = Object.fromEntries(short.reps[0].checks.map((c) => [c.ruleId, c]));
+    expect(shortCheck.pauseMs.status).toBe('fail');
+    expect(shortCheck.pauseVelocityMps.status).toBe('pass');
+    expect(short.reps[0].score).toBe(50);
+    expect(short.reps[0].status).toBe('yellow');
+    expect(short.reps[0].cueEn).toBe('Hold the chest pause ≥ 0.5 s: 0.3 s pause, aim for ≥ 0.5 s');
+    expect(short.reps[0].cueRu).toBe('Держите паузу ≥ 0,5 с: 0,3 с пауза, цель — ≥ 0,5 с');
+    expect(short.mainError?.ruleId).toBe('pauseMs');
+
+    const fast = analyzeReps(benchInput(600, 0.05));
+    const fastCheck = Object.fromEntries(fast.reps[0].checks.map((c) => [c.ruleId, c]));
+    expect(fast.reps[0].timings.pauseVelocityMps).toBe(0.05);
+    expect(fastCheck.pauseMs.status).toBe('pass');
+    expect(fastCheck.pauseVelocityMps.status).toBe('fail');
+    expect(fast.reps[0].score).toBe(50);
+    expect(fast.reps[0].cueEn).toBe('Stop the bar on the chest: bar speed 0.05 m/s, aim for ≤ 0.02 m/s');
+    expect(fast.reps[0].cueRu).toBe('Остановите гриф на груди: скорость грифа 0,05 м/с, цель — ≤ 0,02 м/с');
+    expect(fast.mainError?.ruleId).toBe('pauseVelocityMps');
+  });
+
+  it('нет кадров с barVyMps → pauseVelocityMps = null (na, не штрафует), пауза проверяется отдельно', () => {
+    const res = analyzeReps(benchInput(600, undefined, { omitVy: true }));
+    for (const r of res.reps) {
+      expect(r.timings.pauseMs).toBe(600);
+      expect(r.timings.pauseVelocityMps).toBeNull();
+      const byId = Object.fromEntries(r.checks.map((c) => [c.ruleId, c]));
+      expect(byId.pauseMs.status).toBe('pass');
+      expect(byId.pauseVelocityMps.status).toBe('na');
+      expect(byId.pauseVelocityMps.actualTextEn).toBe('no data');
+      expect(r.score).toBe(100);
+    }
+    expect(res.averageScore).toBe(100);
+  });
+
+  it('детерминизм и неизменность входа для профиля жима', () => {
+    const input = benchInput(600, 0.01);
+    const snapshot = JSON.stringify(input);
+    const a = analyzeReps(input);
+    const b = analyzeReps(input);
+    expect(a).toEqual(b);
+    expect(JSON.stringify(input)).toBe(snapshot);
   });
 });

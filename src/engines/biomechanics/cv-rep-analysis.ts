@@ -38,6 +38,13 @@ export interface RepTimings {
   pullMs: number;
   squeezeMs: number;
   loweringMs: number;
+  /** V-04: длительность паузы внизу (под-окно `stretch`, мс) — для правила жима «пауза ≥ 500 мс». */
+  pauseMs: number;
+  /**
+   * V-04: максимальная по модулю вертикальная скорость грифа (|barVyMps|, м/с) на паузе внизу;
+   * `null` — нет кадров с `barVyMps` (правило `na`, не штрафует).
+   */
+  pauseVelocityMps: number | null;
   avgSpeedUpMps: number;
   peakSpeedMps: number;
   peakSpeedVsRep1Pct: number | null;
@@ -68,6 +75,12 @@ export interface RepAnalysis {
   endMs: number;
   /** Фазы в хронологическом порядке: lower → stretch → pull → squeeze (stretch — пауза внизу внутри lower). */
   phases: RepPhaseSpan[];
+  /**
+   * V-04: компактный темп `lower-stretch-pull-squeeze` в секундах с одним знаком (напр. `1.6-0.3-0.8-0.4`),
+   * где lower — эксцентрика, stretch — пауза внизу, pull — концентрика, squeeze — удержание вверху
+   * (у последнего повтора 0.0 — граница следующего повтора неизвестна).
+   */
+  tempoLabel: string;
   timings: RepTimings;
   checks: RepCheckResult[];
   score: number | null;
@@ -94,10 +107,14 @@ export interface RepAnchorPoint {
 
 export interface RepFatigueDriftPoint {
   repIndex: number;
-  /** Потеря пиковой скорости относительно 1-го повтора, % (>= 0). */
+  /** V-04: Velocity Loss по пиковой скорости относительно 1-го повтора, % (>= 0); алиас `vlByPeakPct`. */
   velocityLossPct: number;
-  /** Потеря средней концентрической скорости (MCV) относительно 1-го повтора, % (>= 0). */
+  /** V-04: Velocity Loss по средней концентрической скорости (MCV) относительно 1-го повтора, % (>= 0); алиас `vlByMcvPct`. */
   avgVelocityLossPct: number;
+  /** V-04: Velocity Loss по MCV (primary, каноническое VBT-определение), % (>= 0) — равно `avgVelocityLossPct`. */
+  vlByMcvPct: number;
+  /** V-04: Velocity Loss по пиковой скорости (отдельно от primary), % (>= 0) — равно `velocityLossPct`. */
+  vlByPeakPct: number;
   /** Изменение глубины/амплитуды (romCm) относительно 1-го повтора, см (отрицательное = укорочение). */
   depthDriftCm: number;
   /** Изменение макс. наклона корпуса относительно 1-го повтора, ° (+ = сильнее раскачка/наклон). */
@@ -112,6 +129,10 @@ export interface RepFatigueSummary {
   repCount: number;
   maxVelocityLossPct: number;
   maxAvgVelocityLossPct: number;
+  /** V-04: primary Velocity Loss по MCV (первый → последний повтор), % (>= 0). */
+  vlByMcvPct: number;
+  /** V-04: Velocity Loss по пиковой скорости (первый → последний повтор), % (>= 0). */
+  vlByPeakPct: number;
   /** Наибольшее укорочение амплитуды/глубины (<= 0), см. */
   maxDepthDropCm: number;
   maxTorsoLeanDriftDeg: number | null;
@@ -156,7 +177,9 @@ export type RepMetric =
   | 'hipsDisplacementCm'
   | 'pullTimeMs'
   | 'squeezeMs'
-  | 'loweringMs';
+  | 'loweringMs'
+  | 'pauseMs'
+  | 'pauseVelocityMps';
 
 export type RepRuleOp = '>=' | '<=' | 'between';
 
@@ -241,7 +264,7 @@ const ILLUSTRATIVE_NOTE_EN =
 const PROFILE_NOTE_RU = 'Правила и пороги взяты из локального профиля упражнения.';
 const PROFILE_NOTE_EN = 'Rules and thresholds come from the local exercise profile.';
 
-type MetricKind = 'deg' | 'cm' | 'ms';
+type MetricKind = 'deg' | 'cm' | 'ms' | 'mps';
 
 const METRIC_KIND: Record<RepMetric, MetricKind> = {
   elbowBottomDeg: 'deg',
@@ -252,6 +275,8 @@ const METRIC_KIND: Record<RepMetric, MetricKind> = {
   pullTimeMs: 'ms',
   squeezeMs: 'ms',
   loweringMs: 'ms',
+  pauseMs: 'ms',
+  pauseVelocityMps: 'mps',
 };
 
 /** Минимальный структурный вход VBT (совместим с `VbtSummary`, без импорта vbt.ts). */
@@ -265,6 +290,7 @@ export interface RepVbtRepLike {
   concentricMs?: number;
   mcvMps?: number;
   pcvMps?: number;
+  mpvMps?: number;
   romCm?: number;
 }
 
@@ -280,6 +306,8 @@ export interface RepAnalysisFrameLike {
   hipXCm?: number | null;
   hipYCm?: number | null;
   barXCm?: number | null;
+  /** V-04: вертикальная скорость грифа на кадре (м/с, `CvTelemetryFrame.barVyMps`) — скорость на паузе. */
+  barVyMps?: number | null;
 }
 
 export interface IdentifyVideoInput {
@@ -354,6 +382,7 @@ function isRepMetric(metric: string): metric is RepMetric {
 function metricUnitSuffix(kind: MetricKind, locale: 'ru' | 'en'): string {
   if (kind === 'deg') return '°';
   if (kind === 'cm') return locale === 'ru' ? ' см' : ' cm';
+  if (kind === 'mps') return locale === 'ru' ? ' м/с' : ' m/s';
   return locale === 'ru' ? ' с' : ' s';
 }
 
@@ -362,7 +391,9 @@ function metricScaled(metric: RepMetric, v: number): number {
 }
 
 function metricDigits(metric: RepMetric): number {
-  return METRIC_KIND[metric] === 'ms' ? 2 : 1;
+  if (METRIC_KIND[metric] === 'ms') return 2;
+  if (METRIC_KIND[metric] === 'mps') return 3;
+  return 1;
 }
 
 function formatMetricValue(metric: RepMetric, v: number, locale: 'ru' | 'en'): string {
@@ -512,9 +543,15 @@ function formatCueFact(metric: RepMetric, v: number, locale: 'ru' | 'en'): strin
   if (metric === 'torsoDeviationDeg') return `${ru ? 'корпус' : 'torso'} ${formatMetricValue(metric, v, locale)}`;
   if (metric === 'hipsDisplacementCm') return `${ru ? 'таз' : 'hips'} ${formatMetricValue(metric, v, locale)}`;
   if (metric === 'handleTravelCm') return `${ru ? 'рукоять' : 'handle'} ${formatMetricValue(metric, v, locale)}`;
+  if (metric === 'pauseVelocityMps') {
+    return ru
+      ? `скорость грифа ${formatMetricValue(metric, v, locale)}`
+      : `bar speed ${formatMetricValue(metric, v, locale)}`;
+  }
   const sec = fmtNumber(v / 1000, 2, locale);
   if (metric === 'loweringMs') return `${sec}${ru ? ' с вниз' : ' s down'}`;
   if (metric === 'pullTimeMs') return `${sec}${ru ? ' с вверх' : ' s up'}`;
+  if (metric === 'pauseMs') return ru ? `${sec} с пауза` : `${sec} s pause`;
   if (metric === 'squeezeMs') return ru ? `${sec} с` : `${sec} s hold`;
   return formatMetricValue(metric, v, locale);
 }
@@ -557,6 +594,10 @@ function timingValue(timings: RepTimings, metric: RepMetric): number | null {
       return finiteOrNull(timings.squeezeMs);
     case 'loweringMs':
       return finiteOrNull(timings.loweringMs);
+    case 'pauseMs':
+      return finiteOrNull(timings.pauseMs);
+    case 'pauseVelocityMps':
+      return finiteOrNull(timings.pauseVelocityMps);
     default:
       return null;
   }
@@ -761,6 +802,39 @@ function computeTorsoDeviationDeg(repFrames: ReadonlyArray<RepAnalysisFrameLike>
   return roundTo(maxDev, 1);
 }
 
+/**
+ * V-04: максимальная по модулю вертикальная скорость грифа (|barVyMps|, м/с) на паузе внизу
+ * `[bottomMs − stretchMs, bottomMs]`. Правило профиля жима `max_pause_velocity_mps 0.02`
+ * (docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md, pl_profile) — гриф должен быть неподвижен на паузе.
+ * Нет кадров с `barVyMps` → `null` (правило `na`, не штрафует).
+ */
+function computePauseVelocityMps(
+  frames: ReadonlyArray<RepAnalysisFrameLike>,
+  fromMs: number,
+  toMs: number,
+): number | null {
+  const window = framesInRange(frames, fromMs, toMs);
+  let maxAbs = -Infinity;
+  for (const f of window) {
+    const v = finiteOrNull(f.barVyMps);
+    if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v));
+  }
+  return maxAbs >= 0 ? (roundTo(maxAbs, 3) ?? null) : null;
+}
+
+/**
+ * V-04: строка темпа повтора из 4 фаз — `lower-stretch-pull-squeeze` в секундах с одним знаком
+ * (`1.6-0.3-0.8-0.4`). Детерминированно, без локали; отсутствующая фаза = `0.0`.
+ */
+export function formatRepTempoLabel(phases: ReadonlyArray<Pick<RepPhaseSpan, 'phase' | 'durationMs'>>): string {
+  const sec = (phase: RepPhaseName): string => {
+    const span = phases.find((p) => p.phase === phase);
+    const ms = span && Number.isFinite(span.durationMs) ? Math.max(0, span.durationMs) : 0;
+    return (ms / 1000).toFixed(1);
+  };
+  return `${sec('lower')}-${sec('stretch')}-${sec('pull')}-${sec('squeeze')}`;
+}
+
 /** Максимальное евклидово смещение середины таза от старта повтора (см); без координат → null. */
 function computeHipsDisplacementCm(repFrames: ReadonlyArray<RepAnalysisFrameLike>): number | null {
   const pts: Array<{ x: number; y: number }> = [];
@@ -867,10 +941,13 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
         ? roundTo((pcvSafe / firstPcvSafe) * 100, 1)
         : null;
 
+    const pauseMs = Math.round(stretchMs);
     const timings: RepTimings = {
       pullMs,
       squeezeMs,
       loweringMs,
+      pauseMs,
+      pauseVelocityMps: computePauseVelocityMps(frames, bottomMs - stretchMs, bottomMs),
       avgSpeedUpMps: roundNonNegative(mcv, 2),
       peakSpeedMps: roundNonNegative(pcv, 2),
       peakSpeedVsRep1Pct: peakVsFirst,
@@ -880,6 +957,7 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
       torsoDeviationDeg: computeTorsoDeviationDeg(repFrames),
       hipsDisplacementCm: computeHipsDisplacementCm(repFrames),
     };
+    const tempoLabel = formatRepTempoLabel(phases);
 
     const evaluation = evaluateRepChecks(profile, timings, { squeezeMeasurable: nextStartRaw != null });
     const score = scoreFromChecks(evaluation.checks, rulesById);
@@ -896,6 +974,7 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
       bottomMs,
       endMs,
       phases,
+      tempoLabel,
       timings,
       checks: evaluation.checks,
       score,
@@ -948,6 +1027,8 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
       repIndex: idx,
       velocityLossPct,
       avgVelocityLossPct,
+      vlByMcvPct: avgVelocityLossPct,
+      vlByPeakPct: velocityLossPct,
       depthDriftCm,
       torsoLeanDriftDeg,
       barDriftDeltaCm,
@@ -980,10 +1061,24 @@ export function analyzeReps(input: AnalyzeRepsInput): RepSetAnalysis {
       maxDepthDrop <= -3 ||
       (maxTorsoDrift != null && maxTorsoDrift >= 5) ||
       (maxBarDriftDelta != null && maxBarDriftDelta >= 3));
+  // V-04: set-level Velocity Loss первого→последнего повтора раздельно по MCV (primary) и по пику.
+  const lastRepMetrics = repMetricsForFatigue[repMetricsForFatigue.length - 1];
+  const baseMcv = baseFatigue?.avgMps ?? 0;
+  const basePeak = baseFatigue?.peakMps ?? 0;
+  const vlByMcvPct =
+    reps.length > 1 && baseMcv > 0 && lastRepMetrics && lastRepMetrics.avgMps > 0
+      ? (roundTo(Math.max(0, ((baseMcv - lastRepMetrics.avgMps) / baseMcv) * 100), 1) ?? 0)
+      : 0;
+  const vlByPeakPct =
+    reps.length > 1 && basePeak > 0 && lastRepMetrics && lastRepMetrics.peakMps > 0
+      ? (roundTo(Math.max(0, ((basePeak - lastRepMetrics.peakMps) / basePeak) * 100), 1) ?? 0)
+      : 0;
   const fatigueSummary: RepFatigueSummary = {
     repCount: reps.length,
     maxVelocityLossPct: roundNonNegative(maxVelLoss, 1),
     maxAvgVelocityLossPct: roundNonNegative(maxAvgVelLoss, 1),
+    vlByMcvPct,
+    vlByPeakPct,
     maxDepthDropCm: roundTo(maxDepthDrop, 1) ?? 0,
     maxTorsoLeanDriftDeg: maxTorsoDrift,
     maxBarDriftDeltaCm: maxBarDriftDelta,

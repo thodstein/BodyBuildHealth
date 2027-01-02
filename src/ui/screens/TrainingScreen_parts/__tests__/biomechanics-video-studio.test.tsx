@@ -714,6 +714,51 @@ describe('BiomechanicsVideoPanel — «Моё видео · Биомеханич
       videoCaptureMock.sample = null;
     }
   });
+
+  it('V-01: карточка качества трекинга (detection/occluded/confidence/gaps/spread) и предупреждение при detectionRate < 0.7', async () => {
+    const first = render(<BiomechanicsVideoPanel {...buildProps()} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+    const card = screen.getByTestId('biomech-track-quality');
+    expect(card.textContent).toContain('Качество трекинга');
+    expect(card.textContent).toContain('100%');
+    expect(card.textContent).toContain('0.95');
+    expect(card.textContent).toContain('—'); // spreadPct null (калибровка по росту)
+    expect(screen.queryByTestId('biomech-track-quality-low')).toBeNull();
+    first.unmount();
+
+    // Низкая детекция: только 2 из 6 кадров с barPx → 33 % < 70 %.
+    try {
+      videoCaptureMock.sample = vi.fn(async () => ({
+        frames: [
+          { tMs: 0, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+          { tMs: 100, width: 640, height: 480 },
+          { tMs: 200, width: 640, height: 480, barPx: { x: 320, y: 230, confidence: 0.9 } },
+          { tMs: 300, width: 640, height: 480 },
+          { tMs: 400, width: 640, height: 480 },
+          { tMs: 500, width: 640, height: 480 },
+        ],
+        width: 640,
+        height: 480,
+        sampled: 6,
+        total: 6,
+      }));
+      render(<BiomechanicsVideoPanel {...buildProps()} />);
+      attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'low-detection.mp4');
+      fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const lowCard = screen.getByTestId('biomech-track-quality');
+      expect(lowCard.textContent).toContain('33%');
+      const lowWarn = screen.getByTestId('biomech-track-quality-low');
+      expect(lowWarn.textContent).toContain('Качество трекинга низкое');
+      const warns = Array.from(document.querySelectorAll('.bv-warn')).map((el) => el.textContent ?? '');
+      expect(warns.join(' | ')).toContain('Качество трекинга низкое: обнаружено 33% кадров (< 70%)');
+    } finally {
+      videoCaptureMock.sample = null;
+    }
+  });
 });
 
 describe('BiomechanicsVideoOverlay — чистый чёткий оверлей (скелет/углы/подложка)', () => {

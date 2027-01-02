@@ -17,12 +17,13 @@ import {
 } from './anthropometry';
 import {
   lucasKanadeTrackPoint,
-  scaleFromDisc,
+  scaleFromDiscSamples,
   scaleFromHeight,
   scaleFromSegment,
   toGrayscale,
   trackBarHybrid,
   type BarSeed,
+  type DiscCalibrationSamples,
   type HybridBarFrame,
   type ScaleCalibration,
 } from './cv-bar-tracker';
@@ -61,7 +62,15 @@ import type {
   SegmentDynamicState,
   Vec2,
 } from './types';
-import { analyzeVbt, estimateOneRmFromVelocity, type LvpPoint, type VbtRep, type VbtSummary } from './vbt';
+import {
+  analyzeVbt,
+  estimateOneRmFromVelocity,
+  minVelocityThresholdFor,
+  type LvpPoint,
+  type TrackQuality,
+  type VbtRep,
+  type VbtSummary,
+} from './vbt';
 import { analyzeReps, identifyVideoContext, type RepSetAnalysis, type VideoIdentification } from './cv-rep-analysis';
 
 export interface CvFrameInput {
@@ -95,7 +104,17 @@ export interface CvAnalysisOptions {
   plane?: 'SAGITTAL' | 'FRONTAL' | 'DIAGONAL' | 'SIDE_FRONT';
   side?: ScreenSide;
   calibration?:
-    | { mode: 'disc'; discDiameterPx: number; discDiameterMm?: number }
+    | {
+        mode: 'disc';
+        /** Одиночный диаметр диска (обратная совместимость); для массива используйте `discDiametersPx`. */
+        discDiameterPx?: number;
+        /** V-01: диаметры диска по нескольким первым кадрам → медиана/IQR/диапазон (VBT-ТЗ). */
+        discDiametersPx?: number[];
+        discDiameterMm?: number;
+        /** V-01: кросс-чек по рукаву грифа (по умолчанию 50 мм, расхождение ≤20 %). */
+        sleeveDiameterPx?: number;
+        sleeveDiameterMm?: number;
+      }
     | { mode: 'height'; pixelHeight: number }
     | { mode: 'segment'; pixelLength: number; knownCm: number };
   barSeed?: BarSeed;
@@ -240,6 +259,8 @@ export interface CvAnalysisResult {
   identification?: VideoIdentification;
   /** Повторы по 4-фазной модели (stretch/pull/squeeze/lower) + тайминги + чек-лист профиля (аддитивно). */
   repAnalysis?: RepSetAnalysis;
+  /** V-01: quality-gate трекинга грифа и калибровки (детекция/окклюзия/уверенность/разброс/разрывы). */
+  trackQuality: TrackQuality;
 }
 
 export interface CvTelemetryRow {
@@ -363,6 +384,74 @@ export function selectSubjectRoi(candidates: Roi[], prev: Roi | null, frameW: nu
     const cb = Math.abs(b.x + b.w / 2 - centerX) / frameW - b.w / frameW;
     return ca - cb;
   })[0];
+}
+
+// ── Качество трека/калибровки (V-01) ────────────────────────────────────
+
+interface BarTrackPointLike {
+  x: number;
+  y: number;
+  confidence: number;
+  source: string;
+  occluded?: boolean;
+}
+
+/**
+ * V-01: детекцией грифа/диска считаются HOUGH/TAP/LK/TEMPLATE/внешние seed-кадры и ручные правки;
+ * KALMAN/WRIST/MISSING — не детекция. `+MANUAL`-кадр считается детекцией, только если базовый кадр
+ * не был occluded (жёсткий `MANUAL`-оверрайд — всегда детекция).
+ */
+function isBarDetected(p: BarTrackPointLike): boolean {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !(p.confidence > 0)) return false;
+  if (p.source === 'WRIST' || p.source === 'KALMAN' || p.source === 'MISSING') return false;
+  if (p.source === 'MANUAL') return true;
+  return !p.occluded;
+}
+
+/**
+ * Сводка качества трека (V-01): detectionRate 0..1, occludedPct 0..100, meanConfidence 0..1,
+ * sourceMix (доли source, сумма ≈ 1), gapCount — число серий пропусков длиной > 1 кадра.
+ * Детерминирована; возвращает также массив `detected` по кадрам (для лимита пропусков VBT).
+ */
+function summarizeTrackQuality(
+  track: BarTrackPointLike[],
+  calibrationSpreadPct: number | null,
+): { quality: TrackQuality; detected: boolean[] } {
+  const n = track.length;
+  const detected = track.map(isBarDetected);
+  const detectedCount = detected.filter(Boolean).length;
+  const occludedCount = track.filter((p) => p.occluded === true).length;
+  let confSum = 0;
+  const counts = new Map<string, number>();
+  for (const p of track) {
+    confSum += Number.isFinite(p.confidence) && p.confidence > 0 ? p.confidence : 0;
+    counts.set(p.source, (counts.get(p.source) ?? 0) + 1);
+  }
+  const sourceMix: Record<string, number> = {};
+  for (const [src, cnt] of counts) {
+    sourceMix[src] = Math.round((cnt / Math.max(1, n)) * 1000) / 1000;
+  }
+  let gapCount = 0;
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    if (!detected[i]) run++;
+    else {
+      if (run > 1) gapCount++;
+      run = 0;
+    }
+  }
+  if (run > 1) gapCount++;
+  return {
+    quality: {
+      detectionRate: n ? Math.round((detectedCount / n) * 1000) / 1000 : 0,
+      occludedPct: n ? Math.round((occludedCount / n) * 1000) / 10 : 0,
+      meanConfidence: n ? Math.round((confSum / n) * 100) / 100 : 0,
+      spreadPct: calibrationSpreadPct,
+      sourceMix,
+      gapCount,
+    },
+    detected,
+  };
 }
 
 // ── Матрица валидности ракурсов ─────────────────────────────────────────
@@ -946,18 +1035,48 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
   }
   if (!subjectLocked) warnings.push('Целевой атлет потерян (Subject Lock): кадры без ROI исключены из метрик');
 
-  // 7. Калибровка px→см.
+  // 7. Калибровка px→см (V-01: диск по массиву диаметров → медиана/IQR/диапазон/кросс-чек).
   let calibration: ScaleCalibration;
+  let calibrationSpreadPct: number | null = null;
+  const calibrationWarnings: string[] = [];
+  let calibrationApproxFallback = false;
   if (opts.calibration) {
     if (opts.calibration.mode === 'disc') {
-      calibration = scaleFromDisc(opts.calibration.discDiameterPx, opts.calibration.discDiameterMm ?? 450);
+      const multiProvided =
+        Array.isArray(opts.calibration.discDiametersPx) && opts.calibration.discDiametersPx.length > 0;
+      const diameters =
+        multiProvided && opts.calibration.discDiametersPx
+          ? opts.calibration.discDiametersPx
+          : opts.calibration.discDiameterPx != null
+            ? [opts.calibration.discDiameterPx]
+            : [];
+      const ds = scaleFromDiscSamples(diameters, {
+        discDiameterMm: opts.calibration.discDiameterMm ?? 450,
+        sleeveDiameterPx: opts.calibration.sleeveDiameterPx,
+        sleeveDiameterMm: opts.calibration.sleeveDiameterMm,
+      });
+      calibration =
+        ds.cmPerPx > 0
+          ? { cmPerPx: ds.cmPerPx, source: ds.source, note: ds.note }
+          : { cmPerPx: 0, source: 'UNKNOWN', note: ds.note };
+      calibrationSpreadPct = multiProvided && ds.samples > 0 ? Math.round(ds.spreadPct * 10) / 10 : null;
+      if (ds.warning) calibrationWarnings.push(ds.warning);
     } else if (opts.calibration.mode === 'height') {
       calibration = scaleFromHeight(a.heightCm, opts.calibration.pixelHeight);
     } else {
       calibration = scaleFromSegment(opts.calibration.pixelLength, opts.calibration.knownCm);
     }
   } else if (opts.barSeed?.discDiameterMm && opts.barSeed.radius) {
-    calibration = scaleFromDisc(opts.barSeed.radius * 2, opts.barSeed.discDiameterMm);
+    const ds = scaleFromDiscSamples([opts.barSeed.radius * 2], {
+      discDiameterMm: opts.barSeed.discDiameterMm,
+      sleeveDiameterPx: opts.barSeed.sleeveDiameterPx,
+      sleeveDiameterMm: opts.barSeed.sleeveDiameterMm,
+    });
+    calibration =
+      ds.cmPerPx > 0
+        ? { cmPerPx: ds.cmPerPx, source: ds.source, note: ds.note }
+        : { cmPerPx: 0, source: 'UNKNOWN', note: ds.note };
+    if (ds.warning) calibrationWarnings.push(ds.warning);
   } else {
     // Приоритет 2: рост пользователя / высота силуэта в пикселях (по позе).
     let pixelHeight = 0;
@@ -982,13 +1101,14 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       source: 'HEIGHT',
       note: 'Масштаб оценён по высоте кадра и росту (нет разметки)',
     };
-    warnings.push('Калибровка приближённая: нет диска/измеренной высоты силуэта в кадре');
+    calibrationApproxFallback = true;
   }
-  const cmPerPx = calibration.cmPerPx;
 
   // 8. Трек грифа: внешний barPx / гибридный трекер / fallback запястий.
   let barPxTrack: Array<{ tMs: number; x: number; y: number; confidence: number; source: string; occluded?: boolean }> =
     [];
+  let hybridCalibration: ScaleCalibration | undefined;
+  let hybridCalibrationSamples: DiscCalibrationSamples | undefined;
   const hasBarPx = patchedFrames.some((f) => f.barPx);
   if (hasBarPx) {
     barPxTrack = patchedFrames.map((f, i) => {
@@ -1022,6 +1142,8 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       landmarks: f.landmarks,
     }));
     const tr = trackBarHybrid(hf, opts.barSeed ?? { mode: 'auto' });
+    hybridCalibration = tr.calibration;
+    hybridCalibrationSamples = tr.calibrationSamples;
     barPxTrack = tr.points.map((p) => ({
       tMs: p.tMs,
       x: p.x,
@@ -1073,6 +1195,30 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     return p;
   });
 
+  // V-01: при отсутствии явной калибровки гибридный трекер мог откалибровать диск по массиву
+  // первых кадров (медиана/IQR) — приоритет 1 «диск» выше роста; приближённый fallback снимается.
+  if (!opts.calibration && hybridCalibration && hybridCalibrationSamples && hybridCalibration.cmPerPx > 0) {
+    calibration = hybridCalibration;
+    calibrationSpreadPct =
+      hybridCalibrationSamples.samples > 0 ? Math.round(hybridCalibrationSamples.spreadPct * 10) / 10 : null;
+    if (hybridCalibrationSamples.warning) calibrationWarnings.push(hybridCalibrationSamples.warning);
+    calibrationApproxFallback = false;
+  }
+  if (calibrationApproxFallback) {
+    warnings.push('Калибровка приближённая: нет диска/измеренной высоты силуэта в кадре');
+  }
+  for (const w of calibrationWarnings) warnings.push(w);
+  const cmPerPx = calibration.cmPerPx;
+
+  // V-01: quality-gate трека/калибровки до VBT (detectionRate, occludedPct, meanConfidence, sourceMix, gapCount).
+  const trackQ = summarizeTrackQuality(barPxTrack, calibrationSpreadPct);
+  const trackQuality = trackQ.quality;
+  if (trackQuality.detectionRate < 0.7) {
+    warnings.push(
+      `Качество трекинга низкое: обнаружено ${Math.round(trackQuality.detectionRate * 100)}% кадров (< 70%) — метрики могут быть ненадёжны`,
+    );
+  }
+
   // 9. Пол и середина стопы в пикселях / см.
   let floorYPx = opts.floorLineYPx ?? 0;
   let originXPx = width / 2;
@@ -1109,11 +1255,22 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     confidence: p.confidence,
     source: p.source,
   }));
-  // 10. VBT по PTS.
+  // 10. VBT по PTS (V-01: `detected` по кадрам → повторы с пропуском >5 кадров подряд помечаются unanalyzed).
   const vbt = analyzeVbt(
-    barCm.map((b) => ({ tMs: b.tMs, xCm: b.xCm, yCm: b.yCm })),
-    { loadKg: opts.loadKg, bodyWeightKg: a.bodyWeightKg, exerciseSlug: exercise.slug, lvpPoints: opts.lvpPoints },
+    barCm.map((b, i) => ({ tMs: b.tMs, xCm: b.xCm, yCm: b.yCm, detected: trackQ.detected[i] })),
+    {
+      loadKg: opts.loadKg,
+      bodyWeightKg: a.bodyWeightKg,
+      exerciseSlug: exercise.slug,
+      lvpPoints: opts.lvpPoints,
+      trackQuality,
+    },
   );
+  if (vbt.unanalyzedRepCount && vbt.unanalyzedRepCount > 0) {
+    warnings.push(
+      `Пропуски трека > 5 кадров подряд: ${vbt.unanalyzedRepCount} повтор(ов) помечены unanalyzed и исключены из VBT-метрик`,
+    );
+  }
 
   // 11. Покадровая кинематика, динамика, активация.
   const telemetry: CvTelemetryFrame[] = [];
@@ -1801,8 +1958,12 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
   const estimates = estimateOneRmFromVelocity(
     opts.loadKg,
     vbt.meanConcentricVelocityMps || 0.5,
-    0.25,
-    opts.lvpPoints?.length ? { points: opts.lvpPoints, bodyWeightKg: a.bodyWeightKg } : undefined,
+    minVelocityThresholdFor(exercise.slug),
+    {
+      points: opts.lvpPoints?.length ? opts.lvpPoints : undefined,
+      bodyWeightKg: a.bodyWeightKg,
+      slug: exercise.slug,
+    },
   );
   const meanFps = medianDt > 0 ? 1000 / medianDt : 0;
 
@@ -1872,6 +2033,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     fullBodyMetrics: summarizeCvFullBodyMetrics(telemetry.map((fr) => fr.fullBodyMetrics)),
     identification,
     repAnalysis,
+    trackQuality,
   };
 }
 

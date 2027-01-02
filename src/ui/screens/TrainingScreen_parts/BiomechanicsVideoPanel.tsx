@@ -2816,6 +2816,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       barXLoopCm: result.vbt.barDriftMaxCm,
       barXDriftCm: result.vbt.barDriftMaxCm,
       ...(barPoints.length >= 2 ? { barPoints } : {}),
+      cvAnalysis: result,
       note: `${L('CV-студия', 'CV Studio')} (${exerciseDisplayName(locale, exercise)}): ${Math.round(result.score.total)}/100 ${result.score.grade}`,
     });
     setHubStatusMsg(
@@ -4485,6 +4486,37 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   </div>
 
                   {fullBodySummary && <FullBodyMetricsCard summary={fullBodySummary} />}
+
+                  {result.trackQuality && (
+                    <div className="bv-card" data-testid="biomech-track-quality">
+                      <div className="bv-card-title">{L('Качество трекинга', 'Tracking quality')}</div>
+                      <div className="bv-metrics-grid">
+                        <Metric
+                          label={L('Обнаружение', 'Detection')}
+                          value={`${Math.round(result.trackQuality.detectionRate * 100)}%`}
+                        />
+                        <Metric label={L('Окклюзия', 'Occluded')} value={`${result.trackQuality.occludedPct}%`} />
+                        <Metric
+                          label={L('Ср. уверенность', 'Mean confidence')}
+                          value={result.trackQuality.meanConfidence.toFixed(2)}
+                        />
+                        <Metric label={L('Разрывы', 'Gaps')} value={String(result.trackQuality.gapCount)} />
+                        <Metric
+                          label={L('Разброс калибровки', 'Calibration spread')}
+                          value={result.trackQuality.spreadPct == null ? '—' : `${result.trackQuality.spreadPct}%`}
+                        />
+                      </div>
+                      {result.trackQuality.detectionRate < 0.7 && (
+                        <div className="bv-warn bv-mt" data-testid="biomech-track-quality-low">
+                          ⚠{' '}
+                          {L(
+                            'Качество трекинга низкое (< 70 %) — метрики могут быть ненадёжны',
+                            'Low tracking quality (< 70%) — metrics may be unreliable',
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {result.warnings.length > 0 && (
                     <div className="bv-warn-list">

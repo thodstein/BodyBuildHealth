@@ -350,15 +350,180 @@ export interface ScaleCalibration {
   note: string;
 }
 
+function discSourceFor(discDiameterMm: number): ScaleCalibration['source'] {
+  return discDiameterMm === 450 ? 'DISC_450' : discDiameterMm === 400 ? 'DISC_400' : 'DISC_350';
+}
+
 /** Приоритет 1: диаметр диска (450/400/350 мм). */
 export function scaleFromDisc(diameterPx: number, discDiameterMm = 450): ScaleCalibration {
   if (!(diameterPx > 0)) return { cmPerPx: 0, source: 'UNKNOWN', note: 'Диаметр диска не измерен' };
   const cm = discDiameterMm / 10;
-  const source = discDiameterMm === 450 ? 'DISC_450' : discDiameterMm === 400 ? 'DISC_400' : 'DISC_350';
+  const source = discSourceFor(discDiameterMm);
   return {
     cmPerPx: cm / diameterPx,
     source,
     note: `Диск ${discDiameterMm} мм = ${cm.toFixed(1)} см / ${diameterPx.toFixed(1)} px`,
+  };
+}
+
+/**
+ * V-01: quality-gate калибровки по массиву диаметров диска (медиана по нескольким кадрам).
+ * Ориентиры (эвристики авторов из VBT-ТЗ / research-снимка 30.12.2026, НЕ физиология):
+ *  - медиана по ~30 первым кадрам, минимум 5 сэмплов;
+ *  - IQR-разброс масштаба (IQR / медиана) ≤ 12 %;
+ *  - физический диапазон 0.5–3.0 мм/px;
+ *  - опциональный кросс-чек по 50-мм рукаву грифа: расхождение ≤ 20 %.
+ */
+export interface DiscCalibrationSamplesOptions {
+  /** Диаметр диска, мм (по умолчанию 450). */
+  discDiameterMm?: number;
+  /** Диаметр 50-мм рукава (грифа) в px на том же кадре — опциональный кросс-чек. */
+  sleeveDiameterPx?: number;
+  /** Диаметр рукава, мм (по умолчанию 50). */
+  sleeveDiameterMm?: number;
+  minMmPerPx?: number;
+  maxMmPerPx?: number;
+  minSamples?: number;
+  maxSpreadPct?: number;
+  maxCrossCheckPct?: number;
+}
+
+export interface DiscSleeveCrossCheck {
+  sleeveDiameterPx: number;
+  sleeveDiameterMm: number;
+  /** Масштаб, посчитанный по рукаву, мм/px. */
+  mmPerPx: number;
+  /** |рукав − диск| / диск × 100, %. */
+  diffPct: number;
+  passed: boolean;
+}
+
+export interface DiscCalibrationSamples {
+  cmPerPx: number;
+  /** Медиана по индивидуальным масштабам discMm / diameterPx, мм/px. */
+  mmPerPx: number;
+  /** IQR масштаба (Q75 − Q25), мм/px. */
+  spreadMmPerPx: number;
+  /** Относительный IQR-разброс: spreadMmPerPx / mmPerPx × 100, %. */
+  spreadPct: number;
+  /** IQR входных диаметров (Q75 − Q25), px. */
+  iqr: number;
+  samples: number;
+  medianDiameterPx: number;
+  minMmPerPx: number;
+  maxMmPerPx: number;
+  source: ScaleCalibration['source'];
+  note: string;
+  crossCheck?: DiscSleeveCrossCheck;
+  /** RU-предупреждения (мало сэмплов / разброс > 12 % / диапазон / кросс-чек) через «; ». */
+  warning?: string;
+}
+
+function quantileSorted(sorted: number[], p: number): number {
+  if (!sorted.length) return 0;
+  if (sorted.length === 1) return sorted[0];
+  const pos = (sorted.length - 1) * p;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  const frac = pos - lo;
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * frac;
+}
+
+/**
+ * Калибровка по массиву измеренных диаметров диска (px): медиана, IQR-разброс,
+ * диапазон мм/px, n сэмплов и опциональный кросс-чек по рукаву. Детерминирована;
+ * вход не мутируется. Ориентиры — эвристики авторов VBT-ТЗ (не физиология).
+ */
+export function scaleFromDiscSamples(
+  diametersPx: number[],
+  opts: DiscCalibrationSamplesOptions = {},
+): DiscCalibrationSamples {
+  const discMm = opts.discDiameterMm ?? 450;
+  const source = discSourceFor(discMm);
+  const valid = diametersPx.filter((v) => Number.isFinite(v) && v > 0);
+  const samples = valid.length;
+  if (!samples) {
+    return {
+      cmPerPx: 0,
+      mmPerPx: 0,
+      spreadMmPerPx: 0,
+      spreadPct: 0,
+      iqr: 0,
+      samples: 0,
+      medianDiameterPx: 0,
+      minMmPerPx: 0,
+      maxMmPerPx: 0,
+      source: 'UNKNOWN',
+      note: 'Диаметр диска не измерен',
+      warning: 'Калибровка по диску: нет валидных сэмплов диаметра (ориентир VBT-ТЗ, не физиология)',
+    };
+  }
+  const sortedD = [...valid].sort((a, b) => a - b);
+  const medianDiameterPx = quantileSorted(sortedD, 0.5);
+  const iqr = quantileSorted(sortedD, 0.75) - quantileSorted(sortedD, 0.25);
+  const scales = valid.map((d) => discMm / d).sort((a, b) => a - b);
+  const mmPerPx = quantileSorted(scales, 0.5);
+  const spreadMmPerPx = quantileSorted(scales, 0.75) - quantileSorted(scales, 0.25);
+  const spreadPct = mmPerPx > 0 ? Math.round((spreadMmPerPx / mmPerPx) * 100 * 100) / 100 : 0;
+  const cmPerPx = mmPerPx / 10;
+  const minMmPerPx = scales[0];
+  const maxMmPerPx = scales[scales.length - 1];
+  const minAllowed = opts.minMmPerPx ?? 0.5;
+  const maxAllowed = opts.maxMmPerPx ?? 3.0;
+  const minSamples = opts.minSamples ?? 5;
+  const maxSpreadPct = opts.maxSpreadPct ?? 12;
+  const maxCrossCheckPct = opts.maxCrossCheckPct ?? 20;
+
+  let crossCheck: DiscSleeveCrossCheck | undefined;
+  if (opts.sleeveDiameterPx != null && Number.isFinite(opts.sleeveDiameterPx) && opts.sleeveDiameterPx > 0) {
+    const sleeveMm = opts.sleeveDiameterMm ?? 50;
+    const sleeveScale = sleeveMm / opts.sleeveDiameterPx;
+    const diffPct = mmPerPx > 0 ? (Math.abs(sleeveScale - mmPerPx) / mmPerPx) * 100 : 0;
+    crossCheck = {
+      sleeveDiameterPx: opts.sleeveDiameterPx,
+      sleeveDiameterMm: sleeveMm,
+      mmPerPx: sleeveScale,
+      diffPct: Math.round(diffPct * 100) / 100,
+      passed: diffPct <= maxCrossCheckPct,
+    };
+  }
+
+  const issues: string[] = [];
+  if (samples < minSamples) {
+    issues.push(
+      `Калибровка по диску: мало сэмплов (${samples} < ${minSamples}) — медиана неустойчива (ориентир VBT-ТЗ, не физиология)`,
+    );
+  }
+  if (spreadPct > maxSpreadPct) {
+    issues.push(
+      `Калибровка по диску: разброс масштаба ${spreadPct.toFixed(1)}% > ${maxSpreadPct}% (IQR/медиана) — проверьте кадры/детекцию диска (ориентир VBT-ТЗ, не физиология)`,
+    );
+  }
+  if (mmPerPx < minAllowed || mmPerPx > maxAllowed) {
+    issues.push(
+      `Калибровка по диску: ${mmPerPx.toFixed(2)} мм/px вне ориентира ${minAllowed}–${maxAllowed} мм/px (ориентир VBT-ТЗ, не физиология)`,
+    );
+  }
+  if (crossCheck && !crossCheck.passed) {
+    issues.push(
+      `Калибровка по диску: кросс-чек по ${crossCheck.sleeveDiameterMm}-мм рукаву расходится на ${crossCheck.diffPct.toFixed(1)}% (> ${maxCrossCheckPct}%) (ориентир VBT-ТЗ, не физиология)`,
+    );
+  }
+  const cm = discMm / 10;
+  return {
+    cmPerPx,
+    mmPerPx,
+    spreadMmPerPx: Math.round(spreadMmPerPx * 10000) / 10000,
+    spreadPct,
+    iqr: Math.round(iqr * 100) / 100,
+    samples,
+    medianDiameterPx,
+    minMmPerPx: Math.round(minMmPerPx * 10000) / 10000,
+    maxMmPerPx: Math.round(maxMmPerPx * 10000) / 10000,
+    source,
+    note: `Диск ${discMm} мм = ${cm.toFixed(1)} см / ${medianDiameterPx.toFixed(1)} px`,
+    ...(crossCheck ? { crossCheck } : {}),
+    ...(issues.length ? { warning: issues.join('; ') } : {}),
   };
 }
 
@@ -399,6 +564,11 @@ export interface BarSeed {
   radius?: number;
   /** Диаметр диска для калибровки, мм. */
   discDiameterMm?: number;
+  /** Сколько первых кадров усреднять (медиана) при авто-калибровке диска; ориентир VBT-ТЗ ~30. */
+  discCalibFrames?: number;
+  /** Диаметр 50-мм рукава в px для кросс-чека калибровки (опционально, порог ≤20 % — ориентир VBT-ТЗ). */
+  sleeveDiameterPx?: number;
+  sleeveDiameterMm?: number;
 }
 
 export interface BarTrackPoint {
@@ -418,6 +588,8 @@ export interface HybridBarTrackResult {
   seed: { x: number; y: number; radius: number; source: string } | null;
   usedFallbackWrist: boolean;
   calibration?: ScaleCalibration;
+  /** V-01: качество калибровки по массиву диаметров (медиана/IQR/кросс-чек), если она считалась по сэмплам. */
+  calibrationSamples?: DiscCalibrationSamples;
 }
 
 function wristCenter(lm?: PoseLandmark[]): { x: number; y: number; confidence: number } | null {
@@ -445,8 +617,10 @@ export function trackBarHybrid(frames: HybridBarFrame[], seed: BarSeed): HybridB
   if (!frames.length) return { points: [], seed: null, usedFallbackWrist: false };
   const sorted = [...frames].sort((a, b) => a.tMs - b.tMs);
   let calib: ScaleCalibration | undefined;
+  let calibSamples: DiscCalibrationSamples | undefined;
   let seedInfo: HybridBarTrackResult['seed'] = null;
   let usedWrist = false;
+  let firstHoughDiameterPx = 0;
 
   // 1. Инициализация на стартовом кадре.
   const first = sorted[0];
@@ -470,7 +644,32 @@ export function trackBarHybrid(frames: HybridBarFrame[], seed: BarSeed): HybridB
       curY = circles[0].y;
       templateSide = Math.max(11, Math.min(41, Math.round(circles[0].r * 0.8) * 2 + 1));
       seedInfo = { x: curX, y: curY, radius: circles[0].r, source: 'HOUGH' };
-      if (seed.discDiameterMm) calib = scaleFromDisc(circles[0].r * 2, seed.discDiameterMm);
+      firstHoughDiameterPx = circles[0].r * 2;
+    }
+  }
+  // V-01: калибровка диска по нескольким первым кадрам (медиана/IQR), а не по одному кадру.
+  if (seed.discDiameterMm && seed.mode === 'auto') {
+    const maxFrames = Math.max(1, Math.round(seed.discCalibFrames ?? 30));
+    const diameters: number[] = [];
+    if (firstHoughDiameterPx > 0) diameters.push(firstHoughDiameterPx);
+    for (let i = 1; i < sorted.length && diameters.length < maxFrames; i++) {
+      const f = sorted[i];
+      const g =
+        f.gray ??
+        (f.imageData
+          ? toGrayscale(f.imageData as { data: Uint8ClampedArray; width: number; height: number })
+          : undefined);
+      if (!g) continue;
+      const cs = detectHoughCircles(g, f.width, f.height);
+      if (cs.length) diameters.push(cs[0].r * 2);
+    }
+    if (diameters.length) {
+      calibSamples = scaleFromDiscSamples(diameters, {
+        discDiameterMm: seed.discDiameterMm,
+        sleeveDiameterPx: seed.sleeveDiameterPx,
+        sleeveDiameterMm: seed.sleeveDiameterMm,
+      });
+      calib = { cmPerPx: calibSamples.cmPerPx, source: calibSamples.source, note: calibSamples.note };
     }
   }
   if (!seedInfo && seed.mode === 'tap' && seed.x != null && seed.y != null) {
@@ -478,7 +677,14 @@ export function trackBarHybrid(frames: HybridBarFrame[], seed: BarSeed): HybridB
     curY = seed.y < 1.5 ? seed.y * first.height : seed.y;
     const radius = seed.radius ?? Math.min(first.width, first.height) * 0.06;
     seedInfo = { x: curX, y: curY, radius, source: 'TAP' };
-    if (seed.discDiameterMm) calib = scaleFromDisc(radius * 2, seed.discDiameterMm);
+    if (seed.discDiameterMm) {
+      calibSamples = scaleFromDiscSamples([radius * 2], {
+        discDiameterMm: seed.discDiameterMm,
+        sleeveDiameterPx: seed.sleeveDiameterPx,
+        sleeveDiameterMm: seed.sleeveDiameterMm,
+      });
+      calib = { cmPerPx: calibSamples.cmPerPx, source: calibSamples.source, note: calibSamples.note };
+    }
   }
   if (!seedInfo) {
     // Fallback: центр запястий.
@@ -621,7 +827,13 @@ export function trackBarHybrid(frames: HybridBarFrame[], seed: BarSeed): HybridB
     lastT = f.tMs;
   }
 
-  return { points, seed: seedInfo, usedFallbackWrist: usedWrist, calibration: calib };
+  return {
+    points,
+    seed: seedInfo,
+    usedFallbackWrist: usedWrist,
+    calibration: calib,
+    ...(calibSamples ? { calibrationSamples: calibSamples } : {}),
+  };
 }
 
 /** Перевод пиксельного трека в см-координаты относительно низа кадра/пола. */

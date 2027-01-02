@@ -471,3 +471,135 @@ describe('loadStrengthHistoryFromStorage', () => {
     expectAllNumbersFinite(res);
   });
 });
+
+describe('V-02: скоростная e1RM рядом с формульной (strength-history)', () => {
+  it('velocityMps → скоростная e1RM по LOAD_VELOCITY_PROFILE; формульная e1rm не перетирается', () => {
+    const res = buildStrengthHistory(
+      [
+        {
+          date: '2026-08-01',
+          exercises: [
+            {
+              exerciseId: 'bench',
+              exerciseName: 'Жим лёжа',
+              sets: [{ weightKg: 100, reps: 5, velocityMps: 0.5, mpvMps: 0.53, vlByMcvPct: 14.2 }],
+            },
+          ],
+        },
+      ],
+      { today: '2026-08-02' },
+    );
+    const ex = res.exercises[0];
+    // Формульная e1RM (100×5 = 116.6 кг) и скоростная (bench 0.5 м/с → pct 0.7769 → 128.7 кг) — рядом.
+    expect(ex.points).toEqual([
+      {
+        date: '2026-08-01',
+        e1rm: 116.6,
+        bestSetWeight: 100,
+        bestSetReps: 5,
+        tonnage: 500,
+        e1rmVelocityKg: 128.7,
+        e1rmVelocityMethod: 'VELOCITY_SINGLE',
+        e1rmVelocityR2: null,
+        mpvMps: 0.53,
+        vlByMcvPct: 14.2,
+      },
+    ]);
+    expect(ex.bestE1rm).toBe(116.6);
+    expect(ex.bestE1rmVelocityKg).toBe(128.7);
+    expect(ex.latestE1rmVelocityKg).toBe(128.7);
+    // PR/вехи считаются по формульной e1RM, а не по скоростной.
+    expect(res.prs[0].e1rm).toBe(116.6);
+    expectAllNumbersFinite(res);
+  });
+
+  it('явная LVP-оценка с r² приоритетнее пересчёта; лучший скоростной подход дня выбирается отдельно от формульного', () => {
+    const res = buildStrengthHistory(
+      [
+        {
+          date: '2026-08-03',
+          exercises: [
+            {
+              exerciseId: 'bench',
+              exerciseName: 'Жим лёжа',
+              sets: [
+                {
+                  weightKg: 100,
+                  reps: 3,
+                  e1rmVelocityKg: 131.2,
+                  e1rmVelocityMethod: 'LVP',
+                  e1rmVelocityR2: 0.96,
+                  mpvMps: 0.48,
+                  vlByMcvPct: 9.5,
+                },
+                { weightKg: 105, reps: 5, velocityMps: 0.42 },
+              ],
+            },
+          ],
+        },
+      ],
+      { today: '2026-08-04' },
+    );
+    const point = res.exercises[0].points[0];
+    // Формульный максимум дня — от 105×5 (122.4), а скоростной — от явной LVP-оценки 131.2
+    // первого подхода (выше пересчёта 105@0.42≈125.6): поля выбираются независимо.
+    expect(point.e1rm).toBe(estimateSetE1rm(105, 5));
+    expect(point.e1rm).toBe(122.4);
+    expect(point.e1rm).toBeGreaterThan(estimateSetE1rm(100, 3));
+    expect(point.e1rmVelocityKg).toBe(131.2);
+    expect(point.e1rmVelocityMethod).toBe('LVP');
+    expect(point.e1rmVelocityR2).toBe(0.96);
+    expect(point.mpvMps).toBe(0.48);
+    expect(point.vlByMcvPct).toBe(9.5);
+  });
+
+  it('без скоростных данных поля скорости отсутствуют (совместимость прежних точек)', () => {
+    const res = buildStrengthHistory(
+      [{ date: '2026-08-05', exercises: [{ exerciseId: 'bench', sets: [{ weightKg: 100, reps: 5 }] }] }],
+      { today: '2026-08-06' },
+    );
+    const ex = res.exercises[0];
+    expect(Object.keys(ex.points[0]).sort()).toEqual(['bestSetReps', 'bestSetWeight', 'date', 'e1rm', 'tonnage']);
+    expect(ex.bestE1rmVelocityKg).toBeUndefined();
+    expect(ex.latestE1rmVelocityKg).toBeUndefined();
+  });
+
+  it('loadStrengthHistoryFromStorage читает скоростные поля подхода (velocityMps/velocity, e1rmVelocity*, mpvMps, vlByMcvPct)', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          date: '2026-08-07',
+          exercises: [
+            {
+              exerciseId: 'squat',
+              exerciseName: 'Присед',
+              sets: [
+                {
+                  weightKg: 140,
+                  reps: 5,
+                  velocity: 0.55,
+                  mpvMps: 0.57,
+                  vlByMcvPct: 12.5,
+                  e1rmVelocityKg: 171.5,
+                  e1rmVelocityMethod: 'LVP',
+                  e1rmVelocityR2: 0.94,
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const res = loadStrengthHistoryFromStorage({ today: '2026-08-08' });
+    const point = res.exercises[0].points[0];
+    expect(point.e1rm).toBe(estimateSetE1rm(140, 5));
+    expect(point.e1rmVelocityKg).toBe(171.5);
+    expect(point.e1rmVelocityMethod).toBe('LVP');
+    expect(point.e1rmVelocityR2).toBe(0.94);
+    expect(point.mpvMps).toBe(0.57);
+    expect(point.vlByMcvPct).toBe(12.5);
+    expect(res.exercises[0].bestE1rmVelocityKg).toBe(171.5);
+    localStorage.removeItem(STORAGE_KEY);
+  });
+});

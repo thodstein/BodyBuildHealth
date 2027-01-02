@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Профили видеоанализа повторов (фазы, опорные точки, чек-листы). Пороги T-Bar Row — иллюстративные значения из референс-спеки docs/2 (скрининговые эвристики, не норматив и не медицинская рекомендация); меняются здесь без перекомпиляции.",
+  "note": "Профили видеоанализа повторов (фазы, опорные точки, чек-листы). Пороги T-Bar Row — иллюстративные значения из референс-спеки docs/2 (скрининговые эвристики, не норматив и не медицинская рекомендация); меняются здесь без перекомпиляции. Профиль жима (barbell_bench_press_flat) использует правила паузы на груди из docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md (pl_profile: min_bench_pause_ms 500, max_pause_velocity_mps 0.02).",
   "profiles": {
     "t_bar_row": {
       "id": "t_bar_row",
@@ -284,6 +284,49 @@
       "noteRu": "Профиль становой тяги задаёт опорные точки и фазы; правил чек-листа пока нет — пороги не выдумываются.",
       "noteEn": "The deadlift profile defines anchor points and phases; there are no checklist rules yet — thresholds are not invented.",
       "rules": []
+    },
+    "barbell_bench_press_flat": {
+      "id": "barbell_bench_press_flat",
+      "aliases": ["bench_press", "competition_bench_press_paused"],
+      "titleRu": "Жим лёжа (с паузой на груди)",
+      "titleEn": "Bench press (paused)",
+      "anchor": {
+        "primary": "bar",
+        "reference": "chest",
+        "labelRu": "гриф относительно груди",
+        "labelEn": "bar vs chest"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "press",
+      "illustrativeThresholds": false,
+      "noteRu": "Правила паузы на груди — PL-профиль из docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md (pl_profile: min_bench_pause_ms 500, max_pause_velocity_mps 0.02): пауза ≥ 500 мс при скорости грифа ≤ 0.02 м/с. Не диагноз.",
+      "noteEn": "Chest-pause rules come from the PL profile in docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md (pl_profile: min_bench_pause_ms 500, max_pause_velocity_mps 0.02): pause ≥ 500 ms with bar speed ≤ 0.02 m/s. Not a diagnosis.",
+      "rules": [
+        {
+          "id": "pauseMs",
+          "labelRu": "Пауза на груди",
+          "labelEn": "Chest pause",
+          "metric": "pauseMs",
+          "op": ">=",
+          "value": 500,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Держите паузу ≥ 0,5 с",
+          "actionEn": "Hold the chest pause ≥ 0.5 s"
+        },
+        {
+          "id": "pauseVelocityMps",
+          "labelRu": "Гриф неподвижен на паузе",
+          "labelEn": "Bar motionless during pause",
+          "metric": "pauseVelocityMps",
+          "op": "<=",
+          "value": 0.02,
+          "unit": "m/s",
+          "weight": 1,
+          "actionRu": "Остановите гриф на груди",
+          "actionEn": "Stop the bar on the chest"
+        }
+      ]
     }
   }
 }

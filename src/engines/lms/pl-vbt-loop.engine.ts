@@ -31,6 +31,15 @@ import {
   type VelocityLossThreshold,
 } from '../pro/vbt.engine';
 
+/** V-04: качество Velocity Loss для решения ('ok' — принимать, 'low'/'unknown' — игнорировать VL). */
+export type VbtVlQuality = 'ok' | 'low' | 'unknown';
+
+/**
+ * V-04: порог detectionRate для пригодности Velocity Loss — тот же quality-gate V-01,
+ * что в `cv-pipeline` (предупреждение при detectionRate < 0.7; ориентир velocity-lift).
+ */
+export const VBT_VL_MIN_DETECTION_RATE = 0.7;
+
 export interface VBTSetSample {
   /** Вес подхода, кг (факт, если записан; иначе план). */
   weight: number;
@@ -38,6 +47,10 @@ export interface VBTSetSample {
   reps?: number;
   /** Средняя скорость подхода, м/с (MCV/MPV). */
   velocity: number;
+  /** V-04: качество Velocity Loss подхода; 'low'/'unknown' → VL не используется в решении. */
+  vlQuality?: VbtVlQuality;
+  /** V-04: доля кадров с детекцией трека (0..1, `trackQuality.detectionRate`); порог — `VBT_VL_MIN_DETECTION_RATE`. */
+  detectionRate?: number;
 }
 
 export type VBTAdviceAction = 'no-data' | 'hold' | 'decrease' | 'increase';
@@ -60,6 +73,12 @@ export interface VBTNextSetAdvice {
   confidence: 'none' | 'low' | 'ok';
   /** Сколько подходов использовано. */
   usedSets: number;
+  /** V-04: фактическое качество Velocity Loss для решения. */
+  vlQuality: VbtVlQuality;
+  /** V-04: Velocity Loss проигнорирован в решении (качество low/unknown; dropPct остаётся справочно). */
+  vlIgnored: boolean;
+  /** V-04: пояснение к качеству VL (для UI); отсутствует, когда VL принят с явным качеством 'ok'. */
+  vlQualityNote?: string;
   /** Что пересчёт НЕ делает — для UI. */
   notes: string[];
 }
@@ -76,7 +95,37 @@ const NOTES: string[] = [
   'Считаем по средней скорости штанги (MCV/MPV). Пиковая скорость завышена — пересчёт пик→средняя делается отдельно, в карточке скорости.',
   'Зоны и порог потери скорости — справочные ориентиры приложения (Gonzalez-Badillo / Pareja-Blanco), а не ваш персональный замер. Персональный профиль — калибровка LVP.',
   'Скорость без веса подхода не используется: без веса пересчёт веса был бы угадыванием.',
+  'Velocity Loss используется в решении только при качестве трекинга ok (detectionRate ≥ 0.7 или явный флаг vlQuality=ok); при low/unknown он игнорируется, зоны скорости остаются.',
 ];
+
+/** V-04: качество VL подхода: явный флаг → detectionRate → обратная совместимость (без флага = ok). */
+function resolveSampleVlQuality(
+  sample: VBTSetSample,
+  override?: VbtVlQuality,
+): { quality: VbtVlQuality; explicit: boolean } {
+  if (override === 'ok' || override === 'low' || override === 'unknown') return { quality: override, explicit: true };
+  if (sample.vlQuality === 'ok' || sample.vlQuality === 'low' || sample.vlQuality === 'unknown') {
+    return { quality: sample.vlQuality, explicit: true };
+  }
+  if (typeof sample.detectionRate === 'number' && Number.isFinite(sample.detectionRate)) {
+    return { quality: sample.detectionRate >= VBT_VL_MIN_DETECTION_RATE ? 'ok' : 'low', explicit: true };
+  }
+  // Ручной ввод скорости / BarPath PRO без CV-трека флага качества не несут — прежнее поведение.
+  return { quality: 'ok', explicit: false };
+}
+
+function vlQualityNote(quality: VbtVlQuality, explicit: boolean): string | undefined {
+  if (quality === 'low') {
+    return `Velocity Loss не используется: качество трекинга низкое (detectionRate < ${VBT_VL_MIN_DETECTION_RATE}) — решение только по зонам скорости.`;
+  }
+  if (quality === 'unknown') {
+    return 'Velocity Loss не используется: качество трекинга неизвестно — решение только по зонам скорости.';
+  }
+  if (!explicit) {
+    return 'Качество Velocity Loss не передано (ручной ввод/без CV-трека) — принято как ok (обратная совместимость).';
+  }
+  return undefined;
+}
 
 /**
  * Рекомендация для следующего подхода по скорости уже сделанных.
@@ -91,6 +140,8 @@ export function adviseVBTNextSet(input: {
   intent: VBTIntent;
   /** Переопределить порог (по умолчанию — под интент). */
   threshold?: VelocityLossThreshold;
+  /** V-04: качество VL для всего решения (переопределяет качество сэмплов). */
+  vlQuality?: VbtVlQuality;
 }): VBTNextSetAdvice {
   const planned = Number.isFinite(input.plannedNextWeight) ? Math.max(0, input.plannedNextWeight) : 0;
   const zoneDef = INTENT_ZONES[input.intent] ?? INTENT_ZONES.strength;
@@ -98,14 +149,32 @@ export function adviseVBTNextSet(input: {
   const thresholdPct = input.threshold ?? thresholdForIntent(input.intent);
 
   const valid = (input.samples ?? []).filter(
-    s => s && Number.isFinite(s.velocity) && s.velocity > 0 && Number.isFinite(s.weight) && s.weight > 0,
+    (s) => s && Number.isFinite(s.velocity) && s.velocity > 0 && Number.isFinite(s.weight) && s.weight > 0,
   );
+
+  // V-04: VL принимается только при качестве ok; low/unknown → VL игнорируется в решении (dropPct справочно).
+  const qualities = valid.map((s) => resolveSampleVlQuality(s, input.vlQuality));
+  const vlQuality: VbtVlQuality = qualities.some((q) => q.quality === 'low')
+    ? 'low'
+    : qualities.some((q) => q.quality === 'unknown')
+      ? 'unknown'
+      : valid.length
+        ? 'ok'
+        : input.vlQuality === 'low' || input.vlQuality === 'unknown'
+          ? input.vlQuality
+          : 'unknown';
+  const anyExplicit = input.vlQuality !== undefined || qualities.some((q) => q.explicit);
+  const vlIgnored = vlQuality !== 'ok' || valid.length === 0;
+  const qualityNote = vlQualityNote(vlQuality, anyExplicit);
 
   const base = {
     deltaKg: 0,
     thresholdPct,
     zone,
     usedSets: valid.length,
+    vlQuality,
+    vlIgnored,
+    ...(qualityNote ? { vlQualityNote: qualityNote } : {}),
     notes: NOTES,
   };
 
@@ -121,11 +190,9 @@ export function adviseVBTNextSet(input: {
   }
 
   const step = vbtWeightStep(planned || valid[valid.length - 1].weight);
-  const bestVelocity = Math.max(...valid.map(s => s.velocity));
+  const bestVelocity = Math.max(...valid.map((s) => s.velocity));
   const lastVelocity = valid[valid.length - 1].velocity;
-  const dropPct = bestVelocity > 0
-    ? Math.round(((bestVelocity - lastVelocity) / bestVelocity) * 1000) / 10
-    : 0;
+  const dropPct = bestVelocity > 0 ? Math.round(((bestVelocity - lastVelocity) / bestVelocity) * 1000) / 10 : 0;
 
   if (valid.length === 1) {
     return {
@@ -140,6 +207,9 @@ export function adviseVBTNextSet(input: {
 
   const confidence: 'low' | 'ok' = valid.length >= 3 ? 'ok' : 'low';
   const decreaseStep = Math.max(step, roundToPlate(planned * 0.05));
+  const vlSuffix = vlIgnored
+    ? ` Velocity Loss не используется (качество трекинга ${vlQuality === 'low' ? 'низкое' : 'неизвестно'}).`
+    : '';
   const down = (reason: string, kg: number): VBTNextSetAdvice => ({
     ...base,
     action: 'decrease',
@@ -168,31 +238,38 @@ export function adviseVBTNextSet(input: {
     reason,
   });
 
-  // 1) Порог потери скорости пробит — только вниз.
-  if (dropPct >= thresholdPct) {
+  // 1) Порог потери скорости пробит — только вниз (VL учитывается лишь при качестве ok).
+  if (!vlIgnored && dropPct >= thresholdPct) {
     return down(
       `Скорость упала на ${dropPct}% — порог ${thresholdPct}% пробит (${velocityLossZone(dropPct)}). Следующий подход легче на ${decreaseStep} кг, повторы не добиваем.`,
       decreaseStep,
     );
   }
-  // 2) Усталость ещё до порога, но тренд уже вниз — увеличивать нечего.
-  if (dropPct > 8) {
+  // 2) Усталость ещё до порога, но тренд уже вниз — увеличивать нечего (тоже VL-решение).
+  if (!vlIgnored && dropPct > 8) {
     return down(
       `Скорость падает на ${dropPct}% между подходами — это усталость, а не «легко». Следующий подход легче на ${decreaseStep} кг.`,
       decreaseStep,
     );
   }
-  // 3) Заметно быстрее зоны при стабильной скорости — можно шаг вверх.
-  if (lastVelocity > zone.max && dropPct <= 3) {
+  // 3) Заметно быстрее зоны при стабильной скорости (подтверждённой VL) — можно шаг вверх.
+  if (lastVelocity > zone.max && !vlIgnored && dropPct <= 3) {
     return up(
       `Скорость ${lastVelocity} м/с выше зоны ${zone.min}–${zone.max} м/с при стабильном тренде (−${dropPct}%) — можно ${step} кг сверху, но только один шаг.`,
     );
   }
-  // 4) Медленнее зоны — снаряд тяжёлый для цели.
+  // 4) Медленнее зоны — снаряд тяжёлый для цели (зона скорости остаётся метрикой и без VL).
   if (lastVelocity < zone.min) {
     return down(
-      `Скорость ${lastVelocity} м/с ниже зоны ${zone.min}–${zone.max} м/с — снаряд тяжёл для цели «${input.intent}». Следующий подход легче на ${decreaseStep} кг.`,
+      `Скорость ${lastVelocity} м/с ниже зоны ${zone.min}–${zone.max} м/с — снаряд тяжёл для цели «${input.intent}». Следующий подход легче на ${decreaseStep} кг.${vlSuffix}`,
       decreaseStep,
+    );
+  }
+  if (vlIgnored) {
+    return hold(
+      lastVelocity > zone.max
+        ? `Скорость ${lastVelocity} м/с выше зоны ${zone.min}–${zone.max} м/с, но Velocity Loss не принимается (качество трекинга ${vlQuality === 'low' ? 'низкое' : 'неизвестно'}) — без подтверждённого тренда вес не повышаем, держим ${planned} кг.`
+        : `Скорость ${lastVelocity} м/с в зоне ${zone.min}–${zone.max} м/с, Velocity Loss не используется (качество трекинга ${vlQuality === 'low' ? 'низкое' : 'неизвестно'}) — держим ${planned} кг.`,
     );
   }
 

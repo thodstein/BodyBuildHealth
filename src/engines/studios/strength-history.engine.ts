@@ -4,6 +4,8 @@
  * Правила:
  * - битые подходы (weight <= 0, reps <= 0, NaN/Infinity) пропускаются;
  * - e1RM — консенсус формул `estimate1RMConsensus` (медиана применимых формул, 0.1 кг);
+ * - V-02: скоростная e1RM (`velocityMps` / `e1rmVelocityKg`) хранится и отдаётся рядом с формульной
+ *   (`e1rmVelocityKg`/`e1rmVelocityMethod`/`e1rmVelocityR2`, `mpvMps`, `vlByMcvPct`), не перетирая `e1rm`;
  * - RIR/RPE: эффективные повторы = reps + max(0, RIR), RPE ≈ 10 − RIR; поправка применяется,
  *   только если reps в пределах капа точности движения (`LIFT_REPS_CAP`), эффективные повторы ≤ 15;
  * - тоннаж = фактический weight × reps (без клампа повторов) по валидным подходам;
@@ -14,16 +16,35 @@
  */
 
 import { estimate1RMConsensus, liftRepsCap } from '../pro/estimate1rm.engine';
+import { estimate1RMFromVelocity, type VBTLift } from '../pro/vbt.engine';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
 // ═══════════════════════════════════════════════════════════════════════════
+
+/** V-02: метод скоростной оценки 1ПМ (рядом с формульной e1RM). */
+export type VelocityE1rmMethod = 'LVP' | 'VELOCITY_SINGLE' | 'NONE';
 
 export interface HistorySetInput {
   weightKg: number;
   reps: number;
   rir?: number;
   rpe?: number;
+  /**
+   * V-02: скорость штанги подхода (м/с, MCV/MPV) — из неё считается скоростная e1RM по каноническому
+   * LOAD_VELOCITY_PROFILE (`pro/vbt.engine.ts`), если готовая `e1rmVelocityKg` не передана.
+   */
+  velocityMps?: number;
+  /** V-02: MPV подхода (м/с), если записан. */
+  mpvMps?: number;
+  /** V-02: готовая скоростная оценка 1ПМ (кг); хранится рядом с формульной `e1rm`, не перетирает её. */
+  e1rmVelocityKg?: number;
+  /** V-02: метод скоростной оценки (`LVP`/`VELOCITY_SINGLE`/`NONE`). */
+  e1rmVelocityMethod?: VelocityE1rmMethod;
+  /** V-02: r² LVP-регрессии для скоростной оценки (null — не применимо/неизвестно). */
+  e1rmVelocityR2?: number | null;
+  /** V-04: Velocity Loss по MCV (%), если записан. */
+  vlByMcvPct?: number;
 }
 export interface HistoryExerciseInput {
   exerciseId?: string;
@@ -37,10 +58,21 @@ export interface HistoryWorkoutInput {
 }
 export interface ExerciseHistoryPoint {
   date: string;
+  /** Формульная e1RM (консенсус формул по повторам) — не перетирается скоростной оценкой. */
   e1rm: number;
   bestSetWeight: number;
   bestSetReps: number;
   tonnage: number;
+  /** V-02: скоростная оценка 1ПМ за день (рядом с формульной `e1rm`; поле только при наличии данных скорости). */
+  e1rmVelocityKg?: number;
+  /** V-02: метод скоростной оценки за день. */
+  e1rmVelocityMethod?: VelocityE1rmMethod;
+  /** V-02: r² LVP-регрессии (только `LVP`), иначе null. */
+  e1rmVelocityR2?: number | null;
+  /** V-02: MPV лучшего скоростного подхода дня, м/с. */
+  mpvMps?: number | null;
+  /** V-04: Velocity Loss по MCV лучшего скоростного подхода дня, %. */
+  vlByMcvPct?: number | null;
 }
 export interface RepRangeDef {
   id: string;
@@ -73,6 +105,10 @@ export interface ExerciseHistorySummary {
   bestE1rm: number | null;
   bestDate: string | null;
   latestE1rm: number | null;
+  /** V-02: лучшая скоростная e1RM по истории (поле только при наличии данных скорости). */
+  bestE1rmVelocityKg?: number | null;
+  /** V-02: последняя скоростная e1RM (поле только при наличии данных скорости). */
+  latestE1rmVelocityKg?: number | null;
   prDeltaKg: number | null;
   lastDoneDate: string | null;
   daysSince: number | null;
@@ -117,8 +153,51 @@ function round1(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function nonNegativeOrNull(value: unknown): number | null {
+  const n = finiteNumber(value);
+  return n !== null && n >= 0 ? n : null;
+}
+
+interface SetVelocityE1rm {
+  e1rmVelocityKg: number;
+  method: VelocityE1rmMethod;
+  r2: number | null;
+  mpvMps: number | null;
+  vlByMcvPct: number | null;
+}
+
+/**
+ * V-02: скоростная e1RM подхода рядом с формульной (формульную не перетирает).
+ * Явная `e1rmVelocityKg` приоритетнее; иначе при наличии `velocityMps` — канонический
+ * `estimate1RMFromVelocity` (`pro/vbt.engine.ts`, LOAD_VELOCITY_PROFILE) с лифтом по упражнению
+ * (неизвестное → squat-профиль). У табличной оценки регрессии нет → r² = null.
+ */
+function resolveSetVelocityE1rm(set: HistorySetInput, weightKg: number, lift: VBTLift): SetVelocityE1rm | null {
+  const mpvMps = nonNegativeOrNull(set.mpvMps);
+  const vlByMcvPct = nonNegativeOrNull(set.vlByMcvPct);
+  const explicit = finiteNumber(set.e1rmVelocityKg);
+  if (explicit !== null && explicit > 0) {
+    const method: VelocityE1rmMethod =
+      set.e1rmVelocityMethod === 'LVP' || set.e1rmVelocityMethod === 'VELOCITY_SINGLE'
+        ? set.e1rmVelocityMethod
+        : 'VELOCITY_SINGLE';
+    const r2Raw = finiteNumber(set.e1rmVelocityR2);
+    const r2 = r2Raw !== null && r2Raw >= 0 && r2Raw <= 1 ? Math.round(r2Raw * 1000) / 1000 : null;
+    return { e1rmVelocityKg: round1(explicit), method, r2, mpvMps, vlByMcvPct };
+  }
+  const velocity = finiteNumber(set.velocityMps);
+  if (velocity === null || velocity <= 0 || !(weightKg > 0)) return null;
+  const est = estimate1RMFromVelocity(lift, velocity, weightKg);
+  if (!(est.e1RM > 0) || !Number.isFinite(est.e1RM)) return null;
+  return { e1rmVelocityKg: round1(est.e1RM), method: 'VELOCITY_SINGLE', r2: null, mpvMps, vlByMcvPct };
 }
 
 /** RIR/RPE из записи подхода: RPE вне шкалы 1–10 (например, 0-заполнитель) игнорируется. */
@@ -244,11 +323,21 @@ function isBetterRepRangeBest(candidate: RepRangeBestAccumulator, current: RepRa
   return false;
 }
 
+interface DayAccumulator {
+  e1rm: number;
+  bestSetWeight: number;
+  bestSetReps: number;
+  tonnage: number;
+  /** V-02: лучшая скоростная оценка дня (отдельно от формульной e1rm). */
+  vel: SetVelocityE1rm | null;
+  velWeightKg: number;
+}
+
 interface ExerciseAccumulator {
   key: string;
   exerciseId: string;
   exerciseName: string;
-  pointsByDate: Map<string, { e1rm: number; bestSetWeight: number; bestSetReps: number; tonnage: number }>;
+  pointsByDate: Map<string, DayAccumulator>;
   repRangeBests: Map<string, RepRangeBestAccumulator>;
   totalTonnage: number;
   totalSets: number;
@@ -287,7 +376,9 @@ export function buildStrengthHistory(
       const key = exerciseIdRaw || exerciseNameRaw.toLowerCase();
       if (!key) continue;
       const sets = Array.isArray(ex.sets) ? ex.sets : [];
-      const repCap = liftRepsCap(liftKeyForExercise(exerciseIdRaw, exerciseNameRaw));
+      const liftKey = liftKeyForExercise(exerciseIdRaw, exerciseNameRaw);
+      const repCap = liftRepsCap(liftKey);
+      const vbtLift = (liftKey ?? 'squat') as VBTLift;
 
       for (const set of sets) {
         if (!set || typeof set !== 'object') continue;
@@ -299,6 +390,7 @@ export function buildStrengthHistory(
         if (e1rm === null) continue;
         const tonnage = weightKg * reps;
         if (!Number.isFinite(tonnage) || tonnage <= 0) continue;
+        const velCand = resolveSetVelocityE1rm(set, weightKg, vbtLift);
 
         let acc = byKey.get(key);
         if (!acc) {
@@ -335,6 +427,8 @@ export function buildStrengthHistory(
             bestSetWeight: weightKg,
             bestSetReps: reps,
             tonnage,
+            vel: velCand,
+            velWeightKg: weightKg,
           });
         } else {
           day.tonnage += tonnage;
@@ -342,6 +436,15 @@ export function buildStrengthHistory(
             day.e1rm = e1rm;
             day.bestSetWeight = weightKg;
             day.bestSetReps = reps;
+          }
+          if (
+            velCand &&
+            (!day.vel ||
+              velCand.e1rmVelocityKg > day.vel.e1rmVelocityKg ||
+              (velCand.e1rmVelocityKg === day.vel.e1rmVelocityKg && weightKg > day.velWeightKg))
+          ) {
+            day.vel = velCand;
+            day.velWeightKg = weightKg;
           }
         }
       }
@@ -358,21 +461,40 @@ export function buildStrengthHistory(
     if (acc.pointsByDate.size === 0) continue;
 
     const points: ExerciseHistoryPoint[] = [...acc.pointsByDate.entries()]
-      .map(([date, d]) => ({
-        date,
-        e1rm: round1(d.e1rm),
-        bestSetWeight: round1(d.bestSetWeight),
-        bestSetReps: d.bestSetReps,
-        tonnage: round1(d.tonnage),
-      }))
+      .map(([date, d]) => {
+        const point: ExerciseHistoryPoint = {
+          date,
+          e1rm: round1(d.e1rm),
+          bestSetWeight: round1(d.bestSetWeight),
+          bestSetReps: d.bestSetReps,
+          tonnage: round1(d.tonnage),
+        };
+        // V-02: скоростная e1RM — отдельные поля рядом с формульной; без данных скорости ключей нет.
+        if (d.vel) {
+          point.e1rmVelocityKg = round1(d.vel.e1rmVelocityKg);
+          point.e1rmVelocityMethod = d.vel.method;
+          point.e1rmVelocityR2 = d.vel.r2;
+          point.mpvMps = d.vel.mpvMps != null ? round2(d.vel.mpvMps) : null;
+          point.vlByMcvPct = d.vel.vlByMcvPct != null ? round1(d.vel.vlByMcvPct) : null;
+        }
+        return point;
+      })
       .sort((a, b) => compareText(a.date, b.date));
 
     let bestE1rm: number | null = null;
     let bestDate: string | null = null;
+    let bestE1rmVelocityKg: number | null = null;
+    let latestE1rmVelocityKg: number | null = null;
     for (const p of points) {
       if (bestE1rm === null || p.e1rm > bestE1rm) {
         bestE1rm = p.e1rm;
         bestDate = p.date;
+      }
+      if (p.e1rmVelocityKg != null) {
+        if (bestE1rmVelocityKg === null || p.e1rmVelocityKg > bestE1rmVelocityKg) {
+          bestE1rmVelocityKg = p.e1rmVelocityKg;
+        }
+        latestE1rmVelocityKg = p.e1rmVelocityKg;
       }
     }
 
@@ -421,6 +543,7 @@ export function buildStrengthHistory(
       bestE1rm,
       bestDate,
       latestE1rm,
+      ...(bestE1rmVelocityKg !== null ? { bestE1rmVelocityKg, latestE1rmVelocityKg } : {}),
       prDeltaKg,
       lastDoneDate,
       daysSince,
@@ -506,6 +629,24 @@ function toHistoryWorkout(raw: unknown): HistoryWorkoutInput | null {
       }
       const rpe = finiteNumber(st.rpe);
       if (rpe !== null && rpe >= 1 && rpe <= 10) set.rpe = rpe;
+      // V-02/V-04: скоростные поля подхода читаются из журнала (алиас `velocity` для velocityMps).
+      const velocity = finiteNumber(st.velocityMps) ?? finiteNumber(st.velocity);
+      if (velocity !== null && velocity > 0) set.velocityMps = velocity;
+      const mpv = finiteNumber(st.mpvMps);
+      if (mpv !== null && mpv >= 0) set.mpvMps = mpv;
+      const e1rmVelocityKg = finiteNumber(st.e1rmVelocityKg);
+      if (e1rmVelocityKg !== null && e1rmVelocityKg > 0) set.e1rmVelocityKg = e1rmVelocityKg;
+      if (
+        st.e1rmVelocityMethod === 'LVP' ||
+        st.e1rmVelocityMethod === 'VELOCITY_SINGLE' ||
+        st.e1rmVelocityMethod === 'NONE'
+      ) {
+        set.e1rmVelocityMethod = st.e1rmVelocityMethod;
+      }
+      const e1rmVelocityR2 = finiteNumber(st.e1rmVelocityR2);
+      if (e1rmVelocityR2 !== null) set.e1rmVelocityR2 = e1rmVelocityR2;
+      const vlByMcvPct = finiteNumber(st.vlByMcvPct);
+      if (vlByMcvPct !== null && vlByMcvPct >= 0) set.vlByMcvPct = vlByMcvPct;
       sets.push(set);
     }
 
