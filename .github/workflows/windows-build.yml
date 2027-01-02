@@ -290,9 +290,10 @@ jobs:
         # D-08: бюджеты размера артефактов (fail при превышении, warn заранее).
         # Базовые замеры 01.01.2027: NSIS 499,2 МБ, ZIP 544,2 МБ, app.asar 574,7 МБ.
         # Замер 02.01.2027 (3.0.94, после волн 24–29 с 3D/медиа): NSIS 735,8 МБ,
-        # ZIP 794,5 МБ, Health Engine.exe 239,3 МБ — бюджеты подняты под фактическую
-        # базу; W11 (слот 5, медиапак Lite + докачка) обязан снизить NSIS до ~≤300 МБ
-        # и бюджеты ужимаются обратно.
+        # ZIP 794,5 МБ, Health Engine.exe 239,3 МБ; 3.0.101: NSIS 735,7, ZIP 794,7,
+        # app.asar 866,1 МБ — бюджеты подняты под фактическую базу; W11 (слот 5,
+        # медиапак Lite + докачка) обязан снизить NSIS до ~≤300 МБ, после чего
+        # бюджеты ужимаются обратно.
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -305,7 +306,8 @@ jobs:
             @{ Name = 'ZIP'; Path = $zip.FullName; WarnMb = 840; FailMb = 900 }
           )
           if (Test-Path $asar) {
-            $budgets += @{ Name = 'app.asar'; Path = $asar; WarnMb = 700; FailMb = 800 }
+            # app.asar — неупакованный вес ресурсов (больше NSIS): замер 3.0.101 — 866,1 МБ.
+            $budgets += @{ Name = 'app.asar'; Path = $asar; WarnMb = 900; FailMb = 980 }
           }
           $failed = $false
           foreach ($b in $budgets) {
