@@ -1027,6 +1027,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [refQuery, setRefQuery] = useState('');
   const [sideRefOpen, setSideRefOpen] = useState(false);
   const [activeSideRefSlug, setActiveSideRefSlug] = useState<string | null>(null);
+  const [sideRefRate, setSideRefRate] = useState<0.25 | 0.5 | 1>(1);
+  const [sideRefSync, setSideRefSync] = useState(false);
+  const sideRefVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastPendingNonceRef = useRef<number>(0);
   const matchingSrSlug = SPORTSREFLECTOR_BME_SLUG_ALIASES[exercise.slug] ?? null;
   const matchingSrMedia = useMemo(
@@ -1074,6 +1077,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     [L],
   );
   useEffect(() => {
+    const el = sideRefVideoRef.current;
+    if (!el) return;
+    try {
+      el.playbackRate = sideRefRate;
+    } catch {
+      /* ignore */
+    }
+  }, [sideRefRate, sideRefOpen, activeSideRefSlug]);
+  useEffect(() => {
     if (!pendingReferenceVideo || pendingReferenceVideo.nonce === lastPendingNonceRef.current) return;
     lastPendingNonceRef.current = pendingReferenceVideo.nonce;
     loadLocalMp4ForCv(pendingReferenceVideo.url, pendingReferenceVideo.fileName);
@@ -1087,6 +1099,20 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [rawFrames, setRawFrames] = useState<CvFrameInput[]>([]);
   const [calibration, setCalibration] = useState<CvAnalysisOptions['calibration']>(undefined);
   const [frameIdx, setFrameIdx] = useState(0);
+  useEffect(() => {
+    if (!sideRefSync || !sideRefOpen) return;
+    const el = sideRefVideoRef.current;
+    if (!el || !result || result.frames.length < 2) return;
+    const dur = el.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    const frac = Math.max(0, Math.min(1, frameIdx / (result.frames.length - 1)));
+    try {
+      el.pause();
+      el.currentTime = frac * dur;
+    } catch {
+      /* ignore */
+    }
+  }, [sideRefSync, sideRefOpen, frameIdx, result]);
   const [playing, setPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [activeTab, setActiveTab] = useState<InspectorTab>('score');
@@ -4159,11 +4185,25 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 <strong style={{ fontSize: 12 }}>
                   {L('Эталонное 3D-видео', 'Reference 3D video')}: {sideRefMedia.exercise}
                 </strong>
-                <span style={{ fontSize: 10.5, color: 'var(--bv-muted, #8fa6c5)' }}>
-                  {SPORTSREFLECTOR_PROVENANCE.name} · {SPORTSREFLECTOR_PROVENANCE.license}
-                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 10.5, color: 'var(--bv-muted, #8fa6c5)' }}>
+                    {SPORTSREFLECTOR_PROVENANCE.name} · {SPORTSREFLECTOR_PROVENANCE.license}
+                  </span>
+                  {onOpenAccessory3D && (
+                    <button
+                      type="button"
+                      className="bv-btn bv-btn--ghost"
+                      style={{ minHeight: 44 }}
+                      onClick={() => onOpenAccessory3D(exercise.slug)}
+                      data-testid="biomech-video-ref-open-3d"
+                    >
+                      {L('🧬 Открыть 3D-разбор', '🧬 Open 3D view')}
+                    </button>
+                  )}
+                </div>
               </div>
               <video
+                ref={sideRefVideoRef}
                 src={sideRefMedia.videoUrl}
                 poster={sideRefMedia.posterUrl}
                 controls
@@ -4174,6 +4214,34 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 aria-label={L(`Эталонное видео ${sideRefMedia.exercise}`, `Reference video ${sideRefMedia.exercise}`)}
                 style={{ width: '100%', maxHeight: 280, borderRadius: 10, background: '#050b16', objectFit: 'contain' }}
               />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                {([0.25, 0.5, 1] as const).map((rate) => {
+                  const idSuffix = rate === 0.25 ? '025' : rate === 0.5 ? '050' : '100';
+                  return (
+                    <button
+                      key={rate}
+                      type="button"
+                      className={sideRefRate === rate ? 'bv-btn bv-btn--amber' : 'bv-btn bv-btn--ghost'}
+                      style={{ minHeight: 44 }}
+                      aria-pressed={sideRefRate === rate}
+                      onClick={() => setSideRefRate(rate)}
+                      data-testid={`biomech-video-ref-speed-${idSuffix}`}
+                    >
+                      {rate}×
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className={sideRefSync ? 'bv-btn bv-btn--amber' : 'bv-btn bv-btn--ghost'}
+                  style={{ minHeight: 44 }}
+                  aria-pressed={sideRefSync}
+                  onClick={() => setSideRefSync((v) => !v)}
+                  data-testid="biomech-video-ref-sync"
+                >
+                  {L('🔗 Синхр. с таймлайном', '🔗 Sync timeline')}
+                </button>
+              </div>
             </div>
           )}
           <div className="bv-tool-row">

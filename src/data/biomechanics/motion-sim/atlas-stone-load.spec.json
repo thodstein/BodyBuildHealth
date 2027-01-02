@@ -1,0 +1,515 @@
+{
+  "schemaVersion": 1,
+  "id": "motion_atlas_stone_load_001",
+  "slug": "atlas_stone_load",
+  "titleRu": "Подъём камня Атласа (Atlas Stone Load)",
+  "titleEn": "Strongman Atlas stone load",
+  "sourceText": "Обхват камня снизу, протяжка на колени (lap), перехват и мощное разгибание ТБС/корпуса для укладки на тумбу.",
+  "sourceTextEn": "Stone pick into lap position, re-grip over top, and explosive triple extension to load onto a platform.",
+  "status": "example",
+  "modelScope": "FULL_BODY",
+  "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "discipline": "GENERAL",
+  "plane": "SAGITTAL",
+  "primaryPlane": "SAGITTAL",
+  "durationSec": 4,
+  "pullOnly": true,
+  "phases": [
+    {
+      "id": "pick",
+      "labelRu": "Обхват и срыв",
+      "labelEn": "Stone pick",
+      "phasePct": 0
+    },
+    {
+      "id": "lap",
+      "labelRu": "Укладка на колени (Lap)",
+      "labelEn": "Lap position",
+      "phasePct": 30
+    },
+    {
+      "id": "extend",
+      "labelRu": "Разгибание на тумбу",
+      "labelEn": "Triple extension load",
+      "phasePct": 62
+    },
+    {
+      "id": "release",
+      "labelRu": "Укладка на платформу",
+      "labelEn": "Platform release",
+      "phasePct": 84
+    },
+    {
+      "id": "reset",
+      "labelRu": "Сход в стойку",
+      "labelEn": "Return stance",
+      "phasePct": 100
+    }
+  ],
+  "timeline": {
+    "durationSec": 4,
+    "playPause": true,
+    "scrub": true,
+    "jointAngleHud": true,
+    "phaseLabels": true
+  },
+  "kineticChain": [
+    "feet",
+    "ankles",
+    "knees",
+    "hips",
+    "pelvis",
+    "lumbar_spine",
+    "thoracic_spine",
+    "shoulders",
+    "arms",
+    "stone"
+  ],
+  "contacts": [
+    {
+      "segment": "foot_plant",
+      "type": "ground",
+      "side": "BILATERAL"
+    },
+    {
+      "segment": "arms_on_stone",
+      "type": "load",
+      "side": "BILATERAL"
+    }
+  ],
+  "joints": [
+    {
+      "joint": "CERVICAL_SPINE",
+      "dof": "flexion_extension",
+      "role": "cervical_neutral",
+      "minDeg": -20,
+      "maxDeg": 25,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 2
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "THORACIC_SPINE",
+      "dof": "flexion_extension",
+      "role": "thoracic_brace",
+      "minDeg": -15,
+      "maxDeg": 25,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 2
+          },
+          {
+            "phasePct": 50,
+            "deg": 4
+          },
+          {
+            "phasePct": 100,
+            "deg": 2
+          }
+        ]
+      }
+    },
+    {
+      "joint": "LUMBAR_L4_L5",
+      "dof": "flexion_extension",
+      "role": "lumbar_stability",
+      "minDeg": 145,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 175
+          },
+          {
+            "phasePct": 50,
+            "deg": 174
+          },
+          {
+            "phasePct": 100,
+            "deg": 175
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SACROILIAC",
+      "dof": "nutation_counternutation",
+      "role": "pelvic_transfer",
+      "minDeg": -10,
+      "maxDeg": 10,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 1
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SCAPULOTHORACIC",
+      "dof": "protraction_retraction",
+      "role": "scapular_control",
+      "minDeg": -15,
+      "maxDeg": 30,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 2
+          },
+          {
+            "phasePct": 50,
+            "deg": 0
+          },
+          {
+            "phasePct": 100,
+            "deg": 2
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SHOULDER",
+      "dof": "flexion_extension",
+      "role": "hug_stone_hold",
+      "minDeg": 20,
+      "maxDeg": 120,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 52
+          },
+          {
+            "phasePct": 62,
+            "deg": 76
+          },
+          {
+            "phasePct": 100,
+            "deg": 20
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ELBOW",
+      "dof": "flexion_extension",
+      "role": "elbow_anchor",
+      "minDeg": 20,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 165
+          },
+          {
+            "phasePct": 50,
+            "deg": 160
+          },
+          {
+            "phasePct": 100,
+            "deg": 165
+          }
+        ]
+      }
+    },
+    {
+      "joint": "WRIST",
+      "dof": "flexion_extension",
+      "role": "wrist_neutral",
+      "minDeg": -45,
+      "maxDeg": 45,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 2
+          },
+          {
+            "phasePct": 50,
+            "deg": 4
+          },
+          {
+            "phasePct": 100,
+            "deg": 2
+          }
+        ]
+      }
+    },
+    {
+      "joint": "FINGER_MCP",
+      "dof": "flexion_extension",
+      "role": "grip_isometric",
+      "minDeg": 0,
+      "maxDeg": 100,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 85
+          },
+          {
+            "phasePct": 50,
+            "deg": 88
+          },
+          {
+            "phasePct": 100,
+            "deg": 85
+          }
+        ]
+      }
+    },
+    {
+      "joint": "HIP",
+      "dof": "flexion_extension",
+      "role": "stone_hinge_drive",
+      "minDeg": 45,
+      "maxDeg": 190,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 58
+          },
+          {
+            "phasePct": 30,
+            "deg": 74
+          },
+          {
+            "phasePct": 62,
+            "deg": 180
+          },
+          {
+            "phasePct": 100,
+            "deg": 170
+          }
+        ]
+      }
+    },
+    {
+      "joint": "KNEE",
+      "dof": "flexion_extension",
+      "role": "stone_knee_drive",
+      "minDeg": 55,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 76
+          },
+          {
+            "phasePct": 30,
+            "deg": 88
+          },
+          {
+            "phasePct": 62,
+            "deg": 174
+          },
+          {
+            "phasePct": 100,
+            "deg": 172
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ANKLE",
+      "dof": "dorsiflexion_plantarflexion",
+      "role": "ankle_anchor",
+      "minDeg": 65,
+      "maxDeg": 155,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 108
+          },
+          {
+            "phasePct": 50,
+            "deg": 108
+          },
+          {
+            "phasePct": 100,
+            "deg": 108
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SUBTALAR",
+      "dof": "inversion_eversion",
+      "role": "foot_anchor",
+      "minDeg": -15,
+      "maxDeg": 15,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 50,
+            "deg": 0.5
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    }
+  ],
+  "engineExtensions": {
+    "joints": ["CERVICAL_SPINE", "THORACIC_SPINE", "SACROILIAC", "SCAPULOTHORACIC", "FINGER_MCP", "SUBTALAR"],
+    "dofs": [],
+    "muscleBundles": ["longus_colli", "transversus_abdominis", "flexor_digitorum_superficialis"],
+    "notes": "Физическое ядро (обратная динамика) поддерживает 7 legacy-суставов и их основные DOF/34 пучка; слой полного тела full-body.ts даёт кинематику 35 суставов и нормированную модельную оценку 107 пучков (0..1, PULL, не Ньютоны). Перечисленные суставы/DOF/пучки честно помечены requiresEngineExtension."
+  },
+  "muscles": [
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "role": "agonist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "главный разгибатель ТБС"
+    },
+    {
+      "bundleId": "biceps_femoris_longum",
+      "role": "agonist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "контроль растяжения и подъёма"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "role": "synergist",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "основной разгибатель колена"
+    },
+    {
+      "bundleId": "latissimus_dorsi_inferior",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "главный тяговый пучок"
+    },
+    {
+      "bundleId": "biceps_brachii_breve",
+      "role": "stabilizer",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация сгибания"
+    },
+    {
+      "bundleId": "longus_colli",
+      "role": "stabilizer",
+      "joints": ["CERVICAL_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация шеи"
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5", "SACROILIAC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "внутрибрюшное давление"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "контроль поясницы"
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "role": "stabilizer",
+      "joints": ["WRIST", "FINGER_MCP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "изометрический хват"
+    }
+  ],
+  "assumptions": [
+    "Углы суставов — иллюстративная биомеханическая модель для демонстрации фаз (Подъём камня Атласа (Atlas Stone Load)), а не измерение, не физиологическая норма и не норматив техники; minDeg/maxDeg — границы валидатора.",
+    "tensionNorm/activationNorm — безразмерная модельная оценка 0..1, не Ньютоны и не физиологическая сила.",
+    "Мышцы только тянут (PULL, tensionSign NONNEGATIVE): противоположное движение создаётся вращением суставов, антагонистами, инерцией или внешней нагрузкой.",
+    "Спека покрывает все 8 регионов тела (head_neck, trunk, pelvis, shoulder_girdle, upper_limb, hand, lower_limb, foot), включая стабилизаторы."
+  ],
+  "assumptionsEn": [
+    "Joint angles are an illustrative biomechanical model demonstrating the phases of Strongman Atlas stone load, not a measurement, physiological norm, or technique standard; minDeg/maxDeg are validator bounds.",
+    "tensionNorm/activationNorm are dimensionless 0..1 model estimates, not Newtons or physiological force.",
+    "Muscles only pull (PULL, tensionSign NONNEGATIVE): opposing movement comes from joint rotation, antagonists, inertia, or external load.",
+    "The spec covers all 8 body regions (head_neck, trunk, pelvis, shoulder_girdle, upper_limb, hand, lower_limb, foot), including stabilizers."
+  ],
+  "limitations": [
+    "Физическое ядро (обратная динамика) поддерживает 7 legacy-суставов и их основные DOF; остальные суставы/DOF и proposed-пучки обрабатываются кинематико-нормированным слоем full-body.ts.",
+    "Полный 3D-перенос сил, контактная задача со снарядом/опорой и упругие деформации не моделируются.",
+    "Спека не является инструкцией по технике или медицинской рекомендацией; при боли или травме обратитесь к специалисту."
+  ],
+  "limitationsEn": [
+    "The physics core (inverse dynamics) supports 7 legacy joints and their primary DOFs; remaining joints/DOFs and proposed bundles are evaluated by the kinematic-normalized full-body.ts layer.",
+    "Full 3D force transfer, apparatus/support contact solving, and elastic deformations are not modeled.",
+    "This spec is not a technique prescription or medical recommendation; consult a specialist if pain or injury occurs."
+  ],
+  "viewer": {
+    "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],
+    "layers": ["skin", "superficial", "deep", "skeleton"],
+    "heatmap": true,
+    "pullVectors": true,
+    "ghostOverlay": true,
+    "trajectory": true
+  }
+}

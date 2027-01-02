@@ -2450,6 +2450,143 @@
           "region": "arms"
         }
       ]
+    },
+    "skullcrusher_ez": {
+      "clip": "cable-bar-pushdown",
+      "match": "close",
+      "name": "Cable Bar Pushdown",
+      "frames": 90,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Triceps",
+          "share": 1
+        },
+        {
+          "name": "Forearms",
+          "share": 0.25
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "drift",
+          "label": "Elbows drift forward",
+          "region": "elbows"
+        },
+        {
+          "id": "lean",
+          "label": "Leaning on the weight",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Arms do not straighten",
+          "region": "elbows"
+        }
+      ]
+    },
+    "face_pull_cable": {
+      "clip": "barbell-bent-over-row",
+      "match": "close",
+      "name": "Barbell Bent Over Row",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Upper Back",
+          "share": 1
+        },
+        {
+          "name": "Lats",
+          "share": 0.9
+        },
+        {
+          "name": "Rear Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Biceps",
+          "share": 0.6
+        },
+        {
+          "name": "Traps",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "swing",
+          "label": "Body jerks up",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Elbows stop too early",
+          "region": "elbows"
+        }
+      ]
+    },
+    "barbell_shrug": {
+      "clip": "barbell-rack-pull",
+      "match": "close",
+      "name": "Barbell Rack Pull",
+      "frames": 126,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Lower Back",
+          "share": 1
+        },
+        {
+          "name": "Glutes",
+          "share": 0.9
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.7
+        },
+        {
+          "name": "Traps",
+          "share": 0.6
+        },
+        {
+          "name": "Upper Back",
+          "share": 0.5
+        },
+        {
+          "name": "Forearms",
+          "share": 0.5
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "squat",
+          "label": "Hips start too low",
+          "region": "hips"
+        },
+        {
+          "id": "over",
+          "label": "Leaning back at the top",
+          "region": "back"
+        }
+      ]
     }
   }
 }

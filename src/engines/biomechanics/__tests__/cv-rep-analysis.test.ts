@@ -96,24 +96,36 @@ function collectNumbers(value: unknown, out: number[] = []): number[] {
 }
 
 describe('cv-rep-analysis: профили видеоанализа (локальный JSON)', () => {
-  it('VIDEO_ANALYSIS_PROFILES: 20 профилей (5 базовых + 15 силовых/ТА/изоляции), t_bar_row 8 правил, бенч — 2 правила паузы с источником', () => {
+  it('VIDEO_ANALYSIS_PROFILES: 32 профиля (5 базовых + 27 силовых/ТА/изоляции), t_bar_row 8 правил, бенч — 2 правила паузы с источником', () => {
     expect(Object.keys(VIDEO_ANALYSIS_PROFILES).sort()).toEqual([
       'barbell_back_squat_high_bar',
+      'barbell_back_squat_low_bar',
       'barbell_bench_press_flat',
       'barbell_curl_standing',
       'barbell_deadlift_conventional',
       'barbell_row_bent_over',
+      'bulgarian_split_squat_dumbbell',
       'clean',
+      'decline_bench_press',
+      'dumbbell_bench_press_flat',
+      'dumbbell_lateral_raise',
+      'face_pull_cable',
       'front_squat',
+      'goblet_squat',
+      'hack_squat_machine',
+      'hammer_curl_dumbbell',
       'hip_thrust_barbell',
+      'hyperextension_45',
       'incline_bench_press_30_45',
       'lat_pulldown_chest',
       'leg_press_45',
       'overhead_press_standing',
       'parallel_bar_dip',
+      'preacher_curl_ez',
       'pull_up_pronated',
       'romanian_deadlift',
       'seated_cable_row',
+      'skullcrusher_ez',
       'snatch',
       'sumo_deadlift',
       't_bar_row',

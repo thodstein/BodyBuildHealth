@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  createOrganicBumpTexture,
   placeCallout,
   RENDER_LOOK,
   RISK3D_LAYER_MODES,
@@ -69,5 +70,19 @@ describe('TZRisk3DModel: конфигурация камеры и слоёв', (
     // Якорь вне сцены (зум/поворот) — скрываем вместо обрезки.
     expect(placeCallout(-40, 200, 120, 48, 400, 500).visible).toBe(false);
     expect(placeCallout(200, 620, 120, 48, 400, 500).visible).toBe(false);
+  });
+
+  it('createOrganicBumpTexture: безопасен без 2D-canvas в jsdom и не бросает исключений', () => {
+    for (const kind of ['muscle', 'organ', 'bone'] as const) {
+      const res = createOrganicBumpTexture(kind);
+      // В jsdom getContext('2d') может вернуть null — функция честно отдаёт null или текстуру.
+      if (res) {
+        expect(res.image.width).toBe(256);
+        expect(res.image.height).toBe(256);
+        res.dispose();
+      } else {
+        expect(res).toBeNull();
+      }
+    }
   });
 });

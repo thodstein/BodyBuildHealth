@@ -214,6 +214,18 @@
     "strongman_log_press": {
       "tf": "barbell-overhead-press",
       "match": "close"
+    },
+    "skullcrusher_ez": {
+      "tf": "cable-bar-pushdown",
+      "match": "close"
+    },
+    "face_pull_cable": {
+      "tf": "barbell-bent-over-row",
+      "match": "close"
+    },
+    "barbell_shrug": {
+      "tf": "barbell-rack-pull",
+      "match": "close"
     }
   }
 }

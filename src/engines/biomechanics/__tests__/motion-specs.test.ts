@@ -6,7 +6,7 @@ import type { FullBodyMotionSpec } from '../full-body';
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, 'src/data/biomechanics/motion-sim');
-const MIN_SPEC_COUNT = 36;
+const MIN_SPEC_COUNT = 58;
 const CATALOG_JOINTS = 35;
 const CATALOG_MUSCLES = 107;
 const NEW_SPEC_SLUGS = [
@@ -44,6 +44,28 @@ const NEW_SPEC_SLUGS = [
   'hack_squat_machine',
   'goblet_squat',
   'hyperextension_45',
+  'leg_curl_lying',
+  'dumbbell_bench_press_flat',
+  'decline_bench_press',
+  'dumbbell_chest_fly',
+  'pec_deck_fly',
+  't_bar_row',
+  'walking_lunge_dumbbell',
+  'preacher_curl_ez',
+  'barbell_back_squat_low_bar',
+  'paused_back_squat',
+  'competition_bench_press_paused',
+  'deficit_deadlift',
+  'block_pull_deadlift',
+  'push_press',
+  'split_jerk',
+  'snatch_pull',
+  'dumbbell_one_arm_row',
+  'rear_delt_fly_dumbbell',
+  'upright_row_barbell',
+  'hanging_leg_raise',
+  'strongman_log_press',
+  'atlas_stone_load',
 ];
 const ASYMMETRIC_SIDE_SLUGS = [
   'bulgarian_split_squat_dumbbell',
@@ -51,6 +73,9 @@ const ASYMMETRIC_SIDE_SLUGS = [
   'step_up_right',
   'armwrestling_toproll_right',
   'armwrestling_hook_right',
+  'walking_lunge_dumbbell',
+  'split_jerk',
+  'dumbbell_one_arm_row',
 ];
 
 interface SpecEntry {
@@ -100,7 +125,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('библиотека содержит 36 спек: исходные 5 + 31 силовых/ТА/арм/изоляционных паттернов', () => {
+  it('библиотека содержит 58 спек: исходные 5 + 53 силовых/ТА/арм/изоляционных паттернов', () => {
     const slugs = ALL_SPECS.map((entry) => entry.spec.slug);
     for (const slug of NEW_SPEC_SLUGS) expect(slugs, slug).toContain(slug);
     for (const slug of ASYMMETRIC_SIDE_SLUGS) {
@@ -214,7 +239,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('все 34 силовые/ТА/арм/изоляционные спеки симулируются без исключений на шаге 5% и дают активные пучки', () => {
+  it('все 56 силовых/ТА/арм/изоляционных спек симулируются без исключений на шаге 5% и дают активные пучки', () => {
     const bySlug = new Map(ALL_SPECS.map((entry) => [entry.spec.slug, entry]));
     for (const slug of NEW_SPEC_SLUGS) {
       const entry = bySlug.get(slug);

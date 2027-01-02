@@ -83,10 +83,10 @@ function readTtfHeader(file: string): Record<string, any> {
 }
 
 describe('TalkToFit 3D в биомеханике — данные, ассеты и карта', () => {
-  it('карта покрывает 53 упражнения каталога (24 exact / 29 close, 29 уникальных клипов) и согласована с exercises.json', () => {
+  it('карта покрывает 56 упражнений каталога (24 exact / 32 close, 29 уникальных клипов) и согласована с exercises.json', () => {
     const catalogSlugs = new Set((rawExercises as { exercises: Array<{ slug: string }> }).exercises.map((e) => e.slug));
     const entries = Object.entries(MAP.exercises);
-    expect(entries.length).toBe(53);
+    expect(entries.length).toBe(56);
     expect(MAP.sex).toBe('male');
     expect(MAP.schemaVersion).toBe(1);
     expect(MAP.dataDir).toBe('biomechanics/talktofit');
@@ -116,7 +116,7 @@ describe('TalkToFit 3D в биомеханике — данные, ассеты 
       clips.add(e.clip);
     }
     expect(exact).toBe(24);
-    expect(entries.length - exact).toBe(29);
+    expect(entries.length - exact).toBe(32);
     expect(clips.size).toBe(29);
     // точечные проверки соответствий
     expect(MAP.exercises.barbell_bench_press_flat.clip).toBe('barbell-bench-press');
@@ -132,7 +132,7 @@ describe('TalkToFit 3D в биомеханике — данные, ассеты 
     expect(fs.existsSync(PUB)).toBe(true);
     expect(fs.existsSync(SRC_ASSETS)).toBe(true);
     const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.json'), 'utf8'));
-    expect(manifest.exercisesCount).toBe(53);
+    expect(manifest.exercisesCount).toBe(56);
     expect(manifest.clipsCount).toBe(29);
     expect(manifest.bytes).toBeGreaterThan(10 * 1024 * 1024);
     expect(manifest.bytes).toBeLessThan(18 * 1024 * 1024);

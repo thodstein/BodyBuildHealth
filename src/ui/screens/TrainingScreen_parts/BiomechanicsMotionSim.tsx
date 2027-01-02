@@ -78,6 +78,28 @@ import rawBarbellShrugSpec from '../../../data/biomechanics/motion-sim/barbell-s
 import rawHackSquatSpec from '../../../data/biomechanics/motion-sim/hack-squat.spec.json';
 import rawGobletSquatSpec from '../../../data/biomechanics/motion-sim/goblet-squat.spec.json';
 import rawHyperextension45Spec from '../../../data/biomechanics/motion-sim/hyperextension-45.spec.json';
+import rawLyingLegCurlSpec from '../../../data/biomechanics/motion-sim/lying-leg-curl.spec.json';
+import rawDumbbellBenchPressSpec from '../../../data/biomechanics/motion-sim/dumbbell-bench-press.spec.json';
+import rawDeclineBenchPressSpec from '../../../data/biomechanics/motion-sim/decline-bench-press.spec.json';
+import rawDumbbellChestFlySpec from '../../../data/biomechanics/motion-sim/dumbbell-chest-fly.spec.json';
+import rawPecDeckFlySpec from '../../../data/biomechanics/motion-sim/pec-deck-fly.spec.json';
+import rawTBarRowSpec from '../../../data/biomechanics/motion-sim/t-bar-row.spec.json';
+import rawWalkingLungeSpec from '../../../data/biomechanics/motion-sim/walking-lunge.spec.json';
+import rawPreacherCurlSpec from '../../../data/biomechanics/motion-sim/preacher-curl.spec.json';
+import rawBarbellBackSquatLowBarSpec from '../../../data/biomechanics/motion-sim/barbell-back-squat-low-bar.spec.json';
+import rawPausedBackSquatSpec from '../../../data/biomechanics/motion-sim/paused-back-squat.spec.json';
+import rawCompetitionBenchPressPausedSpec from '../../../data/biomechanics/motion-sim/competition-bench-press-paused.spec.json';
+import rawDeficitDeadliftSpec from '../../../data/biomechanics/motion-sim/deficit-deadlift.spec.json';
+import rawBlockPullDeadliftSpec from '../../../data/biomechanics/motion-sim/block-pull-deadlift.spec.json';
+import rawPushPressSpec from '../../../data/biomechanics/motion-sim/push-press.spec.json';
+import rawSplitJerkSpec from '../../../data/biomechanics/motion-sim/split-jerk.spec.json';
+import rawSnatchPullSpec from '../../../data/biomechanics/motion-sim/snatch-pull.spec.json';
+import rawDumbbellOneArmRowSpec from '../../../data/biomechanics/motion-sim/dumbbell-one-arm-row.spec.json';
+import rawRearDeltFlySpec from '../../../data/biomechanics/motion-sim/rear-delt-fly.spec.json';
+import rawUprightRowSpec from '../../../data/biomechanics/motion-sim/upright-row.spec.json';
+import rawHangingLegRaiseSpec from '../../../data/biomechanics/motion-sim/hanging-leg-raise.spec.json';
+import rawStrongmanLogPressSpec from '../../../data/biomechanics/motion-sim/strongman-log-press.spec.json';
+import rawAtlasStoneLoadSpec from '../../../data/biomechanics/motion-sim/atlas-stone-load.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
@@ -208,7 +230,7 @@ function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpec
 }
 
 /**
- * Библиотека MovementSimSpec для Motion Studio: 36 валидированных FULL_BODY-спек из
+ * Библиотека MovementSimSpec для Motion Studio: 58 валидированных FULL_BODY-спек из
  * `src/data/biomechanics/motion-sim/`. Дефолт — `straight-punch` (первый элемент, slug
  * `straight_punch_right`): счётчики 35/107/8, 31 пучок, 6 фаз и все прежние сводки сохраняются.
  */
@@ -249,6 +271,28 @@ const MOTION_SPEC_LIBRARY: MotionSpecEntry[] = [
   buildMotionSpecEntry(rawHackSquatSpec as unknown as RawSimSpec, 'hack_squat_machine'),
   buildMotionSpecEntry(rawGobletSquatSpec as unknown as RawSimSpec, 'goblet_squat'),
   buildMotionSpecEntry(rawHyperextension45Spec as unknown as RawSimSpec, 'hyperextension_45'),
+  buildMotionSpecEntry(rawLyingLegCurlSpec as unknown as RawSimSpec, 'leg_curl_lying'),
+  buildMotionSpecEntry(rawDumbbellBenchPressSpec as unknown as RawSimSpec, 'dumbbell_bench_press_flat'),
+  buildMotionSpecEntry(rawDeclineBenchPressSpec as unknown as RawSimSpec, 'decline_bench_press'),
+  buildMotionSpecEntry(rawDumbbellChestFlySpec as unknown as RawSimSpec, 'dumbbell_chest_fly'),
+  buildMotionSpecEntry(rawPecDeckFlySpec as unknown as RawSimSpec, 'pec_deck_fly'),
+  buildMotionSpecEntry(rawTBarRowSpec as unknown as RawSimSpec, 't_bar_row'),
+  buildMotionSpecEntry(rawWalkingLungeSpec as unknown as RawSimSpec, 'walking_lunge_dumbbell'),
+  buildMotionSpecEntry(rawPreacherCurlSpec as unknown as RawSimSpec, 'preacher_curl_ez'),
+  buildMotionSpecEntry(rawBarbellBackSquatLowBarSpec as unknown as RawSimSpec, 'barbell_back_squat_low_bar'),
+  buildMotionSpecEntry(rawPausedBackSquatSpec as unknown as RawSimSpec, 'paused_back_squat'),
+  buildMotionSpecEntry(rawCompetitionBenchPressPausedSpec as unknown as RawSimSpec, 'competition_bench_press_paused'),
+  buildMotionSpecEntry(rawDeficitDeadliftSpec as unknown as RawSimSpec, 'deficit_deadlift'),
+  buildMotionSpecEntry(rawBlockPullDeadliftSpec as unknown as RawSimSpec, 'block_pull_deadlift'),
+  buildMotionSpecEntry(rawPushPressSpec as unknown as RawSimSpec, 'push_press'),
+  buildMotionSpecEntry(rawSplitJerkSpec as unknown as RawSimSpec, 'split_jerk'),
+  buildMotionSpecEntry(rawSnatchPullSpec as unknown as RawSimSpec, 'snatch_pull'),
+  buildMotionSpecEntry(rawDumbbellOneArmRowSpec as unknown as RawSimSpec, 'dumbbell_one_arm_row'),
+  buildMotionSpecEntry(rawRearDeltFlySpec as unknown as RawSimSpec, 'rear_delt_fly_dumbbell'),
+  buildMotionSpecEntry(rawUprightRowSpec as unknown as RawSimSpec, 'upright_row_barbell'),
+  buildMotionSpecEntry(rawHangingLegRaiseSpec as unknown as RawSimSpec, 'hanging_leg_raise'),
+  buildMotionSpecEntry(rawStrongmanLogPressSpec as unknown as RawSimSpec, 'strongman_log_press'),
+  buildMotionSpecEntry(rawAtlasStoneLoadSpec as unknown as RawSimSpec, 'atlas_stone_load'),
 ];
 const DEFAULT_MOTION_SPEC_SLUG = MOTION_SPEC_LIBRARY[0]?.slug ?? 'straight_punch_right';
 const DEFAULT_MOTION_SPEC_ENTRY = MOTION_SPEC_LIBRARY[0];
