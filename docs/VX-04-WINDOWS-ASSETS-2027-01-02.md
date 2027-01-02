@@ -2,7 +2,8 @@
 
 > Волна 34, §8.7 `docs/MASTER-PLAN-2026-12-30.md`: тяжёлые 3D/медиа-паки — **только Windows-версия**
 > (`desktop`), мобильные ветки и APK/PWA-бюджет не затрагиваются. Биомеханика/3D frozen до окна биомеханики.
-> В этой волне сделан **только скрипт + документация**; `desktop/**` **не трогался**, полный `--fetch` не запускался.
+> В этой волне сделан **только скрипт + документация**; `desktop/**` **не трогался**. Полный `--fetch`
+> проверен 2027-01-02 в `.tmp/vx-desktop-assets` (см. §5) — в `desktop/**`/`public/**` ничего не попало.
 
 ## 1. Паки (донор SportsReflector Open, CC BY 4.0, <https://sportsreflector.com/animations>)
 
@@ -31,8 +32,8 @@
   защищённый каталог отклоняется **до сети**. Существующая непустая папка без `manifest.json` не перезаписывается.
 - `--max-mb M`: предохранитель общего объёма. При `--fetch` после чтения метаданных (до загрузки файлов)
   отказ, если сумма > M; проверено: `--fetch --max-mb 10` → exit 1, папка не создана.
-- `--fetch` в этой волне **не запускался** (объём 73.57 МиБ; решение «не скачивать сейчас»). Скрипт
-  проверен на `--list`, `--help` и отказах до сети/загрузки.
+- `--fetch` проверен 2027-01-02 (см. §5): полный набор 3 репозиториев / 1 150 файлов скачан в
+  `.tmp/vx-desktop-assets` (вне `desktop/**` и `public/**`), `manifest.json` + `ATTRIBUTION.md` записаны.
 
 ## 3. Как запускать (Windows-дорожка)
 
@@ -66,3 +67,16 @@ node scripts/sync-vx-desktop-assets.mjs --fetch --max-mb 10 --out .tmp/vx-deskto
 - **Риски**: `--fetch` тянет ~77 МБ / 1 150 файлов (нужен запас места и времени; GitHub API/raw лимиты —
   анонимно 60 запросов/час на API, raw без лимита API); `pose-3d` Parquet 15.55 МиБ требует отдельного
   парсера в Windows-части; golden ROM/правила — эвристики донора, не физиологическая норма.
+
+## 5. Проверка полного `--fetch` (2027-01-02)
+
+Команда: `node scripts/sync-vx-desktop-assets.mjs --fetch --out .tmp/vx-desktop-assets` → exit 0.
+
+- `[vx-desktop] --fetch готово: D:\BodyBuildHealth\.tmp\vx-desktop-assets — 3 репо, 1150 файлов,
+  73.78 МБ (77 365 630 Б; с manifest.json/ATTRIBUTION.md)`.
+- `manifest.json`: `version: 1`, `pack: sportsreflector-desktop-assets`, `totalFiles: 1150`,
+  `totalBytes: 77 142 144`; репозитории: `sportsreflector-open-pose-3d` — 116 файлов / 26 661 922 Б,
+  `sportsreflector-open-anatomy` — 812 / 18 415 665 Б, `sportsreflector-open-gym-animations` — 222 / 32 064 557 Б
+  (файлы с bytes/sha256, ветка, лицензия); `ATTRIBUTION.md` на месте.
+- Контроль границ: `git status` не показывает изменений в `desktop/**`/`public/**`; каталог назначения —
+  gitignored `.tmp/` (после проверки временная папка удаляется).

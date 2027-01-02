@@ -33,12 +33,26 @@ import { isDesktopApp } from '../../../core/app-platform';
 import { hapticImpact } from '../../../core/telegram';
 import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
+import { vbtQualityFromVideoFrames, type VbtVlQuality } from '../../../engines/lms/pl-vbt-loop.engine';
+
+/** V-04: результат видео-разбора подхода для VBT-контура плеера. */
+export interface PLSetVideoAnalysis {
+  /** Средняя концентрическая скорость подхода (MCV), м/с; null — не измерена. */
+  velocity: number | null;
+  /** Качество трекинга для Velocity Loss ('ok' — принимать, 'low'/'unknown' — игнорировать VL). */
+  vlQuality: VbtVlQuality;
+  /** Доля кадров с треком грифа (0..1), если измерима. */
+  detectionRate?: number;
+  velocityLossPct?: number | null;
+}
 
 export interface PLSetVideoButtonProps {
   date: string;
   exercise: string;
   setNumber: number;
   onNote?: (msg: string) => void;
+  /** V-04: сообщить плееру скорость и качество трекинга из разбора этого подхода. */
+  onAnalyzedSet?: (analysis: PLSetVideoAnalysis) => void;
 }
 
 const getStorage = (): Storage | null => {
@@ -66,7 +80,13 @@ function formatStorageMb(bytes: number): string {
   return mb.toFixed(1).replace(/\.0$/, '');
 }
 
-export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exercise, setNumber, onNote }) => {
+export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({
+  date,
+  exercise,
+  setNumber,
+  onNote,
+  onAnalyzedSet,
+}) => {
   const [store, setStore] = React.useState<PLSetVideoStore>(() => readSetVideoStore(getStorage()));
   const [busy, setBusy] = React.useState(false);
   const [analyzeOpen, setAnalyzeOpen] = React.useState(false);
@@ -362,17 +382,32 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
                   },
                 });
                 localStorage.setItem('he_cv_reports', JSON.stringify(list.slice(0, 20)));
-              } catch {}
+              } catch {
+                /* битый журнал he_cv_reports не должен ронять разбор */
+              }
+              // V-04: скорость подхода (MCV) и качество трекинга → VBT-контур плеера.
+              const meanV = m.meanConcentricMs;
+              const velocity =
+                typeof meanV === 'number' && Number.isFinite(meanV) && meanV > 0 ? Math.round(meanV * 100) / 100 : null;
               onNote?.(
                 `📐 Разбор готов: ` +
                   [
                     m.barVelocity != null ? `vmax ${m.barVelocity.toFixed(2)} м/с` : '',
+                    velocity != null ? `средняя ${velocity.toFixed(2)} м/с (в VBT)` : '',
                     m.barXLoopCm != null ? `xLoop ${m.barXLoopCm} см` : '',
                     m.romCm != null ? `ROM ${m.romCm} см` : '',
                   ]
                     .filter(Boolean)
                     .join(' · '),
               );
+              // Вызывается после onNote: плеер может заменить сообщение на «скорость из видео + качество».
+              onAnalyzedSet?.({
+                velocity,
+                ...vbtQualityFromVideoFrames(m.frames),
+                ...(typeof m.velocityLossPct === 'number' && Number.isFinite(m.velocityLossPct)
+                  ? { velocityLossPct: m.velocityLossPct }
+                  : {}),
+              });
             }}
           />
         )}

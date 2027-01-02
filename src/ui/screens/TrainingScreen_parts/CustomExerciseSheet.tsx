@@ -24,6 +24,7 @@ import {
   stripImageMetadata,
 } from '../../../engines/studios/custom-exercise-store';
 import { saveTextFileApk } from '../../../core/apk-share';
+import { localIsoDate } from '../../../core/local-date';
 import './TrainingStudio.css';
 import './StudioExerciseExtras.css';
 
@@ -249,7 +250,7 @@ export const CustomExerciseSheet: React.FC<{
         return;
       }
       setTransferBusy(true);
-      const filename = `custom-exercises-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `custom-exercises-${localIsoDate()}.json`;
       const outcome = await saveTextFileApk(filename, json, 'application/json;charset=utf-8');
       if (outcome === 'failed') {
         setTransferStatus({ tone: 'error', text: '⚠ Не удалось сохранить файл своих упражнений' });

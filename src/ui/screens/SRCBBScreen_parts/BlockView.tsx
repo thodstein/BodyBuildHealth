@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 import React from 'react';
 import type { LMSBuildOutput } from '../../../engines/lms/lms-builder.engine';
 import { BbFoldCard } from '../TrainingScreen_parts/training-ui';

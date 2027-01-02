@@ -4,7 +4,9 @@
  * Чистый офлайн-движок поверх `src/data/booca/fitness-motions.json` (генерируется
  * `scripts/import-booca-fitness.mjs --fetch`): 375 силовых движений в 8 группах с метками
  * доказательности донора (🟢 verified / 🟡 partly / ⚪ calculated), привязкой к 8 пакам
- * `fitness_*.bin` и фазами из JSON-шапок паков (бинарные кадры НЕ импортированы).
+ * `fitness_*.bin`; у каждого движения — СОБСТВЕННЫЕ фазы/кадры/fps/оборудование/contactSec
+ * из JSON-заголовка его блока .bin, у пака — шапка первого блока (offset 0) для совместимости.
+ * Бинарные кадры НЕ импортированы и не хранятся.
  *
  * Инварианты:
  *  • сеть/диск не читаются; всё детерминировано (никаких Date.now/Math.random);
@@ -32,6 +34,18 @@ export interface BoocaMotion {
   pack?: string;
   /** Относительный путь скачанного постера (`img/<slug>.webp`) — только если файл реально скачан. */
   image?: string;
+  /** Собственные кадры движения (`n` из JSON-заголовка его блока .bin). */
+  frames?: number;
+  /** Собственный fps движения. */
+  fps?: number;
+  /** Длительность движения, с (`frames / fps`, округлено до 3 знаков). */
+  durationSec?: number;
+  /** Индивидуальные фазы движения `[label, startSec, endSec]` из его блока .bin. */
+  phases?: BoocaPackPhase[];
+  /** Оборудование движения (`ding[].art`, уникальные, немецкие ключи донора). */
+  equipment?: string[];
+  /** Секунда контакта/минимума из `kontakt` блока движения. */
+  contactSec?: number;
 }
 
 export interface BoocaGroup {
@@ -173,6 +187,16 @@ function parseProvenance(raw: unknown): BoocaProvenance {
   };
 }
 
+function parsePhaseList(raw: unknown): BoocaPackPhase[] {
+  if (!Array.isArray(raw)) return [];
+  const phases: BoocaPackPhase[] = [];
+  for (const item of raw) {
+    const phase = parsePhase(item);
+    if (phase) phases.push(phase);
+  }
+  return phases;
+}
+
 function parseMotion(raw: unknown): BoocaMotion | null {
   if (!isRecord(raw)) return null;
   const name = nonEmptyString(raw.name);
@@ -183,7 +207,27 @@ function parseMotion(raw: unknown): BoocaMotion | null {
   if (pack) motion.pack = pack;
   const image = nonEmptyString(raw.image);
   if (image && SAFE_IMAGE_RE.test(image)) motion.image = image;
+  const frames = finiteNumber(raw.frames);
+  if (frames !== null && frames > 0) motion.frames = frames;
+  const fps = finiteNumber(raw.fps);
+  if (fps !== null && fps > 0) motion.fps = fps;
+  const durationSec = finiteNumber(raw.durationSec);
+  if (durationSec !== null && durationSec > 0) motion.durationSec = durationSec;
+  const phases = parsePhaseList(raw.phases);
+  if (phases.length > 0) motion.phases = phases;
+  if (Array.isArray(raw.equipment)) {
+    motion.equipment = raw.equipment.map((x) => nonEmptyString(x)).filter((x): x is string => Boolean(x));
+  }
+  const contactSec = finiteNumber(raw.contactSec);
+  if (contactSec !== null && contactSec >= 0) motion.contactSec = contactSec;
   return motion;
+}
+
+function cloneMotion(motion: BoocaMotion): BoocaMotion {
+  const copy: BoocaMotion = { ...motion };
+  if (motion.phases) copy.phases = motion.phases.map((phase) => ({ ...phase }));
+  if (motion.equipment) copy.equipment = [...motion.equipment];
+  return copy;
 }
 
 function parseGroup(raw: unknown): BoocaGroup | null {
@@ -223,11 +267,7 @@ function parsePack(raw: unknown): BoocaPack | null {
   const durationSec = finiteNumber(raw.durationSec);
   if (!id || !file || frames === null || frames <= 0 || fps === null || fps <= 0 || durationSec === null) return null;
   if (!Array.isArray(raw.phases) || raw.phases.length === 0) return null;
-  const phases: BoocaPackPhase[] = [];
-  for (const item of raw.phases) {
-    const phase = parsePhase(item);
-    if (phase) phases.push(phase);
-  }
+  const phases = parsePhaseList(raw.phases);
   if (phases.length === 0) return null;
   const equipment = Array.isArray(raw.equipment)
     ? raw.equipment.map((x) => nonEmptyString(x)).filter((x): x is string => Boolean(x))
@@ -298,7 +338,7 @@ export function normalizeBoocaQuery(text: string): string {
 export function listBoocaGroups(): BoocaGroup[] {
   return DATA.groups.map((group) => ({
     ...group,
-    motions: group.motions.map((motion) => ({ ...motion })),
+    motions: group.motions.map(cloneMotion),
   }));
 }
 
@@ -332,7 +372,7 @@ export function listBoocaMotions(opts?: BoocaMotionFilter): BoocaMotion[] {
         const hay = `${motionHay} ${groupHay}`;
         if (!tokens.every((token) => hay.includes(token))) continue;
       }
-      out.push({ ...motion });
+      out.push(cloneMotion(motion));
     }
   }
   return out;
@@ -360,11 +400,50 @@ export function boocaStats(): BoocaStats {
   return { total, verified, partly, calculated, groups: DATA.groups.length };
 }
 
-/** Фазы пака (копии) — детерминированный порядок; неизвестный пак → []. */
+/** Фазы пака (копии) — шапка первого блока (offset 0); неизвестный пак → []. */
 export function boocaPhasesForPack(packId: string): BoocaPackPhase[] {
   const pack = DATA.packs.find((item) => item.id === packId);
   if (!pack) return [];
   return pack.phases.map((phase) => ({ ...phase }));
+}
+
+/**
+ * Фазы движения (копии): собственные из его JSON-заголовка; для legacy-записей без phases —
+ * фазы пака из явного аргумента `pack` (объект или id), иначе по `motion.pack`; нет данных → [].
+ */
+export function boocaPhasesForMotion(motion: BoocaMotion, pack?: BoocaPack | string | null): BoocaPackPhase[] {
+  if (Array.isArray(motion.phases) && motion.phases.length > 0) {
+    return motion.phases.map((phase) => ({ ...phase }));
+  }
+  if (pack && typeof pack === 'object' && Array.isArray(pack.phases) && pack.phases.length > 0) {
+    return pack.phases.map((phase) => ({ ...phase }));
+  }
+  const packId = typeof pack === 'string' ? pack : pack ? pack.id : motion.pack;
+  return packId ? boocaPhasesForPack(packId) : [];
+}
+
+/**
+ * Длительность движения, с: собственная `durationSec`, иначе `frames / fps`,
+ * иначе длительность пака (аргумент `pack` или `motion.pack`); нет данных → null.
+ */
+export function boocaMotionDurationSec(motion: BoocaMotion, pack?: BoocaPack | string | null): number | null {
+  if (typeof motion.durationSec === 'number' && Number.isFinite(motion.durationSec)) return motion.durationSec;
+  if (
+    typeof motion.frames === 'number' &&
+    Number.isFinite(motion.frames) &&
+    typeof motion.fps === 'number' &&
+    Number.isFinite(motion.fps) &&
+    motion.fps > 0
+  ) {
+    return Math.round((motion.frames / motion.fps) * 1000) / 1000;
+  }
+  if (pack && typeof pack === 'object' && typeof pack.durationSec === 'number' && Number.isFinite(pack.durationSec)) {
+    return pack.durationSec;
+  }
+  const packId = typeof pack === 'string' ? pack : pack ? pack.id : motion.pack;
+  if (!packId) return null;
+  const found = DATA.packs.find((item) => item.id === packId);
+  return found ? found.durationSec : null;
 }
 
 /** Дата генерации данных (фиксированная строка из импортёра, не текущее время). */

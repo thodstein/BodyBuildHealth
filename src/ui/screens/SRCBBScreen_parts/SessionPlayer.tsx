@@ -92,7 +92,7 @@ import {
   IN as TRAIN_IN,
 } from '../TrainingScreen_parts/training-ui';
 import { readPLCheckin, applyReadinessToDay, PL_CHECKIN_EVENT } from '../../../engines/lms/pl-readiness-adjust.engine';
-import { adviseVBTNextSet, type VBTSetSample } from '../../../engines/lms/pl-vbt-loop.engine';
+import { adviseVBTNextSet, type VBTSetSample, type VbtVlQuality } from '../../../engines/lms/pl-vbt-loop.engine';
 import { PLSetVideoButton } from './PLSetVideoButton';
 import {
   WorkoutSummaryReport,
@@ -729,6 +729,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   const [restHistory, setRestHistory] = useState<{ exercise: string; duration: number; timestamp: string }[]>([]);
   // P11: VBT-ввод скорости штанги (м/с) на сет + авторегуляция по потере скорости
   const [vel, setVel] = useState<Record<string, number>>({});
+  /**
+   * V-04: качество Velocity Loss для скоростей из видео-разбора подхода (ключ `${ei}_${si}`).
+   * Ручной ввод скорости сюда не попадает — для него действует обратная совместимость (ok).
+   */
+  const [velVideoQuality, setVelVideoQuality] = useState<
+    Record<string, { vlQuality: VbtVlQuality; detectionRate?: number }>
+  >({});
   /** Фаза 6, п.10: сообщение по видео подхода (показывается только у своего сета). */
   const [videoNote, setVideoNote] = useState<{ key: string; msg: string } | null>(null);
   const [mmco, setMMCOpen] = useState<string>('');
@@ -1608,6 +1615,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     // прогресс прошлой сессии и таймеры не переезжают в неё (иначе VBT-панель
     // сразу показывала совет по вчерашним подходам).
     setVel({});
+    setVelVideoQuality({});
     setVbtOverride({});
     setMMCVals({});
     setExerciseProgress({});
@@ -3754,6 +3762,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       setDraftsRef.current = {};
       setPrefill({});
       setVel({});
+      setVelVideoQuality({});
       setVbtOverride({});
       setMMCVals({});
       setExerciseProgress({});
@@ -6325,14 +6334,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               widgetPushRef.current = 0;
               pushWorkoutAndTrainingWidgets();
             }}
-            onPatchVelocity={(keyName, value) =>
+            onPatchVelocity={(keyName, value) => {
               setVel((prev) => {
                 const next = { ...prev };
                 if (Number.isFinite(value) && value > 0) next[keyName] = value;
                 else delete next[keyName];
                 return next;
-              })
-            }
+              });
+              // Ручная правка скорости снимает метку «из видео»: значение снова считается ручным (VL ok).
+              setVelVideoQuality((prev) => {
+                if (!(keyName in prev)) return prev;
+                const next = { ...prev };
+                delete next[keyName];
+                return next;
+              });
+            }}
             onPatchMmc={(keyName, value) => setMMCVals((prev) => ({ ...prev, [keyName]: value }))}
             onChangeVbtIntent={(v) => setVbtIntent(v)}
           />
@@ -8061,14 +8077,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             value={typeof vel[k] === 'number' && vel[k] > 0 ? vel[k] : null}
                             ariaLabel="скорость м/с"
                             onDraft={(v) => setOptionalDraft(k, 'velocity', v)}
-                            onCommit={(v) =>
+                            onCommit={(v) => {
                               setVel((p) => {
                                 const next = { ...p };
                                 if (v == null) delete next[k];
                                 else next[k] = v;
                                 return next;
-                              })
-                            }
+                              });
+                              // Ручная правка скорости снимает метку «из видео» (VL считается ручным = ok).
+                              setVelVideoQuality((prev) => {
+                                if (!(k in prev)) return prev;
+                                const next = { ...prev };
+                                delete next[k];
+                                return next;
+                              });
+                            }}
                           />
                           {/* G9: изометрия — секунды удержания. Поле есть только у сета с
                             плановым холдом; очистка = «холда не было», а не 0 с. */}
@@ -8105,6 +8128,28 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             exercise={ex.name}
                             setNumber={si + 1}
                             onNote={(msg) => setVideoNote({ key: k, msg })}
+                            onAnalyzedSet={(a) => {
+                              if (a.velocity == null) return;
+                              const velocity = a.velocity;
+                              setVel((p) => ({ ...p, [k]: velocity }));
+                              setVelVideoQuality((p) => ({
+                                ...p,
+                                [k]:
+                                  a.detectionRate != null
+                                    ? { vlQuality: a.vlQuality, detectionRate: a.detectionRate }
+                                    : { vlQuality: a.vlQuality },
+                              }));
+                              const qLabel =
+                                a.vlQuality === 'ok'
+                                  ? 'трекинг ок — VL учитывается'
+                                  : a.vlQuality === 'low'
+                                    ? 'низкое качество трекинга — VL не учитывается'
+                                    : 'качество трекинга неизвестно — VL не учитывается';
+                              setVideoNote({
+                                key: k,
+                                msg: `📐 Скорость из видео ${velocity.toFixed(2)} м/с (${qLabel})`,
+                              });
+                            }}
                           />
                           <button
                             type="button"
@@ -8596,10 +8641,22 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 {(() => {
                   const samples: VBTSetSample[] = [];
                   ex.targetSets.forEach((t, si) => {
-                    const v = vel[keyFor(ei, si)];
+                    const setNameKey = keyFor(ei, si);
+                    const v = vel[setNameKey];
                     if (!v || v <= 0) return;
-                    const av = vals[keyFor(ei, si)];
-                    samples.push({ weight: av?.weight ?? t.weight, reps: av?.reps ?? t.reps, velocity: v });
+                    const av = vals[setNameKey];
+                    const q = velVideoQuality[setNameKey];
+                    samples.push({
+                      weight: av?.weight ?? t.weight,
+                      reps: av?.reps ?? t.reps,
+                      velocity: v,
+                      ...(q
+                        ? {
+                            vlQuality: q.vlQuality,
+                            ...(q.detectionRate != null ? { detectionRate: q.detectionRate } : {}),
+                          }
+                        : {}),
+                    });
                   });
                   if (samples.length === 0) return null;
                   const nextIdx = ex.targetSets.findIndex(
@@ -8612,7 +8669,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     samples.map((v2) => v2.velocity),
                     thr,
                   );
-                  const over = !!vl?.exceeded;
+                  // V-04: при low/unknown качестве трекинга VL справочный — не красим карточку в «СТОП».
+                  const over = !!vl?.exceeded && !advice.vlIgnored;
                   const k2 = nextIdx >= 0 ? keyFor(ei, nextIdx) : '';
                   const applied = k2 ? vbtOverride[k2] : undefined;
                   const canApply =
@@ -8636,12 +8694,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           ⚡ VBT: потеря скорости {vl.lossPct}% ({vl.bestVelocity}→{vl.lastVelocity} м/с, порог {thr}%)
                         </div>
                       )}
-                      {vl && (
+                      {vl && !advice.vlIgnored && (
                         <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>
                           {over
                             ? '🔴 СТОП — порог превышен, заканчивайте подход'
                             : '🟢 ещё ~' + vl.remainingReps + ' повторов до порога'}{' '}
                           · {velocityLossZone(vl.lossPct)}
+                        </div>
+                      )}
+                      {advice.vlQuality !== 'ok' && advice.vlQualityNote && (
+                        <div
+                          data-pl="vbt-vl-note"
+                          role="status"
+                          style={{ fontSize: 10, color: 'var(--warning, #f59e0b)', marginTop: 2, lineHeight: 1.35 }}
+                        >
+                          {advice.vlQualityNote}
                         </div>
                       )}
                       <div

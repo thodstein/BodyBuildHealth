@@ -11,6 +11,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { localIsoDate } from '../../../core/local-date';
 import { Icon } from '../../kit/Icon';
 import {
   canPersistDiagCases,
@@ -247,7 +248,7 @@ export const DiagnosticCasesPanel: React.FC<DiagnosticCasesPanelProps> = ({
   };
 
   const exportIcs = async (c: DiagnosticCase) => {
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localIsoDate();
     const out = await saveTextFileApk(
       `diag-retest-${c.direction}-${stamp}.ics`,
       buildDiagRetestIcs(c, new Date(), locale),

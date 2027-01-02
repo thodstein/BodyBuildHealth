@@ -48,6 +48,8 @@ import {
   BOOCA_DISCLAIMER,
   BOOCA_PROVENANCE,
   BOOCA_TIER_HINTS,
+  boocaMotionDurationSec,
+  boocaPhasesForMotion,
   boocaPhasesForPack,
   boocaStats,
   boocaTierLabel,
@@ -209,6 +211,8 @@ const BoocaReferenceBlock: React.FC = () => {
               const colors = BOOCA_TIER_COLORS[m.tier];
               const packGroup = packs.find((p) => p.id === m.pack)?.group;
               const groupLabel = groupLabelOf(packGroup);
+              const motionPhases = boocaPhasesForMotion(m);
+              const motionDuration = boocaMotionDurationSec(m);
               return (
                 <div
                   key={m.slug}
@@ -271,6 +275,38 @@ const BoocaReferenceBlock: React.FC = () => {
                       </span>
                     )}
                   </div>
+                  {(motionDuration !== null || typeof m.frames === 'number') && (
+                    <div data-booca-motion-duration style={{ fontSize: 10, color: DIM, lineHeight: 1.4 }}>
+                      {typeof m.frames === 'number' ? `Кадры: ${m.frames}` : null}
+                      {typeof m.frames === 'number' && typeof m.fps === 'number' ? ` · ${m.fps} fps` : null}
+                      {motionDuration !== null ? ` · ${motionDuration} с` : null}
+                    </div>
+                  )}
+                  {motionPhases.length > 0 && (
+                    <div
+                      data-booca-motion-phases
+                      aria-label={`Индивидуальные фазы движения ${m.name}`}
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                    >
+                      {motionPhases.map((ph, idx) => (
+                        <span
+                          key={`${ph.label}-${idx}`}
+                          data-booca-motion-phase={ph.label}
+                          style={{
+                            ...pill,
+                            marginRight: 0,
+                            marginBottom: 0,
+                            padding: '2px 6px',
+                            background: 'var(--surface-2, rgba(255,255,255,0.04))',
+                            color: DIM,
+                            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          }}
+                        >
+                          {ph.label} {ph.startSec}–{ph.endSec} с
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -285,7 +321,11 @@ const BoocaReferenceBlock: React.FC = () => {
 
       <div style={{ display: 'grid', gap: 6 }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #fff)' }}>
-          Паки движений: фазы и оборудование (без бинарных кадров)
+          Паки движений: шапка первого блока (offset 0) и оборудование — кадры не храним
+        </div>
+        <div data-booca-packs-note style={{ fontSize: 11, color: DIM, lineHeight: 1.5 }}>
+          Индивидуальные фазы каждого движения — в его карточке выше (из JSON-заголовков блоков .bin); бинарные кадры не
+          сохраняются.
         </div>
         {packs.map((pack) => {
           const phases = boocaPhasesForPack(pack.id);
@@ -312,7 +352,7 @@ const BoocaReferenceBlock: React.FC = () => {
                 {pack.motionCount !== undefined ? ` · движений: ${pack.motionCount}` : ''}
               </div>
               <div>
-                Фазы:{' '}
+                Фазы первого блока:{' '}
                 {phases.length > 0
                   ? phases.map((ph) => `${ph.label}: ${ph.startSec}–${ph.endSec} с`).join(' · ')
                   : 'нет данных'}

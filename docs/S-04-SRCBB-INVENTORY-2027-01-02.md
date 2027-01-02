@@ -6,6 +6,11 @@
 **Статус волны 33:** только инвентаризация и план. **Ничего не удалено, не перемещено и не перемаршрутизировано.**
 `SRCBBScreen` по-прежнему импортируется и рендерится как раньше; весь код `SRCBBScreen_parts/**` на месте.
 
+**Статус этапа 1 (2027-01-02, доработка после волны 33/34):** реализован Rust-гард `he-verify srcbb`
+(`tools/he-verify/src/srcbb.rs`, npm `verify:srcbb`, шаг CI), legacy-маркеры добавлены в `SRCBBScreen.tsx` и
+13 legacy-only файлов, смешанный импорт `TrainingScreen.tsx:1987` исправлен на `import type { PlayerDay }`.
+Подробности — §7 ниже. Этапы 2–3 (перенос/архивация) не выполнялись.
+
 Методика: статический скан `src/**/*.ts(x)` (граф импортов prod-файлов, размеры в строках/байтах исходника),
 плюс точечный grep `SRCBBScreen`/`SRCBBScreen_parts` по тестам и `readFileSync`-гардам. Цифры — на 2027-01-02.
 
@@ -280,3 +285,30 @@ prod-файлы (без `__tests__`), путь внутри `SRCBBScreen_parts/`
 - **Прочее:** `ProMetricsPanel` помечен `@deprecated` (кроме `FFChart`), но `rest-hooks-native.test.tsx` рендерит
   `ProMetricsPanel` — при архивации панели (этап 3) перенести/убрать этот тест. `PlannerToolsPanel` внутри
   `SRCBBScreen` уже содержит v2-хабы — при выносе ПЛ-авто проверить, что ссылки/якоря на них не потеряны.
+
+---
+
+## 7. Этап 1 выполнен (2027-01-02): гард, маркеры, lazy-импорт
+
+- **Гард `verify:srcbb`** → `he-verify srcbb` (`tools/he-verify/src/srcbb.rs`; зарегистрирован в `main.rs`,
+  `package.json`, `.github/workflows/ci.yml`; 8 Rust-юнит-тестов, включая прогон по реальному репозиторию).
+  Проверяет:
+  - `SRCBBScreen` импортируется только из `PlannerPlAuto.tsx` (allowlist из 1 файла);
+  - `PlannerPlAuto` остаётся lazy в `TrainingScreen.tsx` (динамический `import()`, без статического импорта);
+  - внешние потребители `SRCBBScreen_parts/**` — снимок baseline: 64 prod-файла (allowlist) и 16 напрямую
+    импортируемых shared-файлов (allowlist); новые внешние импорты и новые цели запрещены без осознанного
+    обновления снимка;
+  - `SRCBBScreen.tsx` (базлайн 5 033 строки + маркер = 5 034) и 13 legacy-only файлов (базлайн 11 266 + 13
+    маркеров = 11 279 строк, с пер-файловыми потолками) не растут и несут маркер
+    `LEGACY PL-AUTO — не расширять, новые фичи только в v2`;
+  - в `SRCBBScreen_parts` не больше 56 prod-файлов; `PeakingPanel.tsx` остаётся `@deprecated`;
+  - `TrainingScreen.tsx` не импортирует значение `SessionPlayer` (только `import type { PlayerDay }`).
+- **Маркеры** добавлены в 14 файлов (SRCBBScreen.tsx + 13 legacy-only, вставка одной строки в шапку, логика не
+  менялась; BOM у `PLSeasonBuilder.tsx` сохранён).
+- **Исправлен дефект бандла:** `TrainingScreen.tsx:1987` — `import { SessionPlayer, type PlayerDay }` →
+  `import type { PlayerDay }` (значение не использовалось; тяжёлый модуль плеера больше не тянется в чанк
+  `TrainingScreen` смешанным импортом).
+- **Проверки этапа 1:** `he-verify srcbb` → OK (`56 parts prod-файлов, 64 внешних импортёров (baseline 64),
+  16 shared-целей (baseline 16)`); `cargo test --manifest-path tools/he-verify/Cargo.toml srcbb` → 8 passed;
+  `tsgo --noEmit` exit 0; целевые тесты S-04 (7 файлов / 143 теста) и session-player/pl — зелёные.
+- **Остаётся этап 2/3** (перенос shared-библиотек и перевод маршрута ПЛ-авто на v2) — отдельные PR по плану §4.

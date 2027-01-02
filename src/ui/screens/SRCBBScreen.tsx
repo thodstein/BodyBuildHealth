@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LMS_CYCLES, getCycleById, normalizeCycleDirection } from '../../data/lms-cycles/lms-cycle-index';
 import { rankCycles, explainSelection } from '../../engines/lms/lms-selector.engine';

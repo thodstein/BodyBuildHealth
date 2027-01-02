@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 /**
  * taper-state.tsx — 🏁 ТАПЕР-STATE ПЛ-авто (Этап 3 разгрузки SRCBBScreen).
  *

@@ -32,6 +32,7 @@ jobs:
           npm run verify:apk-ci
           npm run verify:windows-ci
           npm run verify:ios-ci
+          npm run verify:srcbb
       - name: Guard crate tests (he-verify)
         run: cargo test --manifest-path tools/he-verify/Cargo.toml --quiet
       - name: Desktop (Windows) tests

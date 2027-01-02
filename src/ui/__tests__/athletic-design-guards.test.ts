@@ -92,8 +92,9 @@ describe('Athletic Precision: APK-полировка (hero, скроллбары
   });
 
   it('подписи hero-карточек Лаборатории и Профиля переносятся на 2 строки (не режутся)', () => {
-    expect(labsScreen).toContain('WebkitLineClamp:2');
-    expect(profileHero).toContain('WebkitLineClamp: 2');
+    // Форматирование пробела после двоеточия не важно — важен сам clamp на 2 строки.
+    expect(labsScreen).toMatch(/WebkitLineClamp:\s*2\b/);
+    expect(profileHero).toMatch(/WebkitLineClamp:\s*2\b/);
   });
 
   it('APK hero-хабы резервируют нижнюю полосу под FAB «+» (padding-bottom 96px)', () => {

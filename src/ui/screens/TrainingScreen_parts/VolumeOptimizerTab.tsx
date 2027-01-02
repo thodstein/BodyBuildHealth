@@ -137,7 +137,7 @@ interface NumberCellProps {
   placeholder?: string;
 }
 
-/** Типизированное чтение поля строки без `any` (ключ ограничен полями ProExerciseRow). */
+/** Типизированное чтение поля строки без приведения к произвольному типу (ключ ограничен полями ProExerciseRow). */
 function getRowField<K extends keyof ProExerciseRow>(row: ProExerciseRow, field: K): ProExerciseRow[K] {
   return row[field];
 }
@@ -163,6 +163,36 @@ function sameRowContent(a: ProExerciseRow[], b: ProExerciseRow[]): boolean {
     }
   }
   return true;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Чтение вложенного поля из неизвестного объекта профиля (legacy/частичные данные → undefined). */
+function readNested(value: unknown, path: readonly string[]): unknown {
+  let cur: unknown = value;
+  for (const key of path) {
+    if (!isRecord(cur)) return undefined;
+    cur = cur[key];
+  }
+  return cur;
+}
+
+/** Слабые группы профиля (settings.training.weakPoints): только непустые строки, безопасно для старых данных. */
+export function readVolumeWeakPoints(profile: unknown): string[] {
+  const raw = readNested(profile, ['settings', 'training', 'weakPoints']);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((w: unknown): w is string => typeof w === 'string' && w.trim().length > 0);
+}
+
+/** Инвентарь профиля: settings.training.equipment с legacy-фолбэком training.equipment. */
+export function readVolumeEquipment(profile: unknown): string[] | undefined {
+  const raw =
+    readNested(profile, ['settings', 'training', 'equipment']) ?? readNested(profile, ['training', 'equipment']);
+  if (!Array.isArray(raw)) return undefined;
+  const clean = raw.map((s: unknown) => String(s)).filter(Boolean);
+  return clean.length ? clean : undefined;
 }
 
 function parseCellDraft(
@@ -289,7 +319,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   calVersion,
   useCalibration,
 }) => {
-  const { profile } = useDataLink();
+  const { profile, labAnalysis } = useDataLink();
   const [level, setLevel] = useState<TrainingLevel>(
     (profile?.settings.trainingLevel as TrainingLevel) ?? 'intermediate',
   );
@@ -366,23 +396,10 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   const [improving, setImproving] = useState(false);
   const [flash, setFlash] = useState<string>('');
   const [snapshots, setSnapshots] = useState<VolumeSnapshot[]>(() => loadVolumeSnapshots());
-  const weakPoints: string[] = (profile?.settings as any)?.training?.weakPoints ?? [];
-  const labAnalysis = (profile?.settings as any)?.labs ?? null;
+  const weakPoints: string[] = useMemo(() => readVolumeWeakPoints(profile), [profile]);
 
   // Д1: инвентарь профиля (паттерн BBDiagnosticsHub:315) — фильтр SFR-свапов
-  const profileEquipment: string[] | undefined = useMemo(() => {
-    try {
-      const p: any = profile;
-      const eq = p?.settings?.training?.equipment ?? p?.training?.equipment;
-      if (Array.isArray(eq)) {
-        const clean = eq.map((s) => String(s)).filter(Boolean);
-        return clean.length ? clean : undefined;
-      }
-      return undefined;
-    } catch {
-      return undefined;
-    }
-  }, [profile]);
+  const profileEquipment: string[] | undefined = useMemo(() => readVolumeEquipment(profile), [profile]);
 
   const getOneRM = useCallback(
     (exerciseId: string): number => {
@@ -489,7 +506,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
   // VOLUME_LANDMARKS_DB вместо грубого mrvBase 15/20/24/28; effective-объём с indirect.
   const quality = useMemo(() => {
     if (rows.length === 0) return null;
-    const la = labTrainingAdjust(labAnalysis);
+    const la = labTrainingAdjust(labAnalysis ?? null);
     const eff = effectiveVolumeByMuscle(rows.map((r) => ({ exerciseId: r.exerciseId, day: r.day, sets: r.sets })));
     const wk: Record<string, number> = {};
     rows.forEach((r) => {

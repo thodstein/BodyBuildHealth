@@ -208,7 +208,7 @@ desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторич�
 | UI-W4    | Питание: ✅ W4a-1 — hero на v2 (тёмная обложка, 4 карточки) + `SegmentedRail` 4 разделов, карта 25 вкладок сохранена; ✅ W4b–W4c-1 — слой §127.22 (web+APK light-тема для легаси-инлайн-цветов, accent-контейнеры → `--accent-contrast`, `.plan-glass` APK-light → `--surface-1`, `--info: #1e40af`, `--chart-10/#9a3412`/`--chart-11/#155e75`), микрокегль 9px; QA web 20 / native 30 скриншотов 4 разделов — контраст 0; ✅ W4b-2/W4c-2 — QA всех 25 вкладок: web 100 / APK 150 скриншотов, контраст 0 (hero «Рецепты BB-PP» тёмная обложка, звезда-скрим, бейдж BB, плитки графиков, mh-кит, APK `.card`, boot-loader); ✅ S-03 (Питание) — `NutritionStudioLink` в `metabolic`/`proteinkidney` + мост `he-open-training-tab` (`UI-V2-WAVE20-REPORT-2027-01-01.md`, §6–7) |
 | UI-W5    | Здоровье: Labs/Risks/Pharma/Support + HS-волна 1 (7-я студия «Здоровье»). HS-1 ✅ — реестр 7 студий / 17 разделов, 5 разделов `pulse/labs/body/supps/prevention`, `health-*`/`.hbm-*` в `TrainingStudio.css` (`[data-studio='health']` → `--ok`), отчёт `UI-V2-WAVE21-REPORT-2027-01-01.md`; ✅ HS-1b–HS-1d (L1/L7/L2/L3/L5/L6, P1 3D-организм, B1 полная 2D-карта 95 зон + быстрый лог) + S-03 (Labs → RiskScreen; `embedded`); ✅ HS-2/HS-3 (волна 23, `UI-V2-WAVE23-REPORT-2027-01-01.md`): 8 разделов «Здоровья» (20 всего) — `dynamics`/`visit`/`devices` (D1–D4, V1–V3, W1–W3), S1–S4/S6, L4/L8/L9, B2/B4/B6/B8, P6/X3, Pr3/Pr5/X1/Pr6; guard `health-studio-v2-guard.test.ts`; QA web 32 / native 8 — 0; ✅ доработка 02.01.2027 (`UI-V2-WAVE23-CLEANUP-REPORT-2027-01-02.md`): B2 93 детальных якоря 3D-боли, B5 ссылка в «Суставы», X4 ассистент, Pr3 скрининг по приказу №404н, V3 IndexedDB, R5/R6, EN-хром новых блоков; ⏳ UI-W5 (v2-экран Здоровья) |
 | UI-W6    | ✅ волна 22: Студия диагностики на v2 (DG-01…DG-05; `.dg-*`, 6 хабов без эмодзи/инлайн-стилей, `DiagnosticLab.css` удалён; QA web 36 / native 9 — 0; `UI-V2-WAVE22-REPORT-2027-01-01.md`) |
-| UI-W7    | Полировка: эмодзи → `Icon`, raw-hex/inline-стили → токены, `!important`-долг, финальные QA/контраст 0   |
+| UI-W7    | Полировка: эмодзи → `Icon`, raw-hex/inline-стили → токены, `!important`-долг, финальные QA/контраст 0. ⏳ Долг замерен 02.01.2027 (25 342 эмодзи, 8 603 `!important`, 41 069 inline) — полный свип за Lane A (APK-V4/V5); guard-тесты дизайна зелёные (волна 35) |
 
 ## 8. Как добавить экран/секцию в стиле v2
 
@@ -237,3 +237,17 @@ desktop-web ≥1180 — левый Rail; ⌘K — Command Palette; вторич�
   exercise-media/**`), в UI — `preload="none"`/`loading="lazy"`; вес `dist`/APK вырос осознанно.
 - **Проверки дизайна**: `npm run verify:apk-design` (Rust CLI), `verify:biomechanics` (0 Python-файлов),
   `e2e/a11y-axe-audit.mjs` + `e2e/perf-lighthouse.mjs` (D-23), профильные vitest-сторожа.
+
+## Дополнение 02.01.2027 — волна 35 (хвосты/риски)
+
+- **Сторожа дизайна зелёные**: `design-tokens-v2`, `shared-contrast`, `athletic-design-guards`, `apk-top-pack`,
+  `profile-token-contrast`, `apk-arm-pack`, `profile-w2b-emoji-free`, `apk-w2d-screens`; 3 `✎` в
+  `ProfileScreen_v2` заменены на `NativeIcon name="edit"`.
+- **Визуальный QA новых блоков** — `npm run qa:waves` (`e2e/waves-28-34-visual.mjs`): 13 репрезентативных
+  поверхностей волн 24–34 × 390×844/1440×900 × dark/light, 52/52 шагов PASS, 0 pageErrors/consoleErrors,
+  без горизонтального overflow; axe — 0 serious/critical.
+- **Booca**: у карточек движений индивидуальные фазы и длительность (`data-booca-motion-phases` /
+  `data-booca-motion-duration`); **VX-03**: advisory-карточка `data-testid="biomech-sr-advisory"` (39 алиасов)
+  в «Дефектах»/What-If, математика не меняется; **S-04 этап 1**: `he-verify srcbb` (маркер legacy PL-auto).
+- **UI-W7**: полный свип легаси остаётся Lane A (APK-V4/V5); на нашей стороне — 0 новых эмодзи/сырых стилей,
+  guard-тесты и `verify:apk-design` зелёные.

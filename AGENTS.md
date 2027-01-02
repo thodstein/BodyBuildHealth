@@ -9,7 +9,7 @@ Project root instructions (kept intentionally short). Full audit/changelog histo
 - Dev server: `npm run dev`
 - Production build: `npm run build`
 - APK design markers: `npm run verify:apk-design` (native Rust CLI `tools/he-verify` via `node_modules/.bin/he-verify`; `postinstall` installs the native shim, `npm run verify:build-rs` rebuilds it)
-- Other guards: `verify:biomechanics`, `verify:apk-ci` (same Rust CLI; legacy `scripts/*.mjs` are aliases)
+- Other guards: `verify:biomechanics`, `verify:apk-ci`, `verify:srcbb` (S-04: заморозка legacy PL-auto; same Rust CLI; legacy `scripts/*.mjs` are aliases)
 - Tests: `npm test` / `test:*` use Vitest `threads` pool (`vitest.config.ts`: adaptive `maxThreads ≤ 4`)
 
 ## Working rules

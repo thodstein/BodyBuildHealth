@@ -12,11 +12,14 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  SPORTSREFLECTOR_BME_ALIAS_COUNT,
+  SPORTSREFLECTOR_BME_SLUG_ALIASES,
   SPORTSREFLECTOR_MEDIA_BASE,
   SPORTSREFLECTOR_PROVENANCE,
   SPORTSREFLECTOR_SUBSTITUTION_DEFAULT_LIMIT,
   getSportsReflectorExercise,
   getSportsReflectorFaults,
+  getSportsReflectorForBiomechanicsSlug,
   getSportsReflectorMedia,
   getSportsReflectorSubstitutions,
   listSportsReflectorExercises,
@@ -300,6 +303,119 @@ describe('SportsReflector: детерминизм и копии', () => {
     const media = listSportsReflectorMedia();
     media[0].videoUrl = '/hacked.mp4';
     expect(listSportsReflectorMedia()[0].videoUrl).not.toBe('/hacked.mp4');
+  });
+});
+
+describe('SportsReflector: VX-03 карта алиасов биомеханика → SportsReflector (advisory-only)', () => {
+  const BME_EXERCISES_PATH = path.join(ROOT, 'src', 'data', 'biomechanics', 'exercises.json');
+
+  function bmeSlugs(): Set<string> {
+    const raw = JSON.parse(fs.readFileSync(BME_EXERCISES_PATH, 'utf8')) as {
+      count?: number;
+      exercises?: Array<{ id?: string; slug?: string }>;
+    };
+    expect(raw.count).toBe(69);
+    const list = raw.exercises ?? [];
+    expect(list).toHaveLength(69);
+    return new Set(list.map((e) => e.slug ?? '').filter((s) => s.length > 0));
+  }
+
+  it('все ключи — валидные slug биомеханики (69), все значения — slug SportsReflector (108), count ≥ 20', () => {
+    const bme = bmeSlugs();
+    expect(bme.size).toBe(69);
+    const sr = new Set(listSportsReflectorExercises().map((e) => e.slug));
+    expect(sr.size).toBe(108);
+    const entries = Object.entries(SPORTSREFLECTOR_BME_SLUG_ALIASES);
+    expect(entries.length).toBe(SPORTSREFLECTOR_BME_ALIAS_COUNT);
+    expect(entries.length).toBeGreaterThanOrEqual(20);
+    expect(Object.isFrozen(SPORTSREFLECTOR_BME_SLUG_ALIASES)).toBe(true);
+    for (const [bmeSlug, srSlug] of entries) {
+      expect(bme.has(bmeSlug), `biomechanics slug ${bmeSlug}`).toBe(true);
+      expect(sr.has(srSlug), `sportsreflector slug ${srSlug} (from ${bmeSlug})`).toBe(true);
+      expect(srSlug).toMatch(/^[a-z0-9][a-z0-9-]*$/);
+    }
+    // Точное пересечение slug пустое — связь существует только через явную карту.
+    for (const key of Object.keys(SPORTSREFLECTOR_BME_SLUG_ALIASES)) {
+      expect(sr.has(key)).toBe(false);
+    }
+  });
+
+  it('каждая запись карты даёт reference: упражнение, faults и топ-3 замены (копии движка)', () => {
+    for (const [bmeSlug, srSlug] of Object.entries(SPORTSREFLECTOR_BME_SLUG_ALIASES)) {
+      const ref = getSportsReflectorForBiomechanicsSlug(bmeSlug);
+      expect(ref, bmeSlug).not.toBeNull();
+      expect(ref?.srSlug).toBe(srSlug);
+      expect(ref?.exercise).toEqual(getSportsReflectorExercise(srSlug));
+      expect(ref?.faults).toEqual(getSportsReflectorFaults(srSlug));
+      expect(ref?.substitutes).toEqual(getSportsReflectorSubstitutions(srSlug, { limit: 3 }));
+      expect(ref?.substitutes.length ?? 0).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('конкретные соответствия: присед, жим, тяга, подтягивания, трицепс, штанга', () => {
+    const squat = getSportsReflectorForBiomechanicsSlug('barbell_back_squat_high_bar');
+    expect(squat?.srSlug).toBe('barbell-squat');
+    expect(squat?.exercise.exercise).toBe('Barbell Squat');
+    expect(squat?.faults.map((f) => f.fault_id)).toEqual([
+      'shallow_depth',
+      'excessive_forward_lean',
+      'knee_valgus_asymmetry',
+    ]);
+    expect(squat?.faults[0].name).toBe('Insufficient Squat Depth');
+    expect(squat?.substitutes.map((s) => s.slug).slice(0, 2)).toEqual(['db-goblet-squat', 'barbell-front-squat']);
+
+    const bench = getSportsReflectorForBiomechanicsSlug('barbell_bench_press_flat');
+    expect(bench?.srSlug).toBe('barbell-bench');
+    expect(bench?.exercise.exercise).toBe('Bench Press');
+    expect(bench?.faults.length).toBeGreaterThan(0);
+    expect(bench?.substitutes.length).toBe(3);
+
+    const rdl = getSportsReflectorForBiomechanicsSlug('romanian_deadlift');
+    expect(rdl?.srSlug).toBe('barbell-rdl');
+    expect(rdl?.exercise.exercise).toBe('Romanian Deadlift');
+
+    const pullup = getSportsReflectorForBiomechanicsSlug('pull_up_pronated');
+    expect(pullup?.srSlug).toBe('bw-pullup');
+    expect(pullup?.exercise.exercise).toBe('Pull-Up');
+
+    const pushdown = getSportsReflectorForBiomechanicsSlug('triceps_pushdown_cable');
+    expect(pushdown?.srSlug).toBe('cable-pushdown-bar');
+    expect(pushdown?.exercise.exercise).toBe('Cable Pushdown (Bar)');
+
+    // Пробелы вокруг slug обрезаются; паузные соревновательные варианты → базовые barbell-записи.
+    expect(getSportsReflectorForBiomechanicsSlug('  paused_back_squat  ')?.srSlug).toBe('barbell-squat');
+    expect(getSportsReflectorForBiomechanicsSlug('competition_bench_press_paused')?.srSlug).toBe('barbell-bench');
+  });
+
+  it('несопоставленный/неизвестный/пустой/прототипный slug → null', () => {
+    expect(getSportsReflectorForBiomechanicsSlug(null)).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug(undefined)).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('   ')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('atlas_stone_load')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('no_such_exercise')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('barbell-squat')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('toString')).toBeNull();
+    expect(getSportsReflectorForBiomechanicsSlug('constructor')).toBeNull();
+  });
+
+  it('возвращает копии: мутация exercise/faults/substitutes не меняет следующие вызовы', () => {
+    const first = getSportsReflectorForBiomechanicsSlug('barbell_back_squat_high_bar');
+    expect(first).not.toBeNull();
+    first!.exercise.exercise = 'mutated';
+    first!.exercise.golden_rom_deg.left_knee.min = -999;
+    first!.faults[0].name = 'mutated fault';
+    first!.faults[0].golden_baseline_deg.knee_min = -1;
+    first!.substitutes[0].exercise = 'mutated sub';
+    first!.substitutes[0].swap_tags.push('hacked');
+
+    const second = getSportsReflectorForBiomechanicsSlug('barbell_back_squat_high_bar');
+    expect(second?.exercise.exercise).toBe('Barbell Squat');
+    expect(second?.exercise.golden_rom_deg.left_knee.min).toBe(80.5);
+    expect(second?.faults[0].name).toBe('Insufficient Squat Depth');
+    expect(second?.faults[0].golden_baseline_deg.knee_min).toBe(73.3);
+    expect(second?.substitutes[0].exercise).toBe('Goblet Squat');
+    expect(second?.substitutes[0].swap_tags).not.toContain('hacked');
   });
 });
 

@@ -7,8 +7,11 @@
  * Берём ТОЛЬКО лёгкий слой-«ориентир» (§8.7 MASTER-PLAN-2026-12-30, docs/BOOCA-ALLSPORTS-ANALYSIS-2026-12-31.md):
  *  - gallery/fitness*.md (индекс + 8 групп: 375 движений, метки 🟢 Verified / 🟡 Partly backed / ⚪ Calculated);
  *  - app/a/pakete/index.json — соответствие «движение → пак/смещение/длина» (без выдумывания имён);
- *  - шапки 8 паков fitness_*.bin: первые 64 КБ по HTTP Range (4-байтовый LE uint32 = длина JSON-блока,
- *    затем JSON с n/fps/frei/fest/ding/phasen/kreis/kontakt); бинарные блоки кадров НЕ парсим и НЕ тянем;
+ *  - 8 полных fitness_*.bin (~20.8 МиБ) скачиваются в память (в репозиторий/public НЕ пишутся; лимит 32 МиБ/пак):
+ *    каждый блок движения по [pack, offset, length] начинается с 4-байтового LE uint32 = длина JSON-заголовка,
+ *    далее UTF-8 JSON с n/fps/frei/fest/ding/phasen/kreis/kontakt; бинарные кадры НЕ парсим и НЕ сохраняем;
+ *  - на каждое движение пишутся его СОБСТВЕННЫЕ frames/fps/durationSec/phases/equipment/contactSec из
+ *    заголовка его блока (у пака остаётся шапка первого блока — offset 0 — для обратной совместимости);
  *  - постеры gallery/img/*.webp: по умолчанию ВСЕ постеры галереи (оригинальные webp как есть, без пережатия;
  *    приоритет Verified → Partly → Calculated; мягкий предел по умолчанию 60 МБ — если суммарно больше,
  *    берётся приоритетная часть; явный лимит — --posters-max-mb M, 0 — без постеров).
@@ -45,8 +48,10 @@ export const SITE_URL = 'https://www.booca.org/';
 const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/`;
 const USER_AGENT = 'BodyBuildHealth-booca-fitness-import';
 const DEFAULT_GENERATED_AT = '2027-01-02';
-const BIN_HEADER_BYTES = 64 * 1024;
-const BIN_HEADER_MAX_BYTES = 4 * 1024 * 1024;
+/** Верхняя граница размера JSON-заголовка блока .bin (фактический максимум донора ~61 КБ). */
+const BIN_JSON_MAX_BYTES = 16 * 1024 * 1024;
+/** Предел размера одного полного пака .bin, скачиваемого в память (фактический максимум донора ~4.4 МБ). */
+export const PACK_MAX_BYTES = 32 * 1024 * 1024;
 /** Мягкий предел постеров по умолчанию: все постеры галереи; если суммарно > 60 МБ — приоритет Verified → Partly → Calculated. */
 export const DEFAULT_POSTERS_MAX_MB = 60;
 const POSTER_FETCH_BATCH = 8;
@@ -112,17 +117,59 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Атомарная запись файла: временный файл рядом с целевым + rename с повторами на EPERM/EBUSY/EACCES.
+ * На Windows rename файла поверх существующего работает, а переименование/удаление каталога с открытыми
+ * watcher-хендлами (Vite/антивирус) может падать EPERM — поэтому постеры пишем пофайлово, без свопа папки.
+ */
+async function writeFileAtomicWithRetry(filePath, data, attempts = 6) {
+  const tmp = path.join(path.dirname(filePath), `.${path.basename(filePath)}.tmp-${process.pid}`);
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      fs.writeFileSync(tmp, data);
+      fs.renameSync(tmp, filePath);
+      return;
+    } catch (e) {
+      lastError = e;
+      if (fs.existsSync(tmp)) {
+        try {
+          fs.rmSync(tmp, { force: true });
+        } catch {
+          // временный файл удалится следующей попыткой или при повторном запуске
+        }
+      }
+      const code = e && typeof e === 'object' && 'code' in e ? e.code : '';
+      const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+      if (!retryable || attempt === attempts) break;
+      await sleep(150 * attempt);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 /**
  * Детерминированный JSON в стиле Prettier (printWidth 120): `JSON.stringify(…, null, 2)`,
- * но короткие массивы строк/чисел (например `equipment`) сворачиваются в одну строку —
- * иначе `prettier --check src/data/booca/fitness-motions.json` ругался бы на формат.
+ * но короткие фазовые объекты `{label,startSec,endSec}`, массивы из одного такого объекта
+ * и короткие массивы строк/чисел (например `equipment`) сворачиваются в одну строку —
+ * иначе `prettier --check src/data/booca/fitness-motions.json` ругался бы на формат
+ * и файл данных раздувался бы на ~80 КБ.
  */
 function prettyJson(value) {
-  const text = JSON.stringify(value, null, 2);
+  let text = JSON.stringify(value, null, 2).replace(
+    /\{\n\s+"label": ("(?:[^"\\]|\\.)*"),\n\s+"startSec": (-?(?:0|[1-9]\d*)(?:\.\d+)?),\n\s+"endSec": (-?(?:0|[1-9]\d*)(?:\.\d+)?)\n\s+\}/g,
+    (match, label, startSec, endSec) => {
+      const single = `{ "label": ${label}, "startSec": ${startSec}, "endSec": ${endSec} }`;
+      return single.length <= 80 ? single : match;
+    },
+  );
+  text = text.replace(/\[\n\s+(\{ "label": [^\n]+\})\n\s+\]/g, (match, phase) =>
+    `[${phase}]`.length <= 90 ? `[${phase}]` : match,
+  );
   const collapsed = text.replace(/\[\n\s+((?:(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)(?:,\n\s+)?)+)\n\s+\]/g, (match) => {
     const single = match.replace(/\n\s+/g, ' ').replace('[ ', '[').replace(' ]', ']');
     return single.length <= 80 ? single : match;
@@ -240,7 +287,7 @@ export function parseBinHeader(buf) {
   if (!Buffer.isBuffer(buf)) throw new Error('parseBinHeader: ожидается Buffer');
   if (buf.length < 4) return { complete: false, jsonLength: null, header: null };
   const jsonLength = buf.readUInt32LE(0);
-  if (!Number.isFinite(jsonLength) || jsonLength <= 0 || jsonLength > 16 * 1024 * 1024) {
+  if (!Number.isFinite(jsonLength) || jsonLength <= 0 || jsonLength > BIN_JSON_MAX_BYTES) {
     throw new Error(`некорректная длина JSON-блока в шапке .bin: ${jsonLength}`);
   }
   if (buf.length < 4 + jsonLength) return { complete: false, jsonLength, header: null };
@@ -261,32 +308,72 @@ export function parseBinHeader(buf) {
 }
 
 /**
- * Нормализация JSON-шапки пака в поля fitness-motions.json:
+ * Разбор заголовка блока движения внутри полного .bin пака.
+ * Формат блока по index.json [pack, offset, length]: в диапазоне [offset, offset + length)
+ *  4 байта LE uint32 = jsonLen (сигнатура/длина JSON-заголовка), затем UTF-8 JSON (jsonLen байт),
+ *  затем бинарные кадры. Проверяем границы блока, 4 < jsonLen ≤ length - 4 и разумный лимит jsonLen.
+ */
+export function parseMotionBlockHeader(packBuf, offset, length, label = 'motion') {
+  if (!Buffer.isBuffer(packBuf)) throw new Error(`${label}: ожидается Buffer пака`);
+  if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length <= 0) {
+    throw new Error(`${label}: некорректные offset/length блока (${offset}, ${length})`);
+  }
+  if (offset + length > packBuf.length) {
+    throw new Error(`${label}: блок [${offset}, ${offset + length}) выходит за размер пака ${packBuf.length} Б`);
+  }
+  if (length <= 4) throw new Error(`${label}: длина блока ${length} Б должна быть > 4`);
+  const jsonLength = packBuf.readUInt32LE(offset);
+  if (jsonLength <= 4 || jsonLength > length - 4) {
+    throw new Error(
+      `${label}: некорректная длина JSON-заголовка блока ${jsonLength} при длине блока ${length} Б (нужно 4 < jsonLen ≤ ${length - 4})`,
+    );
+  }
+  if (jsonLength > BIN_JSON_MAX_BYTES) {
+    throw new Error(`${label}: JSON-заголовок блока ${jsonLength} Б превышает лимит ${BIN_JSON_MAX_BYTES} Б`);
+  }
+  const jsonText = packBuf
+    .subarray(offset + 4, offset + 4 + jsonLength)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '');
+  let header;
+  try {
+    header = JSON.parse(jsonText);
+  } catch (e) {
+    throw new Error(`${label}: JSON-заголовок блока не разобран: ${errMessage(e)}`);
+  }
+  if (!header || typeof header !== 'object' || Array.isArray(header)) {
+    throw new Error(`${label}: JSON-заголовок блока должен быть объектом`);
+  }
+  return { jsonLength, header };
+}
+
+/**
+ * Общая нормализация JSON-заголовка блока (первого блока пака или блока движения):
  * frames (n), fps, durationSec = frames/fps, phases [{ label, startSec, endSec }],
  * equipment (уникальные ding[].art), framesFree/framesFixed (длины frei/fest; это 66-индексные
  * наборы свободных/фиксированных суставов, не кадры — см. docs/VX-01-BOOCA-2027-01-02.md), contactSec (kontakt).
  */
-export function normalizePackHeader(header, packId, file) {
-  if (!header || typeof header !== 'object') throw new Error(`${packId}: шапка пака не объект`);
+function normalizeHeaderCore(header, label) {
+  if (!header || typeof header !== 'object') throw new Error(`${label}: шапка не объект`);
   const frames = Number(header.n);
   const fps = Number(header.fps);
-  if (!Number.isFinite(frames) || frames <= 0) throw new Error(`${packId}: n (frames) должно быть > 0`);
-  if (!Number.isFinite(fps) || fps <= 0) throw new Error(`${packId}: fps должно быть > 0`);
+  if (!Number.isFinite(frames) || frames <= 0) throw new Error(`${label}: n (frames) должно быть > 0`);
+  if (!Number.isFinite(fps) || fps <= 0) throw new Error(`${label}: fps должно быть > 0`);
   if (!Array.isArray(header.phasen) || header.phasen.length === 0)
-    throw new Error(`${packId}: phasen — непустой массив`);
+    throw new Error(`${label}: phasen — непустой массив`);
   const phases = header.phasen.map((entry, i) => {
     if (!Array.isArray(entry) || entry.length < 3) {
-      throw new Error(`${packId}: phasen[${i}] — [label, startSec, endSec]`);
+      throw new Error(`${label}: phasen[${i}] — [label, startSec, endSec]`);
     }
-    const [label, startSec, endSec] = entry;
-    if (typeof label !== 'string' || !label.trim()) throw new Error(`${packId}: phasen[${i}].label — строка`);
+    const [phaseLabel, startSec, endSec] = entry;
+    if (typeof phaseLabel !== 'string' || !phaseLabel.trim()) throw new Error(`${label}: phasen[${i}].label — строка`);
     if (typeof startSec !== 'number' || !Number.isFinite(startSec) || startSec < 0) {
-      throw new Error(`${packId}: phasen[${i}].startSec — неотрицательное число`);
+      throw new Error(`${label}: phasen[${i}].startSec — неотрицательное число`);
     }
     if (typeof endSec !== 'number' || !Number.isFinite(endSec) || endSec <= startSec) {
-      throw new Error(`${packId}: phasen[${i}].endSec должен быть > startSec`);
+      throw new Error(`${label}: phasen[${i}].endSec должен быть > startSec`);
     }
-    return { label: label.trim(), startSec: round3(startSec), endSec: round3(endSec) };
+    return { label: phaseLabel.trim(), startSec: round3(startSec), endSec: round3(endSec) };
   });
   const ding = Array.isArray(header.ding) ? header.ding : [];
   const equipment = [];
@@ -301,9 +388,7 @@ export function normalizePackHeader(header, packId, file) {
   }
   const frei = Array.isArray(header.frei) ? header.frei : [];
   const fest = Array.isArray(header.fest) ? header.fest : [];
-  const pack = {
-    id: packId,
-    file,
+  const core = {
     frames,
     fps,
     durationSec: round3(frames / fps),
@@ -313,8 +398,40 @@ export function normalizePackHeader(header, packId, file) {
     framesFixed: fest.length,
   };
   const kontakt = Number(header.kontakt);
-  if (Number.isFinite(kontakt) && kontakt >= 0) pack.contactSec = round3(kontakt);
+  if (Number.isFinite(kontakt) && kontakt >= 0) core.contactSec = round3(kontakt);
+  return core;
+}
+
+/** Поля пака: шапка первого блока (offset 0) + framesFree/framesFixed/id/file. */
+export function normalizePackHeader(header, packId, file) {
+  const core = normalizeHeaderCore(header, packId);
+  const pack = {
+    id: packId,
+    file,
+    frames: core.frames,
+    fps: core.fps,
+    durationSec: core.durationSec,
+    phases: core.phases,
+    equipment: core.equipment,
+    framesFree: core.framesFree,
+    framesFixed: core.framesFixed,
+  };
+  if (core.contactSec !== undefined) pack.contactSec = core.contactSec;
   return pack;
+}
+
+/** Поля движения: собственные frames/fps/durationSec/phases/equipment[/contactSec] из его блока. */
+export function normalizeMotionHeader(header, label) {
+  const core = normalizeHeaderCore(header, label);
+  const motion = {
+    frames: core.frames,
+    fps: core.fps,
+    durationSec: core.durationSec,
+    phases: core.phases,
+    equipment: core.equipment,
+  };
+  if (core.contactSec !== undefined) motion.contactSec = core.contactSec;
+  return motion;
 }
 
 /** Кандидаты на постеры: приоритет Verified → Partly → Calculated, затем порядок групп и галереи. */
@@ -385,32 +502,77 @@ async function requestBuffer(url, label, timeoutMs = 120000) {
   throw new Error(`не удалось скачать ${label}: ${errMessage(lastError)}`);
 }
 
-async function requestRange(url, start, end, label) {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, Range: `bytes=${start}-${end}` },
-    signal: AbortSignal.timeout(60000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  let buf = Buffer.from(await res.arrayBuffer());
-  const expected = end - start + 1;
-  if (res.status === 200 && buf.length > expected) buf = buf.subarray(0, expected);
-  return { status: res.status, buffer: buf, contentRange: res.headers.get('content-range') || '' };
+function fetchFailure(message, retryable) {
+  const err = new Error(message);
+  err.retryable = retryable;
+  return err;
 }
 
-/** Шапка .bin: первые 64 КБ по Range; если JSON-блок длиннее — добираем Range до 4 + jsonLength. */
-async function fetchBinHeader(packId, label) {
+/**
+ * Полный .bin пака в память с жёстким лимитом размера (PACK_MAX_BYTES): Content-Length проверяется до чтения,
+ * тело читается потоково и обрывается при превышении лимита. В репозиторий/public файл не пишется.
+ */
+async function fetchPackBuffer(packId, label) {
   const url = `${RAW_BASE}app/a/pakete/${packId}.bin`;
-  const first = await requestRange(url, 0, BIN_HEADER_BYTES - 1, label);
-  const parsed = parseBinHeader(first.buffer);
-  if (parsed.complete) return { ...parsed, bytesFetched: first.buffer.length, status: first.status };
-  const neededEnd = 4 + parsed.jsonLength - 1;
-  if (neededEnd + 1 > BIN_HEADER_MAX_BYTES) {
-    throw new Error(`${packId}: JSON-блок шапки ${parsed.jsonLength} Б превышает лимит ${BIN_HEADER_MAX_BYTES} Б`);
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(180000),
+      });
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.retryable = res.status === 429 || res.status >= 500;
+        throw err;
+      }
+      const contentLength = Number(res.headers.get('content-length'));
+      if (Number.isFinite(contentLength) && contentLength > PACK_MAX_BYTES) {
+        throw fetchFailure(`${label}: Content-Length ${contentLength} Б превышает лимит ${PACK_MAX_BYTES} Б`, false);
+      }
+      const chunks = [];
+      let total = 0;
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          total += value.byteLength;
+          if (total > PACK_MAX_BYTES) {
+            try {
+              await reader.cancel();
+            } catch {
+              // отмена потока после превышения лимита не должна маскировать исходную ошибку
+            }
+            throw fetchFailure(`${label}: пак превысил лимит ${PACK_MAX_BYTES} Б`, false);
+          }
+          chunks.push(Buffer.from(value));
+        }
+      } else {
+        const buf = Buffer.from(await res.arrayBuffer());
+        total = buf.length;
+        if (total > PACK_MAX_BYTES) {
+          throw fetchFailure(`${label}: пак превысил лимит ${PACK_MAX_BYTES} Б`, false);
+        }
+        chunks.push(buf);
+      }
+      const buffer = Buffer.concat(chunks, total);
+      if (buffer.length <= 4) {
+        throw fetchFailure(`${label}: файл пака слишком мал для заголовка блока (${buffer.length} Б)`, false);
+      }
+      if (buffer.length > PACK_MAX_BYTES) {
+        throw fetchFailure(`${label}: пак ${buffer.length} Б превышает лимит ${PACK_MAX_BYTES} Б`, false);
+      }
+      return buffer;
+    } catch (e) {
+      lastError = e;
+      const retryable = e && typeof e === 'object' && 'retryable' in e ? e.retryable === true : true;
+      if (!retryable) break;
+      if (attempt < 3) await sleep(400 * attempt);
+    }
   }
-  const second = await requestRange(url, 0, neededEnd, label);
-  const retry = parseBinHeader(second.buffer);
-  if (!retry.complete) throw new Error(`${packId}: не удалось добрать JSON-блок шапки (${parsed.jsonLength} Б)`);
-  return { ...retry, bytesFetched: second.buffer.length, status: second.status };
+  throw new Error(`не удалось скачать ${label}: ${errMessage(lastError)}`);
 }
 
 /** ─────────────────────────── сборка данных ─────────────────────────── */
@@ -460,10 +622,12 @@ function printHelp() {
 Команды:
   --list        сводка по уже импортированным данным src/data/booca/fitness-motions.json (офлайн)
   --dry-run     план импорта без сети: что и откуда будет скачано, куда записано, лимит постеров
-  --fetch       скачать gallery/fitness*.md + app/a/pakete/index.json + шапки 8 fitness_*.bin (Range 64 КБ),
-                записать src/data/booca/fitness-motions.json; постеры webp (по умолчанию ВСЕ, оригинальные,
-                без пережатия; приоритет Verified → Partly → Calculated) в public/exercise-media/booca/img/
-                + ATTRIBUTION.md + index.json
+  --fetch       скачать gallery/fitness*.md + app/a/pakete/index.json + 8 полных fitness_*.bin в память
+                (≈20.8 МиБ суммарно; лимит ${PACK_MAX_BYTES / 1048576} МиБ/пак; в репозиторий НЕ пишутся) и разобрать
+                JSON-заголовки ВСЕХ 375 блоков движений; записать src/data/booca/fitness-motions.json
+                (у каждого движения — собственные фазы/кадры/fps/оборудование/contactSec); постеры webp
+                (по умолчанию ВСЕ, оригинальные, без пережатия; приоритет Verified → Partly → Calculated)
+                в public/exercise-media/booca/img/ + ATTRIBUTION.md + index.json
 
 Флаги:
   --posters-max-mb M     мягкий предел постеров в МБ (дефолт ${DEFAULT_POSTERS_MAX_MB} — все постеры; 0 — без постеров;
@@ -471,7 +635,9 @@ function printHelp() {
   --generated-at DATE    фиксированная дата генерации (дефолт ${DEFAULT_GENERATED_AT}; не Date.now — детерминизм)
 
 Донор: ${REPO_URL} (Apache-2.0 код, CC BY 4.0 данные, атрибуция Booca / booca.org).
-Бинарные блоки кадров паков НЕ скачиваются и НЕ парсятся — только JSON-шапка (n, fps, phasen, ding, frei, fest).`);
+Полные 8 fitness_*.bin (~20.8 МиБ) скачиваются только в память (лимит ${PACK_MAX_BYTES / 1048576} МиБ/пак, в репозиторий/public не пишутся):
+по index.json [pack, offset, length] разбираются JSON-заголовки ВСЕХ 375 блоков (n, fps, phasen, ding, frei, fest)
+— индивидуальные фазы/кадры/fps/оборудование каждого движения. Бинарные кадры НЕ парсятся и НЕ сохраняются.`);
 }
 
 function parseArgs(argv) {
@@ -536,9 +702,10 @@ function printList() {
   const byTier = { verified: 0, partly: 0, calculated: 0 };
   for (const m of allMotions) if (byTier[m.tier] !== undefined) byTier[m.tier] += 1;
   const withImage = allMotions.filter((m) => typeof m.image === 'string' && m.image).length;
+  const withOwnPhases = allMotions.filter((m) => Array.isArray(m.phases) && m.phases.length > 0).length;
   console.log(`Дата генерации: ${data.generatedAt ?? '?'}`);
   console.log(
-    `Движений: ${allMotions.length}; групп: ${data.groups.length}; тиры: verified ${byTier.verified}, partly ${byTier.partly}, calculated ${byTier.calculated}; с постером: ${withImage}`,
+    `Движений: ${allMotions.length}; групп: ${data.groups.length}; тиры: verified ${byTier.verified}, partly ${byTier.partly}, calculated ${byTier.calculated}; с постером: ${withImage}; с индивидуальными фазами: ${withOwnPhases}`,
   );
   console.log('');
   for (const g of data.groups) {
@@ -552,13 +719,17 @@ function printList() {
   }
   console.log('');
   const packs = Array.isArray(data.packs) ? data.packs : [];
-  console.log(`Паки (${packs.length}) — фазы из JSON-шапок .bin (бинарные кадры не скачивались):`);
+  console.log(
+    `Паки (${packs.length}) — шапка первого блока (offset 0) .bin; индивидуальные фазы движений: ${withOwnPhases}/${allMotions.length} (бинарные кадры не хранятся):`,
+  );
   for (const p of packs) {
     const phases = (Array.isArray(p.phases) ? p.phases : [])
       .map((ph) => `${ph.label}: ${ph.startSec}–${ph.endSec} с`)
       .join(', ');
+    const packMotions = allMotions.filter((m) => m.pack === p.id);
+    const packWithPhases = packMotions.filter((m) => Array.isArray(m.phases) && m.phases.length > 0).length;
     console.log(
-      `  ${String(p.id).padEnd(20)} ${p.frames} кадров @ ${p.fps} fps (${p.durationSec} с); оборуд.: ${(p.equipment || []).join(', ') || '—'}; фазы: ${phases}`,
+      `  ${String(p.id).padEnd(20)} [первый блок] ${p.frames} кадров @ ${p.fps} fps (${p.durationSec} с); оборуд.: ${(p.equipment || []).join(', ') || '—'}; фазы: ${phases}; с инд. фазами: ${packWithPhases}/${packMotions.length}`,
     );
   }
   const posterIndex = readExistingPosterIndex();
@@ -597,13 +768,17 @@ function printDryRun(opts) {
     `    app/a/pakete/index.json (соответствие «движение → пак/offset/длина») — ${RAW_BASE}app/a/pakete/index.json`,
   );
   console.log(
-    `    8 шапок fitness_*.bin по HTTP Range: bytes=0-${BIN_HEADER_BYTES - 1} (при необходимости добор до 4+jsonLength; бинарные кадры НЕ тянем)`,
+    `    8 полных fitness_*.bin в память (≈20.8 МиБ суммарно; лимит ${PACK_MAX_BYTES / 1048576} МиБ/пак; в репозиторий/public НЕ пишутся) → разбор JSON-заголовков 375 блоков движений по index.json [pack, offset, length]; бинарные кадры НЕ парсятся и НЕ сохраняются`,
   );
   for (const g of GROUPS) {
-    console.log(`      app/a/pakete/${g.pack}.bin → фазы/кадры/fps/оборудование (группа ${g.id})`);
+    console.log(
+      `      app/a/pakete/${g.pack}.bin → индивидуальные фазы/кадры/fps/оборудование каждого движения (группа ${g.id})`,
+    );
   }
   console.log('  результаты:');
-  console.log(`    ${path.relative(ROOT, DATA_FILE)} (детерминированный JSON, generatedAt=${opts.generatedAt})`);
+  console.log(
+    `    ${path.relative(ROOT, DATA_FILE)} (детерминированный JSON, generatedAt=${opts.generatedAt}; у каждого движения свои frames/fps/durationSec/phases/equipment/contactSec; у пака — шапка первого блока offset 0)`,
+  );
   console.log(
     `    постеры: ${
       limitMb > 0
@@ -683,28 +858,80 @@ async function fetchAll(opts) {
     if (!allSlugs.has(slug)) throw new Error(`index.json: fitness-движение «${slug}» отсутствует в галерее`);
   }
 
-  console.log('[booca-fitness] шапки паков (Range 64 КБ):');
+  // Полные .bin в память (в репозиторий/public не пишутся): нужны только JSON-заголовки блоков движений.
+  console.log(
+    `[booca-fitness] полные паки .bin в память (лимит ${PACK_MAX_BYTES / 1048576} МиБ/пак; бинарные кадры не сохраняются):`,
+  );
+  const fetchedPacks = await Promise.all(
+    GROUPS.map(async (g) => {
+      const packId = g.pack;
+      const buffer = await fetchPackBuffer(packId, `app/a/pakete/${packId}.bin`);
+      return { packId, buffer };
+    }),
+  );
+  const packBuffers = new Map();
+  let packsTotalBytes = 0;
+  for (const { packId, buffer } of fetchedPacks) {
+    packBuffers.set(packId, buffer);
+    packsTotalBytes += buffer.length;
+    console.log(`  ${packId}: ${buffer.length} Б (${(buffer.length / 1048576).toFixed(2)} МБ)`);
+  }
+  console.log(`  всего скачано в память: ${packsTotalBytes} Б (${(packsTotalBytes / 1048576).toFixed(2)} МБ)`);
+
+  // JSON-заголовок КАЖДОГО блока движения по index.json [pack, offset, length]:
+  // границы блока, 4 < jsonLen <= length - 4, JSON-объект, нормализация и обязательные непустые phasen.
+  console.log('[booca-fitness] заголовки блоков движений (offset/length из index.json):');
+  const motionMetaBySlug = new Map();
+  let motionsWithPhases = 0;
+  let blocksBytes = 0;
+  for (const g of parsedGroups) {
+    for (const motion of g.motions) {
+      const entry = index.get(motion.slug);
+      if (!entry) throw new Error(`index.json: нет записи для движения «${motion.slug}»`);
+      const packBuf = packBuffers.get(entry.pack);
+      if (!packBuf) throw new Error(`${entry.pack}: буфер пака не скачан`);
+      const where = `${entry.pack}:${motion.slug}`;
+      const { header } = parseMotionBlockHeader(packBuf, entry.offset, entry.bytes, where);
+      const fields = normalizeMotionHeader(header, where);
+      if (!Array.isArray(fields.phases) || fields.phases.length === 0) {
+        throw new Error(`${where}: у движения нет индивидуальных фаз (phasen)`);
+      }
+      motionsWithPhases += 1;
+      blocksBytes += entry.bytes;
+      motionMetaBySlug.set(motion.slug, fields);
+    }
+  }
+  if (motionsWithPhases !== totalMotions || motionMetaBySlug.size !== totalMotions) {
+    throw new Error(
+      `заголовки движений: с индивидуальными фазами ${motionsWithPhases} из ${totalMotions} — неполный разбор`,
+    );
+  }
+  console.log(
+    `  блоков разобрано: ${motionMetaBySlug.size}/${totalMotions}; с индивидуальными фазами: ${motionsWithPhases}/${totalMotions}; суммарный размер блоков: ${blocksBytes} Б`,
+  );
+
+  // Поля пака (обратная совместимость) — шапка ПЕРВОГО блока (offset 0), как и прежний Range с байта 0.
+  console.log('[booca-fitness] паки: шапка первого блока (offset 0):');
   const packs = [];
   for (const g of GROUPS) {
     const packId = g.pack;
-    const { complete, jsonLength, header, bytesFetched, status } = await fetchBinHeader(
-      packId,
-      `app/a/pakete/${packId}.bin`,
-    );
-    if (!complete) throw new Error(`${packId}: JSON-блок шапки не разобран`);
-    const pack = normalizePackHeader(header, packId, `app/a/pakete/${packId}.bin`);
+    const buf = packBuffers.get(packId);
+    const parsed = parseBinHeader(buf);
+    if (!parsed.complete) throw new Error(`${packId}: JSON-блок шапки первого блока (offset 0) не разобран`);
+    const pack = normalizePackHeader(parsed.header, packId, `app/a/pakete/${packId}.bin`);
     const pm = packMeta.get(packId);
     packs.push({
       ...pack,
       group: g.id,
       motionCount: pm.count,
       bytes: pm.maxEnd,
-      headerJsonBytes: jsonLength,
+      headerJsonBytes: parsed.jsonLength,
     });
     console.log(
-      `  ${packId}: HTTP ${status}, ${bytesFetched} Б скачано, JSON ${jsonLength} Б → ${pack.frames} кадров @ ${pack.fps} fps, ${pack.phases.length} фаз, оборуд.: ${pack.equipment.join(', ') || '—'}`,
+      `  ${packId}: ${buf.length} Б, JSON первого блока ${parsed.jsonLength} Б → ${pack.frames} кадров @ ${pack.fps} fps, ${pack.phases.length} фаз, оборуд.: ${pack.equipment.join(', ') || '—'}`,
     );
   }
+  packBuffers.clear();
 
   // Постеры: по умолчанию ВСЕ (оригинальные webp как есть, без пережатия), порядок Verified → Partly → Calculated.
   // Мягкий предел (дефолт 60 МБ) применяется только если суммарно больше: берём приоритетный префикс.
@@ -782,9 +1009,17 @@ async function fetchAll(opts) {
     labelEn: g.meta.labelEn,
     motions: g.motions.map((m) => {
       const entry = index.get(m.slug);
+      const fields = motionMetaBySlug.get(m.slug);
+      if (!fields) throw new Error(`нет JSON-заголовка блока для движения «${m.slug}»`);
       const out = { name: m.name, slug: m.slug, tier: m.tier, pack: entry ? entry.pack : g.meta.pack };
       const image = imageBySlug.get(m.slug);
       if (image) out.image = image;
+      out.frames = fields.frames;
+      out.fps = fields.fps;
+      out.durationSec = fields.durationSec;
+      out.phases = fields.phases;
+      out.equipment = fields.equipment;
+      if (fields.contactSec !== undefined) out.contactSec = fields.contactSec;
       return out;
     }),
   }));
@@ -795,7 +1030,7 @@ async function fetchAll(opts) {
     packs,
   };
 
-  // Запись: сначала медиа (temp → rename), затем данные (temp → rename).
+  // Запись: сначала медиа (пофайлово, temp → rename), затем данные (temp → rename).
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(DATA_DIR) && fs.lstatSync(DATA_DIR).isSymbolicLink()) {
     throw new Error('src/data/booca не должен быть симлинком');
@@ -805,50 +1040,47 @@ async function fetchAll(opts) {
     if (fs.lstatSync(PUBLIC_MEDIA_ROOT).isSymbolicLink()) {
       throw new Error('public/exercise-media не должен быть симлинком');
     }
-    const tempDir = path.join(PUBLIC_MEDIA_ROOT, `.booca.tmp-${process.pid}-${Date.now()}`);
-    try {
-      fs.mkdirSync(path.join(tempDir, 'img'), { recursive: true });
-      for (const item of posterItems) {
-        fs.writeFileSync(path.join(tempDir, 'img', `${item.slug}.webp`), posterBuffers.get(item.slug));
-      }
-      const indexDoc = {
-        version: 1,
-        pack: 'booca',
-        source: { ...SOURCE_PROVENANCE },
+    const posterImgDir = path.join(POSTER_DIR, 'img');
+    fs.mkdirSync(posterImgDir, { recursive: true });
+    for (const item of posterItems) {
+      await writeFileAtomicWithRetry(path.join(posterImgDir, `${item.slug}.webp`), posterBuffers.get(item.slug));
+    }
+    const indexDoc = {
+      version: 1,
+      pack: 'booca',
+      source: { ...SOURCE_PROVENANCE },
+      generatedAt: opts.generatedAt,
+      limitMb: opts.postersMaxMb,
+      galleryMotions: totalMotions,
+      downloadedAll: posterItems.length === totalMotions,
+      bytes: posterBytes,
+      fileCount: posterItems.length,
+      items: posterItems,
+    };
+    await writeFileAtomicWithRetry(path.join(POSTER_DIR, 'index.json'), prettyJson(indexDoc));
+    await writeFileAtomicWithRetry(
+      path.join(POSTER_DIR, 'ATTRIBUTION.md'),
+      buildAttributionMarkdown({
         generatedAt: opts.generatedAt,
+        fileCount: posterItems.length,
+        bytes: posterBytes,
         limitMb: opts.postersMaxMb,
         galleryMotions: totalMotions,
         downloadedAll: posterItems.length === totalMotions,
-        bytes: posterBytes,
-        fileCount: posterItems.length,
-        items: posterItems,
-      };
-      fs.writeFileSync(path.join(tempDir, 'index.json'), prettyJson(indexDoc));
-      fs.writeFileSync(
-        path.join(tempDir, 'ATTRIBUTION.md'),
-        buildAttributionMarkdown({
-          generatedAt: opts.generatedAt,
-          fileCount: posterItems.length,
-          bytes: posterBytes,
-          limitMb: opts.postersMaxMb,
-          galleryMotions: totalMotions,
-          downloadedAll: posterItems.length === totalMotions,
-        }),
-      );
-      fs.rmSync(POSTER_DIR, { recursive: true, force: true });
-      fs.renameSync(tempDir, POSTER_DIR);
-    } finally {
-      if (fs.existsSync(tempDir)) fs.rmSync(tempDir, { recursive: true, force: true });
+      }),
+    );
+    // Убираем устаревшие постеры, которых нет в текущем наборе (например, после --posters-max-mb).
+    const expectedPosterFiles = new Set(posterItems.map((item) => `${item.slug}.webp`));
+    for (const name of fs.readdirSync(posterImgDir)) {
+      if (!expectedPosterFiles.has(name)) fs.rmSync(path.join(posterImgDir, name), { force: true });
     }
   }
-  const dataTmp = `${DATA_FILE}.tmp-${process.pid}`;
-  fs.writeFileSync(dataTmp, prettyJson(data));
-  fs.renameSync(dataTmp, DATA_FILE);
+  await writeFileAtomicWithRetry(DATA_FILE, prettyJson(data));
 
   const tierCounts = { verified: 0, partly: 0, calculated: 0 };
   for (const g of groups) for (const m of g.motions) tierCounts[m.tier] += 1;
   console.log(
-    `[booca-fitness] Готово: ${path.relative(ROOT, DATA_FILE)} — ${totalMotions} движений, ${groups.length} групп (verified ${tierCounts.verified}, partly ${tierCounts.partly}, calculated ${tierCounts.calculated}), ${packs.length} паков`,
+    `[booca-fitness] Готово: ${path.relative(ROOT, DATA_FILE)} — ${totalMotions} движений, ${groups.length} групп (verified ${tierCounts.verified}, partly ${tierCounts.partly}, calculated ${tierCounts.calculated}), ${packs.length} паков; индивидуальные фазы: ${motionsWithPhases}/${totalMotions}`,
   );
   if (maxBytes > 0) {
     console.log(

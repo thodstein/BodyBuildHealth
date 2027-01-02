@@ -138,6 +138,7 @@ import {
   type VideoDemoVariant,
 } from './BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
+import { BiomechanicsSportsReflectorAdvisory } from './BiomechanicsSportsReflectorAdvisory';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
 // Общие EN-трансляторы движковых сообщений scoring.ts / safe-zone.ts (RU passthrough).
 import {
@@ -4677,6 +4678,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   )}
                 </div>
               )}
+              {active ? <BiomechanicsSportsReflectorAdvisory exerciseSlug={exercise.slug} className="bv-mt" /> : null}
             </div>
 
             {/* ── Метрики ── */}
@@ -4928,6 +4930,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   romZones={whatIfSetProfile?.romZones ?? null}
                   kineticChainLeaks={kineticChainLeaks}
                   live3dSynced={!!whatIfRetarget?.editedRetarget}
+                  exerciseSlug={active ? exercise.slug : null}
                 />
               ) : (
                 <div className="bv-empty" data-testid="biomech-video-whatif-empty">

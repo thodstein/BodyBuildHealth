@@ -53,6 +53,50 @@ export interface VBTSetSample {
   detectionRate?: number;
 }
 
+/** V-04: качество Velocity Loss подхода, полученное из видео-разбора (хаб/плеер). */
+export interface VideoVbtQuality {
+  vlQuality: VbtVlQuality;
+  /** Доля кадров с треком грифа (0..1), если измерима. */
+  detectionRate?: number;
+}
+
+function clampRate(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : undefined;
+}
+
+/**
+ * V-04: качество VL из полей результата видео-разбора (`vlQuality` / `trackQuality.detectionRate`).
+ * Явный `vlQuality` приоритетнее detectionRate; нет данных о качестве → null (ручной ввод = ok).
+ */
+export function vbtQualityFromVideo(
+  input: { vlQuality?: VbtVlQuality | null; detectionRate?: number | null } | null | undefined,
+): VideoVbtQuality | null {
+  if (!input || typeof input !== 'object') return null;
+  const rate = clampRate(input.detectionRate);
+  if (input.vlQuality === 'ok' || input.vlQuality === 'low' || input.vlQuality === 'unknown') {
+    return rate != null ? { vlQuality: input.vlQuality, detectionRate: rate } : { vlQuality: input.vlQuality };
+  }
+  if (rate == null) return null;
+  return { vlQuality: rate >= VBT_VL_MIN_DETECTION_RATE ? 'ok' : 'low', detectionRate: rate };
+}
+
+/**
+ * V-04: качество VL из кадров видео-плеера подхода (`PoseMetrics.frames`).
+ * detectionRate = доля кадров с треком грифа (`barNorm`); порог — `VBT_VL_MIN_DETECTION_RATE`.
+ * Кадров нет → `unknown` (скорость из видео без измеримого качества: VL не учитываем).
+ */
+export function vbtQualityFromVideoFrames(
+  frames: ReadonlyArray<{ barNorm?: unknown } | null | undefined> | null | undefined,
+): VideoVbtQuality {
+  if (!Array.isArray(frames) || frames.length === 0) return { vlQuality: 'unknown' };
+  let tracked = 0;
+  for (const f of frames) {
+    if (f && f.barNorm != null) tracked += 1;
+  }
+  const rate = Math.round((tracked / frames.length) * 1000) / 1000;
+  return { vlQuality: rate >= VBT_VL_MIN_DETECTION_RATE ? 'ok' : 'low', detectionRate: rate };
+}
+
 export type VBTAdviceAction = 'no-data' | 'hold' | 'decrease' | 'increase';
 
 export interface VBTNextSetAdvice {

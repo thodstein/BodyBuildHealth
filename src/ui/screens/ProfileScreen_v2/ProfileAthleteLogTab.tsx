@@ -87,7 +87,12 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
     tone === 'primary'
       ? '1px solid transparent'
       : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
-  color: tone === 'primary' ? 'var(--accent-contrast, #1b1033)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+  color:
+    tone === 'primary'
+      ? 'var(--accent-contrast, #1b1033)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
       ? 'var(--accent-gradient, linear-gradient(135deg, #a78bfa, #8b5cf6))'
@@ -564,7 +569,9 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="activity" size={16} />
           </span>
-          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Журнал атлета')}</div>
+          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            {L('Журнал атлета')}
+          </div>
           <button
             type="button"
             data-log="export-csv"
@@ -729,7 +736,10 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           </div>
         )}
         {best && (
-          <div data-log="best" style={{ marginTop: 10, fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}>
+          <div
+            data-log="best"
+            style={{ marginTop: 10, fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))' }}
+          >
             {locale === 'en' ? (
               <>
                 Best recorded set · {bestExercise}: <strong>{best.weightKg} kg</strong> × {best.entry.reps} (
@@ -1196,7 +1206,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     color: editingId === e.id ? 'var(--text, #f8fafc)' : colors.textMuted,
                   }}
                 >
-                  ✎
+                  <NativeIcon name="edit" size={14} />
                 </button>
                 <button
                   type="button"

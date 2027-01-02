@@ -76,6 +76,13 @@
 
 ## Честные ограничения
 
+> **Доработка 02.01.2027 (волна 35, `UI-V2-WAVE35-LEFTOVERS-REPORT-2027-01-02.md`):** закрыты `SessionPlayer`
+> `vlQuality`/`detectionRate`, `PlateCalcTab` (`readActiveGym`), `VolumeOptimizerTab` (3 `any` + дефект
+> `labAnalysis`), долг `date-canon` (4 → 0), все guard-тесты (включая `athletic-design-guards`,
+> `profile-w2b-emoji-free`, `apk-w2d-screens`), S-04 этап 1 (Rust-гард `verify:srcbb` + маркеры + `import type
+> PlayerDay`), а также выполнен браузерный визуальный QA волн 28–34 (52/52 шагов × 4 матрицы, 0 ошибок).
+> Полный репозиторный UI-W7-свип остаётся за APK-дорожкой (Lane A, APK-V4/V5).
+
 - **Полный репозиторный UI-W7-свип** (сплошная замена тысяч эмодзи в легаси-файлах, 4 709
   `!important`, 40 910 inline-стилей по всему легаси) в этой волне не выполнялся: он относится к
   APK-дорожке (`docs/FINAL-MASTER-PLAN-2027-01-02.md`, слоты 3–7) и чужим файлам; в наших волнах

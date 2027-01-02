@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 /**
  * PLPlanView.tsx — 📋 ПЛАН ЦИКЛА ПЛ (Этап 4 разгрузки SRCBBScreen).
  *

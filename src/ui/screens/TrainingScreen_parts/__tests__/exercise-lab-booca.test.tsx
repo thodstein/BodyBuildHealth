@@ -176,6 +176,60 @@ describe('ExerciseLabTechnique: справочник Booca All Sports (VX-01)', 
     expect(fullBody.textContent).toContain('Оборудование: teile');
   });
 
+  it('индивидуальные фазы в карточках: kniebeuge и kreuzheben различаются (один пак — разные фазы/длительность)', () => {
+    const { container } = render(<TechniqueTab />);
+    const root = getRoot(container);
+
+    const squat = root.querySelector('[data-booca-motion="kniebeuge"]') as HTMLElement;
+    expect(squat).toBeTruthy();
+    const squatPhases = squat.querySelector('[data-booca-motion-phases]') as HTMLElement;
+    expect(squatPhases).toBeTruthy();
+    expect(squatPhases.getAttribute('aria-label')).toContain('Squat');
+    expect(Array.from(squatPhases.querySelectorAll('[data-booca-motion-phase]')).map((el) => el.textContent)).toEqual([
+      'ab 0–1.5 с',
+      'unten 1.5–1.7 с',
+      'auf 1.7–2.8 с',
+      'oben 2.8–3.4 с',
+    ]);
+    expect((squat.querySelector('[data-booca-motion-duration]') as HTMLElement).textContent).toBe(
+      'Кадры: 204 · 60 fps · 3.4 с',
+    );
+
+    const deadlift = root.querySelector('[data-booca-motion="kreuzheben"]') as HTMLElement;
+    const deadliftPhases = deadlift.querySelector('[data-booca-motion-phases]') as HTMLElement;
+    expect(
+      Array.from(deadliftPhases.querySelectorAll('[data-booca-motion-phase]')).map((el) => el.textContent),
+    ).toEqual(['ab 0–1.4 с', 'unten 1.4–1.75 с', 'auf 1.75–2.95 с', 'oben 2.95–3.45 с']);
+    expect((deadlift.querySelector('[data-booca-motion-duration]') as HTMLElement).textContent).toBe(
+      'Кадры: 207 · 60 fps · 3.45 с',
+    );
+    expect(squatPhases.textContent).not.toBe(deadliftPhases.textContent);
+
+    // plank (fitness_bauch): собственные фазы движения не равны общему циклу пака.
+    const search = root.querySelector('[data-booca-search]') as HTMLInputElement;
+    fireEvent.change(search, { target: { value: 'plank' } });
+    const plank = root.querySelector('[data-booca-motion="plank"]') as HTMLElement;
+    expect(plank).toBeTruthy();
+    const plankPhaseTexts = Array.from(plank.querySelectorAll('[data-booca-motion-phase]')).map((el) => el.textContent);
+    expect(plankPhaseTexts).toEqual(['ab 0–1.5 с', 'unten 1.5–2 с', 'auf 2–3.4 с', 'oben 3.4–4 с']);
+    expect(plankPhaseTexts).not.toContain('ab 0–1.1 с');
+  });
+
+  it('паки: подпись честная — шапка первого блока (offset 0), индивидуальные фазы в карточках, кадры не храним', () => {
+    const { container } = render(<TechniqueTab />);
+    const root = getRoot(container);
+    const note = root.querySelector('[data-booca-packs-note]') as HTMLElement;
+    expect(note).toBeTruthy();
+    expect(note.textContent).toContain('Индивидуальные фазы каждого движения');
+    expect(note.textContent).toContain('JSON-заголовков блоков');
+    expect(note.textContent).toContain('бинарные кадры не сохраняются');
+    expect(root.textContent).not.toContain('без бинарных кадров');
+    const packsSectionText = root.querySelector('[data-booca-pack="fitness_beine"]')?.parentElement?.textContent || '';
+    expect(packsSectionText).toContain('шапка первого блока (offset 0)');
+    expect(packsSectionText).toContain('кадры не храним');
+    expect(root.querySelector('[data-booca-pack="fitness_beine"]')?.textContent).toContain('Фазы первого блока:');
+  });
+
   it('существующее содержимое TechniqueTab не сломано (заголовок, переключатель, применение)', () => {
     const { container } = render(<TechniqueTab />);
     expect(screen.getByText(/Как читать графики Шага 2/)).toBeTruthy();

@@ -9,7 +9,13 @@
  *  • быстрее зоны при падающем тренде — не увеличиваем.
  */
 import { describe, expect, it } from 'vitest';
-import { adviseVBTNextSet, vbtWeightStep, type VBTSetSample } from '../pl-vbt-loop.engine';
+import {
+  adviseVBTNextSet,
+  vbtQualityFromVideo,
+  vbtQualityFromVideoFrames,
+  vbtWeightStep,
+  type VBTSetSample,
+} from '../pl-vbt-loop.engine';
 
 const s = (weight: number, velocity: number): VBTSetSample => ({ weight, velocity });
 
@@ -259,5 +265,68 @@ describe('V-04 · adviseVBTNextSet: Velocity Loss только с флагом �
     expect(empty.vlIgnored).toBe(true);
     expect(empty.vlQuality).toBe('unknown');
     expect(empty.action).toBe('no-data');
+  });
+});
+
+describe('V-04 · качество VL из видео-разбора (плеер/хаб)', () => {
+  it('vbtQualityFromVideo: явный vlQuality приоритетнее, detectionRate по порогу 0.7, clamp 0..1', () => {
+    expect(vbtQualityFromVideo({ vlQuality: 'ok', detectionRate: 0.4 })).toEqual({
+      vlQuality: 'ok',
+      detectionRate: 0.4,
+    });
+    expect(vbtQualityFromVideo({ detectionRate: 0.7 })).toEqual({ vlQuality: 'ok', detectionRate: 0.7 });
+    expect(vbtQualityFromVideo({ detectionRate: 0.69 })).toEqual({ vlQuality: 'low', detectionRate: 0.69 });
+    expect(vbtQualityFromVideo({ detectionRate: 2 })).toEqual({ vlQuality: 'ok', detectionRate: 1 });
+    expect(vbtQualityFromVideo({ detectionRate: -1 })).toEqual({ vlQuality: 'low', detectionRate: 0 });
+    expect(vbtQualityFromVideo({ vlQuality: 'unknown' })).toEqual({ vlQuality: 'unknown' });
+    expect(vbtQualityFromVideo({})).toBeNull();
+    expect(vbtQualityFromVideo(null)).toBeNull();
+  });
+
+  it('vbtQualityFromVideoFrames: доля кадров с треком грифа; без кадров — unknown', () => {
+    const frames = (tracked: number, total: number) =>
+      Array.from({ length: total }, (_, i) => ({ barNorm: i < tracked ? { x: 0.5, y: 0.5 } : null }));
+    expect(vbtQualityFromVideoFrames(frames(10, 10))).toEqual({ vlQuality: 'ok', detectionRate: 1 });
+    expect(vbtQualityFromVideoFrames(frames(7, 10))).toEqual({ vlQuality: 'ok', detectionRate: 0.7 });
+    expect(vbtQualityFromVideoFrames(frames(3, 10))).toEqual({ vlQuality: 'low', detectionRate: 0.3 });
+    expect(vbtQualityFromVideoFrames([])).toEqual({ vlQuality: 'unknown' });
+    expect(vbtQualityFromVideoFrames(undefined)).toEqual({ vlQuality: 'unknown' });
+  });
+
+  it('низкое качество из видео → тот же adviseVBTNextSet игнорирует VL, высокое — принимает', () => {
+    const low = vbtQualityFromVideoFrames([
+      { barNorm: { x: 0.5, y: 0.5 } },
+      { barNorm: null },
+      { barNorm: null },
+      { barNorm: null },
+    ]);
+    const sample = (weight: number, velocity: number, q: typeof low): VBTSetSample => ({
+      weight,
+      velocity,
+      vlQuality: q.vlQuality,
+      ...(q.detectionRate != null ? { detectionRate: q.detectionRate } : {}),
+    });
+    const lowAdvice = adviseVBTNextSet({
+      samples: [sample(100, 0.5, low), sample(100, 0.38, low)],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(low.vlQuality).toBe('low');
+    expect(lowAdvice.vlIgnored).toBe(true);
+    expect(lowAdvice.action).toBe('hold');
+
+    const high = vbtQualityFromVideoFrames([
+      { barNorm: { x: 0.5, y: 0.5 } },
+      { barNorm: { x: 0.5, y: 0.5 } },
+      { barNorm: { x: 0.5, y: 0.5 } },
+    ]);
+    const highAdvice = adviseVBTNextSet({
+      samples: [sample(100, 0.5, high), sample(100, 0.38, high)],
+      plannedNextWeight: 100,
+      intent: 'strength',
+    });
+    expect(highAdvice.vlIgnored).toBe(false);
+    expect(highAdvice.action).toBe('decrease');
+    expect(highAdvice.nextWeight).toBe(95);
   });
 });

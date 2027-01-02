@@ -5,13 +5,14 @@ mod bootstrap;
 mod desktop_ci;
 mod exercise_catalog;
 mod jslex;
+mod srcbb;
 mod util;
 
 use std::path::PathBuf;
 
 fn usage() -> ! {
     eprintln!(
-        "usage: he-verify <apk-design|biomechanics|apk-ci|windows-ci|ios-ci|exercise-catalog-v2> [--root <dir>]"
+        "usage: he-verify <apk-design|biomechanics|apk-ci|windows-ci|ios-ci|exercise-catalog-v2|srcbb> [--root <dir>]"
     );
     eprintln!("       he-verify exercise-catalog-v2 [catalog.json]");
     std::process::exit(2);
@@ -61,6 +62,7 @@ fn main() {
         "windows-ci" => desktop_ci::run_windows(&base),
         "ios-ci" => desktop_ci::run_ios(&base),
         "exercise-catalog-v2" => exercise_catalog::run(&base, extra.as_deref()),
+        "srcbb" => srcbb::run(&base),
         _ => usage(),
     };
     std::process::exit(code);

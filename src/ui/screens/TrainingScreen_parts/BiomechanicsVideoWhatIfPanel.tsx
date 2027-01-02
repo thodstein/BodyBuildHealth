@@ -31,6 +31,7 @@ import {
   whatifSummaryEn,
   whatifUiEn,
 } from './biomechanics-video-whatif-en';
+import { BiomechanicsSportsReflectorAdvisory } from './BiomechanicsSportsReflectorAdvisory';
 import './BiomechanicsVideoWhatIfPanel.css';
 
 /** Числовые поля VideoWhatIfEdits (всё, кроме массива узлов сплайна и булева флага замкнутой цепи). */
@@ -82,6 +83,8 @@ export interface BiomechanicsVideoWhatIfPanelProps {
   kineticChainLeaks?: ReadonlyArray<WhatIfKineticLeakView> | null;
   /** Индикатор живой синхронизации правок с 3D PBR Ghost в Split-Screen. Опционально. */
   live3dSynced?: boolean;
+  /** Slug упражнения биомеханики для справочной карточки SportsReflector (не влияет на расчёт What-If). */
+  exerciseSlug?: string | null;
 }
 
 const SCOPES: ReadonlyArray<{ id: WhatIfScope; label: string }> = [
@@ -325,6 +328,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
   romZones = null,
   kineticChainLeaks = null,
   live3dSynced = false,
+  exerciseSlug = null,
 }) => {
   const { locale, L } = useBiomechT();
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -1065,6 +1069,9 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
           {whatifParamsNoteEn(locale, result.parameters.noteRu)}
         </div>
       </section>
+
+      {/* ── Справочник SportsReflector (ориентир; не влияет на расчёт What-If) ── */}
+      {exerciseSlug ? <BiomechanicsSportsReflectorAdvisory exerciseSlug={exerciseSlug} /> : null}
     </section>
   );
 };

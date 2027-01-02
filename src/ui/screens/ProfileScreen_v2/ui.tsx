@@ -1278,7 +1278,7 @@ export const PopupValueEditor: React.FC<{
             boxShadow: hasValue ? `0 2px 8px ${withAlpha(c, '25')}` : 'none',
           }}
         >
-          ✎
+          <NativeIcon name="edit" size={14} />
         </span>
       </button>
 

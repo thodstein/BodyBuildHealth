@@ -17,6 +17,8 @@ import {
   BOOCA_TIER_HINTS,
   BOOCA_TIER_LABELS,
   boocaGeneratedAt,
+  boocaMotionDurationSec,
+  boocaPhasesForMotion,
   boocaPhasesForPack,
   boocaStats,
   boocaTierLabel,
@@ -29,12 +31,15 @@ import {
 } from '../booca-reference.engine';
 import {
   GROUPS,
+  PACK_MAX_BYTES,
   TIER_BY_EMOJI,
+  normalizeMotionHeader,
   normalizePackHeader,
   parseBinHeader,
   parseFitnessIndex,
   parseGalleryCount,
   parseGalleryMarkdown,
+  parseMotionBlockHeader,
   selectPosterCandidates,
   tierFromEmoji,
 } from '../../../../scripts/import-booca-fitness.mjs';
@@ -83,6 +88,90 @@ describe('booca-reference: данные VX-01', () => {
     const slugs = groups.flatMap((g) => g.motions.map((m) => m.slug));
     expect(slugs).toHaveLength(375);
     expect(new Set(slugs).size).toBe(375);
+  });
+
+  it('у всех 375 движений есть собственные frames/fps/durationSec/phases/equipment/contactSec из заголовков блоков', () => {
+    const motions = listBoocaMotions();
+    const withOwnPhases = motions.filter((m) => Array.isArray(m.phases) && m.phases.length > 0);
+    expect(withOwnPhases).toHaveLength(375);
+    for (const motion of motions) {
+      expect(motion.frames, motion.slug).toBeGreaterThan(0);
+      expect(motion.fps, motion.slug).toBeGreaterThan(0);
+      expect(motion.durationSec, motion.slug).toBeCloseTo(
+        Math.round((Number(motion.frames) / Number(motion.fps)) * 1000) / 1000,
+        3,
+      );
+      const phases = motion.phases as { label: string; startSec: number; endSec: number }[];
+      expect(phases.length, motion.slug).toBeGreaterThan(0);
+      expect(phases[0].startSec, motion.slug).toBe(0);
+      for (let i = 0; i < phases.length; i++) {
+        const phase = phases[i];
+        expect(phase.label.trim().length, motion.slug).toBeGreaterThan(0);
+        expect(phase.startSec, motion.slug).toBeGreaterThanOrEqual(0);
+        expect(phase.endSec, motion.slug).toBeGreaterThan(phase.startSec);
+        if (i > 0) expect(phase.startSec, motion.slug).toBeCloseTo(phases[i - 1].endSec, 3);
+      }
+      expect(Array.isArray(motion.equipment), motion.slug).toBe(true);
+      expect(typeof motion.contactSec, motion.slug).toBe('number');
+      expect(motion.contactSec, motion.slug).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('индивидуальные фазы: kniebeuge и kreuzheben в одном паке fitness_beine, но фазы/длительность разные', () => {
+    const bySlug = new Map(listBoocaMotions().map((m) => [m.slug, m]));
+    const squat = bySlug.get('kniebeuge')!;
+    const deadlift = bySlug.get('kreuzheben')!;
+    expect(squat.pack).toBe('fitness_beine');
+    expect(deadlift.pack).toBe('fitness_beine');
+    expect(squat.frames).toBe(204);
+    expect(squat.fps).toBe(60);
+    expect(squat.durationSec).toBe(3.4);
+    expect(squat.phases).toEqual([
+      { label: 'ab', startSec: 0, endSec: 1.5 },
+      { label: 'unten', startSec: 1.5, endSec: 1.7 },
+      { label: 'auf', startSec: 1.7, endSec: 2.8 },
+      { label: 'oben', startSec: 2.8, endSec: 3.4 },
+    ]);
+    expect(squat.equipment).toEqual(['langhantel']);
+    expect(squat.contactSec).toBe(1.6);
+    expect(deadlift.frames).toBe(207);
+    expect(deadlift.fps).toBe(60);
+    expect(deadlift.durationSec).toBe(3.45);
+    expect(deadlift.phases).toEqual([
+      { label: 'ab', startSec: 0, endSec: 1.4 },
+      { label: 'unten', startSec: 1.4, endSec: 1.75 },
+      { label: 'auf', startSec: 1.75, endSec: 2.95 },
+      { label: 'oben', startSec: 2.95, endSec: 3.45 },
+    ]);
+    expect(deadlift.contactSec).toBe(1.575);
+    expect(deadlift.phases).not.toEqual(squat.phases);
+
+    // Пак-уровень (обратная совместимость) — шапка первого блока (offset 0), совпадает с kniebeuge.
+    expect(boocaPhasesForPack('fitness_beine')).toEqual(squat.phases);
+
+    // ausfallschritt: два ding[].art='hantel' сворачиваются в ['hantel'] (dedupe сохранён).
+    const lunge = bySlug.get('ausfallschritt')!;
+    expect(lunge.equipment).toEqual(['hantel']);
+    expect(lunge.phases).toEqual([
+      { label: 'ab', startSec: 0, endSec: 1.5 },
+      { label: 'unten', startSec: 1.5, endSec: 1.7 },
+      { label: 'auf', startSec: 1.7, endSec: 2.95 },
+      { label: 'oben', startSec: 2.95, endSec: 3.4 },
+    ]);
+
+    // plank в fitness_bauch: собственные фазы (4 с) отличаются от общего цикла пака (2.6 с).
+    const plank = bySlug.get('plank')!;
+    expect(plank.pack).toBe('fitness_bauch');
+    expect(plank.frames).toBe(240);
+    expect(plank.durationSec).toBe(4);
+    expect(plank.phases).toEqual([
+      { label: 'ab', startSec: 0, endSec: 1.5 },
+      { label: 'unten', startSec: 1.5, endSec: 2 },
+      { label: 'auf', startSec: 2, endSec: 3.4 },
+      { label: 'oben', startSec: 3.4, endSec: 4 },
+    ]);
+    expect(plank.equipment).toEqual(['matte']);
+    expect(boocaPhasesForPack('fitness_bauch')).not.toEqual(plank.phases);
   });
 
   it('8 паков: фазы/кадры/fps/оборудование; каждый motion.pack существует и совпадает с группой', () => {
@@ -278,7 +367,120 @@ describe('booca-reference: фазы паков', () => {
   });
 });
 
+describe('booca-reference: индивидуальные фазы движения (хелперы)', () => {
+  it('boocaPhasesForMotion: собственные фазы копируются; legacy без phases → фазы пака; нет пака → []', () => {
+    const squat = listBoocaMotions({ query: 'squat' }).find((m) => m.slug === 'kniebeuge')!;
+    const phases = boocaPhasesForMotion(squat);
+    expect(phases).toEqual(squat.phases);
+    phases[0].label = 'ИЗМЕНЕНО';
+    phases.push({ label: 'x', startSec: 9, endSec: 10 });
+    expect(squat.phases![0].label).toBe('ab');
+    expect(boocaPhasesForMotion(squat)).toHaveLength(4);
+    expect(boocaPhasesForMotion(squat)[0].label).toBe('ab');
+
+    const legacyNoPhases = { name: 'Legacy', slug: 'legacy', tier: 'partly' as const, pack: 'fitness_gesaess' };
+    expect(boocaPhasesForMotion(legacyNoPhases)).toEqual(boocaPhasesForPack('fitness_gesaess'));
+    expect(boocaPhasesForMotion({ name: 'No pack', slug: 'nopack', tier: 'calculated' })).toEqual([]);
+    expect(boocaPhasesForMotion({ ...legacyNoPhases, pack: 'unknown' })).toEqual([]);
+    // Явный pack (id или объект) тоже используется для legacy-записи; собственные фазы приоритетнее.
+    expect(boocaPhasesForMotion({ name: 'No pack', slug: 'nopack', tier: 'calculated' }, 'fitness_gesaess')).toEqual(
+      boocaPhasesForPack('fitness_gesaess'),
+    );
+    const bauchPack = listBoocaPacks().find((p) => p.id === 'fitness_bauch')!;
+    expect(boocaPhasesForMotion({ name: 'No pack', slug: 'nopack', tier: 'calculated' }, bauchPack)).toEqual(
+      boocaPhasesForPack('fitness_bauch'),
+    );
+    expect(
+      boocaPhasesForMotion({ ...legacyNoPhases, phases: [{ label: 'only', startSec: 0, endSec: 1 }] }, 'fitness_bauch'),
+    ).toEqual([{ label: 'only', startSec: 0, endSec: 1 }]);
+  });
+
+  it('boocaMotionDurationSec: durationSec → frames/fps → пак; нет данных → null', () => {
+    const squat = listBoocaMotions({ query: 'squat' }).find((m) => m.slug === 'kniebeuge')!;
+    expect(boocaMotionDurationSec(squat)).toBe(3.4);
+    expect(boocaMotionDurationSec({ ...squat, durationSec: 4.25 })).toBe(4.25);
+    expect(boocaMotionDurationSec({ ...squat, durationSec: undefined })).toBe(3.4);
+    const legacy = { name: 'Legacy', slug: 'legacy', tier: 'partly' as BoocaTier, pack: 'fitness_gesaess' };
+    expect(boocaMotionDurationSec(legacy)).toBe(2.75);
+    expect(boocaMotionDurationSec(legacy, 'fitness_bauch')).toBe(2.6);
+    const bauchPack = listBoocaPacks().find((p) => p.id === 'fitness_bauch')!;
+    expect(boocaMotionDurationSec(legacy, bauchPack)).toBe(2.6);
+    expect(boocaMotionDurationSec({ name: 'X', slug: 'x', tier: 'calculated' })).toBeNull();
+    expect(boocaMotionDurationSec({ name: 'X', slug: 'x', tier: 'calculated', frames: 90, fps: 60 })).toBe(1.5);
+    expect(boocaMotionDurationSec(legacy, 'unknown-pack')).toBeNull();
+  });
+
+  it('listBoocaMotions/listBoocaGroups: phases и equipment — глубокие копии, мутация не протекает в данные', () => {
+    const all = listBoocaMotions();
+    all[0].phases![0].label = 'ИЗМЕНЕНО';
+    all[0].equipment!.push('x');
+    expect(listBoocaMotions()[0].phases![0].label).toBe('ab');
+    expect(listBoocaMotions()[0].equipment).toEqual(['langhantel']);
+    const groups = listBoocaGroups();
+    groups[0].motions[0].phases![0].endSec = 999;
+    expect(listBoocaGroups()[0].motions[0].phases![0].endSec).toBe(1.5);
+  });
+});
+
 describe('booca-reference: устойчивость parseBoocaData', () => {
+  it('parseBoocaData: индивидуальные поля движения (frames/fps/durationSec/phases/equipment/contactSec)', () => {
+    const parsed = parseBoocaData({
+      groups: [
+        {
+          id: 'legs',
+          label: 'Ноги',
+          motions: [
+            {
+              name: 'Squat',
+              slug: 'squat',
+              tier: 'verified',
+              pack: 'fitness_beine',
+              frames: 204,
+              fps: 60,
+              durationSec: 3.4,
+              phases: [
+                { label: 'ab', startSec: 0, endSec: 1.5 },
+                { label: 'bad', startSec: 2, endSec: 1 },
+                { label: 'unten', startSec: 1.5, endSec: 1.7, extra: 'ignored' },
+              ],
+              equipment: ['langhantel', '', 'bank', 'langhantel'],
+              contactSec: 1.6,
+            },
+            {
+              name: 'Bad fields',
+              slug: 'bad-fields',
+              tier: 'partly',
+              frames: 0,
+              fps: -1,
+              durationSec: -2,
+              phases: [],
+              equipment: 'not-array',
+              contactSec: -1,
+            },
+          ],
+        },
+      ],
+      packs: [],
+    });
+    expect(parsed.groups[0].motions[0]).toEqual({
+      name: 'Squat',
+      slug: 'squat',
+      tier: 'verified',
+      pack: 'fitness_beine',
+      frames: 204,
+      fps: 60,
+      durationSec: 3.4,
+      phases: [
+        { label: 'ab', startSec: 0, endSec: 1.5 },
+        { label: 'unten', startSec: 1.5, endSec: 1.7 },
+      ],
+      equipment: ['langhantel', 'bank', 'langhantel'],
+      contactSec: 1.6,
+    });
+    // Битые опциональные поля отбрасываются, само движение остаётся.
+    expect(parsed.groups[0].motions[1]).toEqual({ name: 'Bad fields', slug: 'bad-fields', tier: 'partly' });
+  });
+
   it('отбрасывает битые движения/группы/паки, небезопасные картинки; пустой вход не падает', () => {
     const parsed = parseBoocaData({
       source: { name: 'X', repo: 'a/b', codeLicense: 'MIT' },
@@ -391,6 +593,98 @@ describe('import-booca-fitness.mjs: чистые парсеры', () => {
     expect(() => parseBinHeader(Buffer.from([0, 0, 0, 0]))).toThrow(/длина JSON-блока/);
   });
 
+  it('parseMotionBlockHeader: блок движения по offset/length (4-байтовый LE jsonLen + JSON); границы и 4 < jsonLen ≤ length-4', () => {
+    const header = { n: 60, fps: 60, phasen: [['ab', 0, 1]], ding: [], frei: [], fest: [], kontakt: 0.5 };
+    const jsonBuf = Buffer.from(JSON.stringify(header), 'utf8');
+    const block = Buffer.alloc(4 + jsonBuf.length + 8);
+    block.writeUInt32LE(jsonBuf.length, 0);
+    jsonBuf.copy(block, 4);
+    const buf = Buffer.concat([Buffer.alloc(5, 0xaa), block]);
+    const parsed = parseMotionBlockHeader(buf, 5, block.length, 'test');
+    expect(parsed.jsonLength).toBe(jsonBuf.length);
+    expect(parsed.header).toEqual(header);
+    // Первый блок пака (offset 0, без бинарных кадров) тоже разбирается.
+    const first = Buffer.alloc(4 + jsonBuf.length);
+    first.writeUInt32LE(jsonBuf.length, 0);
+    jsonBuf.copy(first, 4);
+    expect(parseMotionBlockHeader(first, 0, first.length, 'first').header).toEqual(header);
+
+    expect(() => parseMotionBlockHeader(buf, 5, buf.length, 'oob')).toThrow(/выходит за размер/);
+    expect(() => parseMotionBlockHeader(buf, -1, 10, 'neg')).toThrow(/offset\/length/);
+    expect(() => parseMotionBlockHeader(buf, 1.5, 10, 'float')).toThrow(/offset\/length/);
+    expect(() => parseMotionBlockHeader(buf, 0, 4, 'short')).toThrow(/длина блока/);
+    expect(() => parseMotionBlockHeader(Buffer.from([1, 2, 3]), 0, 3, 'tiny')).toThrow(/> 4/);
+    expect(() => parseMotionBlockHeader(Buffer.alloc(0), 0, 1, 'empty')).toThrow(/выходит за размер/);
+
+    const zeroLen = Buffer.alloc(16, 0);
+    expect(() => parseMotionBlockHeader(zeroLen, 0, 16, 'zero')).toThrow(/4 < jsonLen/);
+    const fourLen = Buffer.alloc(16, 0);
+    fourLen.writeUInt32LE(4, 0);
+    expect(() => parseMotionBlockHeader(fourLen, 0, 16, 'four')).toThrow(/4 < jsonLen/);
+    const tooLong = Buffer.alloc(16, 0);
+    tooLong.writeUInt32LE(13, 0);
+    expect(() => parseMotionBlockHeader(tooLong, 0, 16, 'tooLong')).toThrow(/4 < jsonLen/);
+
+    const badJson = Buffer.alloc(4 + 8);
+    badJson.writeUInt32LE(8, 0);
+    badJson.write('{notjson', 4, 'ascii');
+    expect(() => parseMotionBlockHeader(badJson, 0, badJson.length, 'badJson')).toThrow(/не разобран/);
+
+    const arrayJson = Buffer.from('[1,2]', 'utf8');
+    const arrayBlock = Buffer.alloc(4 + arrayJson.length);
+    arrayBlock.writeUInt32LE(arrayJson.length, 0);
+    arrayJson.copy(arrayBlock, 4);
+    expect(() => parseMotionBlockHeader(arrayBlock, 0, arrayBlock.length, 'array')).toThrow(/должен быть объектом/);
+
+    const huge = Buffer.alloc(16 * 1024 * 1024 + 8);
+    huge.writeUInt32LE(16 * 1024 * 1024 + 1, 0);
+    expect(() => parseMotionBlockHeader(huge, 0, huge.length, 'huge')).toThrow(/превышает лимит/);
+  });
+
+  it('normalizeMotionHeader: собственные поля движения (без id/file/framesFree/framesFixed), dedupe и round3', () => {
+    const motion = normalizeMotionHeader(
+      {
+        n: 207,
+        fps: 60,
+        phasen: [
+          ['ab', 0, 1.2000000000000002],
+          ['auf', 1.2, 3.4500000000000006],
+        ],
+        ding: [{ art: 'bank' }, { art: 'bank' }, { art: 'langhantel' }, { foo: 1 }],
+        frei: new Array(34).fill(0).map((_, i) => i),
+        fest: new Array(32).fill(0).map((_, i) => i + 34),
+        kontakt: 1.575,
+      },
+      'kreuzheben',
+    );
+    expect(motion).toEqual({
+      frames: 207,
+      fps: 60,
+      durationSec: 3.45,
+      phases: [
+        { label: 'ab', startSec: 0, endSec: 1.2 },
+        { label: 'auf', startSec: 1.2, endSec: 3.45 },
+      ],
+      equipment: ['bank', 'langhantel'],
+      contactSec: 1.575,
+    });
+    expect(Object.keys(motion)).not.toContain('id');
+    expect(Object.keys(motion)).not.toContain('file');
+    expect(Object.keys(motion)).not.toContain('framesFree');
+    expect(Object.keys(motion)).not.toContain('framesFixed');
+
+    const noContact = normalizeMotionHeader({ n: 60, fps: 60, phasen: [['ab', 0, 1]] }, 'x');
+    expect(noContact).toEqual({
+      frames: 60,
+      fps: 60,
+      durationSec: 1,
+      phases: [{ label: 'ab', startSec: 0, endSec: 1 }],
+      equipment: [],
+    });
+    expect(() => normalizeMotionHeader({ n: 60, fps: 60, phasen: [] }, 'x')).toThrow(/phasen/);
+    expect(() => normalizeMotionHeader({ n: 0, fps: 60, phasen: [['a', 0, 1]] }, 'x')).toThrow(/frames/);
+  });
+
   it('normalizePackHeader: n/fps/phasen/ding→equipment/frei/fest/kontakt', () => {
     const pack = normalizePackHeader(
       {
@@ -478,6 +772,9 @@ describe('import-booca-fitness.mjs: офлайн-команды CLI', () => {
     expect(res.stdout).toContain('ВСЕ постеры галереи');
     expect(res.stdout).toContain('мягкий предел 60 МБ');
     expect(res.stdout).toContain('без пережатия');
+    expect(res.stdout).toContain('8 полных fitness_*.bin в память');
+    expect(res.stdout).toContain('разбор JSON-заголовков 375 блоков');
+    expect(res.stdout).toContain('индивидуальные фазы/кадры/fps/оборудование');
     expect(res.stdout).toContain('исключён из PWA precache');
     expect(res.stderr).toBe('');
     const zero = runScript(['--dry-run', '--posters-max-mb', '0']);
@@ -494,6 +791,11 @@ describe('import-booca-fitness.mjs: офлайн-команды CLI', () => {
     expect(res.stdout).toContain('Движений: 375');
     expect(res.stdout).toContain('verified 49, partly 285, calculated 41');
     expect(res.stdout).toContain('с постером: 375');
+    expect(res.stdout).toContain('с индивидуальными фазами: 375');
+    expect(res.stdout).toContain('шапка первого блока (offset 0)');
+    expect(res.stdout).toContain('[первый блок]');
+    expect(res.stdout).toContain('с инд. фазами: 77/77');
+    expect(res.stdout).not.toContain('фазы из JSON-шапок .bin (бинарные кадры не скачивались)');
     expect(res.stdout).toContain('fitness_beine');
     expect(res.stdout).toContain('Постеры: 375 шт. из 375 (все постеры галереи)');
     expect(res.stdout).toContain('мягкий предел 60 МБ');
@@ -505,6 +807,9 @@ describe('import-booca-fitness.mjs: офлайн-команды CLI', () => {
     expect(help.status).toBe(0);
     expect(help.stdout).toContain('--posters-max-mb');
     expect(help.stdout).toContain('--generated-at');
+    expect(help.stdout).toContain('Полные 8 fitness_*.bin');
+    expect(help.stdout).toContain('JSON-заголовки ВСЕХ 375 блоков');
+    expect(PACK_MAX_BYTES).toBe(32 * 1024 * 1024);
     const bad = runScript(['--nope']);
     expect(bad.status).toBe(1);
     expect(bad.stderr).toContain('FAILED');

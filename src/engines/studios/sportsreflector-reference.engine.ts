@@ -10,6 +10,13 @@
  * сходство замен — эвристики донора, не физиологическая норма, не диагноз и не автоматическая
  * оценка техники пользователя. Модуль чистый: без сети, без чтения диска, без Date/Math.random;
  * данные статически импортированы и провалидированы при загрузке, функции возвращают копии.
+ *
+ * VX-03 (advisory integration): явная карта алиасов `SPORTSREFLECTOR_BME_SLUG_ALIASES` связывает
+ * slug упражнений биомеханики (snake_case, 69 в src/data/biomechanics/exercises.json) со slug
+ * справочника SportsReflector (kebab-case, 108) — точное пересечение slug равно 0. Карта только
+ * для уверенных соответствий (движение + оборудование); несопоставленные slug остаются без
+ * ориентира. `getSportsReflectorForBiomechanicsSlug` отдаёт копии faults/substitutes/упражнения
+ * исключительно для справочной карточки в UI: математика оценки техники и What-If не меняется.
  */
 import rawFormFaults from '../../data/sportsreflector/form-faults.json';
 import rawSubstitutions from '../../data/sportsreflector/exercise-substitutions.json';
@@ -530,4 +537,110 @@ export function getSportsReflectorMedia(slug: string): SportsReflectorMediaItem 
 /** Алиас getSportsReflectorMedia для UI/интеграций (slug → video/poster этого упражнения или null). */
 export function sportsReflectorMediaFor(slug: string): SportsReflectorMediaItem | null {
   return getSportsReflectorMedia(slug);
+}
+
+// ── VX-03: карта алиасов «slug биомеханики → slug SportsReflector» (advisory-only) ──────────────
+
+/**
+ * Явная карта соответствий между slug упражнений биомеханики (snake_case, 69 в
+ * src/data/biomechanics/exercises.json) и slug справочника SportsReflector (kebab-case, 108).
+ * Точное пересечение slug = 0, поэтому связь задана вручную по названию/движению/оборудованию.
+ *
+ * Принципы отбора:
+ * - только уверенные соответствия: то же движение и (где донор различает) то же оборудование;
+ * - варианты хвата/навески, которых у донора два (pushdown bar/rope, lat pulldown wide/close),
+ *   сведены к каноническому донорскому slug — наборы ошибок у пары идентичны;
+ * - паузные соревновательные варианты (paused_back_squat, competition_bench_press_paused)
+ *   сопоставлены с базовыми barbell-упражнениями донора (отдельных паузных записей нет);
+ * - НЕ сопоставлены намеренно: упражнения без аналога у донора (board_press, snatch_pull,
+ *   clean_pull, deficit_deadlift, block_pull_deadlift, hyperextension_45, hanging_leg_raise,
+ *   atlas_stone_load, strongman_log_press, rolling_thunder_lift, pronation_belt_pull,
+ *   barbell_wrist_curl, apollon_axle_deadlift, clean, split_jerk, push_press, push_jerk,
+ *   hang_snatch, power_clean, t_bar_row, upright_row_barbell, skullcrusher_ez,
+ *   dumbbell_bench_press_flat), при несовпадении оборудования/варианта (barbell_curl_standing,
+ *   preacher_curl_ez, barbell_shrug, standing_calf_raise, seated_calf_raise, hip_thrust_barbell)
+ *   и при неоднозначном направлении/варианте (cable_crossover_fly: у донора только high-to-low
+ *   и low-to-high, в нашей записи направление не задано).
+ */
+export const SPORTSREFLECTOR_BME_SLUG_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  // Приседания
+  barbell_back_squat_high_bar: 'barbell-squat',
+  barbell_back_squat_low_bar: 'barbell-squat',
+  front_squat: 'barbell-front-squat',
+  paused_back_squat: 'barbell-squat',
+  goblet_squat: 'db-goblet-squat',
+  hack_squat_machine: 'machine-hack-squat',
+  leg_press_45: 'machine-leg-press',
+  bulgarian_split_squat_dumbbell: 'db-bulgarian-split-squat',
+  walking_lunge_dumbbell: 'db-lunge',
+  step_up_dumbbell: 'db-step-ups',
+  // Тяги / hinge
+  conventional_deadlift: 'barbell-deadlift',
+  sumo_deadlift: 'barbell-sumo-deadlift',
+  romanian_deadlift: 'barbell-rdl',
+  barbell_row_bent_over: 'barbell-row',
+  dumbbell_one_arm_row: 'db-row',
+  seated_cable_row: 'cable-seated-row',
+  lat_pulldown_chest: 'machine-lat-pulldown-wide',
+  pull_up_pronated: 'bw-pullup',
+  // Жимы / грудь
+  barbell_bench_press_flat: 'barbell-bench',
+  competition_bench_press_paused: 'barbell-bench',
+  incline_bench_press_30_45: 'barbell-incline-bench',
+  decline_bench_press: 'barbell-decline-bench',
+  dumbbell_incline_press: 'db-incline-press',
+  dumbbell_chest_fly: 'db-chest-fly',
+  pec_deck_fly: 'machine-pec-deck',
+  overhead_press_standing: 'barbell-ohp',
+  parallel_bar_dip: 'bw-dip',
+  // Плечи / руки / трицепс / бицепс
+  dumbbell_lateral_raise: 'db-lateral-raise',
+  cable_lateral_raise_lower_wrist: 'cable-lateral-raise',
+  rear_delt_fly_dumbbell: 'db-rear-delt-fly',
+  face_pull_cable: 'cable-face-pull',
+  dumbbell_biceps_curl: 'db-curl',
+  hammer_curl_dumbbell: 'db-hammer-curl',
+  triceps_pushdown_cable: 'cable-pushdown-bar',
+  overhead_triceps_extension_cable: 'cable-overhead-extension',
+  // Ноги (изоляция)
+  leg_extension_machine: 'machine-leg-extension',
+  leg_curl_seated: 'machine-seated-leg-curl',
+  leg_curl_lying: 'machine-lying-leg-curl',
+  // Тяжёлая атлетика
+  snatch: 'barbell-snatch',
+});
+
+/** Количество уверенных соответствий биомеханика → SportsReflector (для тестов/отчётов). */
+export const SPORTSREFLECTOR_BME_ALIAS_COUNT: number = Object.keys(SPORTSREFLECTOR_BME_SLUG_ALIASES).length;
+
+/** Справочная (advisory-only) привязка упражнения биомеханики к записи SportsReflector (копии). */
+export interface SportsReflectorBiomechanicsReference {
+  srSlug: string;
+  exercise: SportsReflectorExercise;
+  faults: SportsReflectorFault[];
+  substitutes: SportsReflectorSubstitute[];
+}
+
+/**
+ * Ориентир SportsReflector для slug упражнения биомеханики: упражнение, ошибки донора и топ-3
+ * замены (копии; мутация результата не меняет канонические данные). Несопоставленный/неизвестный
+ * slug → null. Используется только для справочной карточки UI: оценка техники и What-If не меняются.
+ */
+export function getSportsReflectorForBiomechanicsSlug(
+  bmeSlug: string | null | undefined,
+): SportsReflectorBiomechanicsReference | null {
+  if (typeof bmeSlug !== 'string') return null;
+  const key = bmeSlug.trim();
+  if (!key) return null;
+  if (!Object.prototype.hasOwnProperty.call(SPORTSREFLECTOR_BME_SLUG_ALIASES, key)) return null;
+  const srSlug = SPORTSREFLECTOR_BME_SLUG_ALIASES[key];
+  if (typeof srSlug !== 'string' || !srSlug) return null;
+  const exercise = getSportsReflectorExercise(srSlug);
+  if (!exercise) return null;
+  return {
+    srSlug,
+    exercise,
+    faults: getSportsReflectorFaults(srSlug),
+    substitutes: getSportsReflectorSubstitutions(srSlug, { limit: 3 }),
+  };
 }

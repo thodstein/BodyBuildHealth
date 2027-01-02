@@ -9,6 +9,7 @@
  */
 import type { LabPoint } from '../../core/types';
 import { ucumInfo } from '../../core/constants';
+import { localIsoDate } from '../../core/local-date';
 
 export type LabQueueStatus = 'pending' | 'confirmed' | 'rejected';
 
@@ -142,7 +143,7 @@ export function queueEntryToLabPoint(entry: LabQueueEntry, id: string, phase?: s
     name: entry.name || info?.name || entry.code,
     value: entry.value,
     unit: entry.unit || info?.prefUnit || '',
-    date: entry.date || new Date().toISOString().slice(0, 10),
+    date: entry.date || localIsoDate(),
     phase: phase || entry.phase || 'baseline',
     refLow: entry.refLow,
     refHigh: entry.refHigh,

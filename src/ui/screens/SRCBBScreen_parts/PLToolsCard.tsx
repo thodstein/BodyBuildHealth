@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 import React, { useMemo, useState } from 'react';
 import { ruCount, RU_STARTS } from '../../../engines/ru-plural';
 import { planFrequency } from '../../../engines/pro/frequency-planner.engine';

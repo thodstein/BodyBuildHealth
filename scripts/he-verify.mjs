@@ -105,7 +105,7 @@ if (installOnly) {
   process.exit(0);
 }
 
-// Legacy CLI: `node scripts/he-verify.mjs <apk-design|biomechanics|apk-ci>`
+// Legacy CLI: `node scripts/he-verify.mjs <apk-design|biomechanics|apk-ci|srcbb|…>`
 if (!installShim()) process.exit(1);
 const res = spawnSync(shimBin, args, { stdio: 'inherit', cwd: process.cwd() });
 if (res.error) {

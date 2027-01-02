@@ -11,6 +11,7 @@
  */
 import type { DiagLocale } from './diagnostic-studio-i18n';
 import { diagText } from './diagnostic-studio-i18n';
+import { localIsoDate } from '../../../core/local-date';
 import {
   caseStageCoverage,
   effectiveCaseStatus,
@@ -503,7 +504,7 @@ export interface DiagReportBundle {
 export function buildDiagReportBundle(c: DiagnosticCase, opts: DiagReportOptions = {}): DiagReportBundle {
   const now = opts.now ?? new Date();
   const locale: DiagLocale = opts.locale ?? 'ru';
-  const stamp = now.toISOString().slice(0, 10);
+  const stamp = localIsoDate(now);
   const dateTag = diagText(locale, 'отчет', 'report');
   return {
     html: buildDiagReportHtml(c, { ...opts, now }),

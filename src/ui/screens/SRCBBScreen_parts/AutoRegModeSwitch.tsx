@@ -1,3 +1,4 @@
+// LEGACY PL-AUTO — не расширять, новые фичи только в v2
 /**
  * AutoRegModeSwitch.tsx — единый селектор авторегуляции ПЛ (off/auto/diary).
  *

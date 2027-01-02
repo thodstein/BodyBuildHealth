@@ -5134,7 +5134,7 @@ export const ProfilePlannerTab: React.FC<{
                       aria-label={pick(locale, `Переименовать список ${l.name}`, `Rename list ${l.name}`)}
                       style={{ ...btn('ghost'), minWidth: 44 }}
                     >
-                      ✎
+                      <NativeIcon name="edit" size={14} />
                     </button>
                     {listDeleteId === l.id ? (
                       <>
