@@ -327,6 +327,903 @@
           "actionEn": "Stop the bar on the chest"
         }
       ]
+    },
+    "front_squat": {
+      "id": "front_squat",
+      "titleRu": "Фронтальный присед со штангой",
+      "titleEn": "Barbell front squat",
+      "anchor": {
+        "primary": "hip",
+        "reference": "mid_foot",
+        "labelRu": "таз относительно середины стопы",
+        "labelEn": "hip vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "squat",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры фронтального приседа (фазы, амплитуда и стабильность корпуса): скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative front squat reference thresholds (phases, travel, and torso stability): screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда движения",
+          "labelEn": "Range of motion",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 35,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Работайте в полную глубину",
+          "actionEn": "Squat through full depth"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Вертикальность корпуса",
+          "labelEn": "Torso upright stability",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 16,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Держите локти выше и корпус прямее",
+          "actionEn": "Keep elbows high and torso upright"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль спуска",
+          "labelEn": "Descent control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 900,
+          "max": 3200,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Контролируйте спуск",
+          "actionEn": "Control the descent",
+          "actionLowRu": "Опускайтесь плавнее",
+          "actionLowEn": "Descend smoother",
+          "actionHighRu": "Не затягивайте спуск",
+          "actionHighEn": "Avoid pausing too long on descent"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время подъёма",
+          "labelEn": "Ascent time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Сохраняйте ритм подъёма",
+          "actionEn": "Keep ascent rhythm",
+          "actionLowRu": "Контролируйте вставание",
+          "actionLowEn": "Control the ascent",
+          "actionHighRu": "Разгибайтесь увереннее",
+          "actionHighEn": "Drive up more decisively"
+        }
+      ]
+    },
+    "sumo_deadlift": {
+      "id": "sumo_deadlift",
+      "titleRu": "Становая тяга сумо",
+      "titleEn": "Sumo deadlift",
+      "anchor": {
+        "primary": "hip",
+        "reference": "mid_foot",
+        "labelRu": "таз относительно середины стопы",
+        "labelEn": "hip vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "hinge",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры тяги сумо: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative sumo deadlift guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда грифа",
+          "labelEn": "Bar travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 25,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Полное разгибание вверху",
+          "actionEn": "Lock out fully at the top"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Стабильность корпуса",
+          "labelEn": "Torso stability",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 28,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Удерживайте грудь раскрытой",
+          "actionEn": "Keep the chest tall"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время подъёма",
+          "labelEn": "Pull time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 600,
+          "max": 3500,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Тяните плавно без рывка",
+          "actionEn": "Pull smoothly without jerking"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль опускания",
+          "labelEn": "Lowering control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 700,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Контролируйте возврат на помост",
+          "actionEn": "Control lowering to the floor"
+        }
+      ]
+    },
+    "romanian_deadlift": {
+      "id": "romanian_deadlift",
+      "titleRu": "Румынская тяга (RDL)",
+      "titleEn": "Romanian deadlift (RDL)",
+      "anchor": {
+        "primary": "hip",
+        "reference": "mid_foot",
+        "labelRu": "таз относительно середины стопы",
+        "labelEn": "hip vs mid-foot"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "hinge",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры румынской тяги (контроль эксцентрики и амплитуда): скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative RDL thresholds (eccentric control and travel): screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда грифа",
+          "labelEn": "Bar travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 30,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Отводите таз назад до растяжения ЗПБ",
+          "actionEn": "Hinge hips back to hamstring stretch"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Медленная эксцентрика",
+          "labelEn": "Controlled eccentric",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1400,
+          "max": 3500,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте медленнее",
+          "actionEn": "Lower more slowly"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Подъём таза",
+          "labelEn": "Hip extension drive",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 600,
+          "max": 2600,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Разгибайте таз контролируемо",
+          "actionEn": "Extend hips under control"
+        }
+      ]
+    },
+    "overhead_press_standing": {
+      "id": "overhead_press_standing",
+      "aliases": ["overhead_press"],
+      "titleRu": "Армейский жим стоя (OHP)",
+      "titleEn": "Standing overhead press (OHP)",
+      "anchor": {
+        "primary": "bar",
+        "reference": "mid_foot",
+        "labelRu": "гриф относительно середины стопы",
+        "labelEn": "bar vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "press",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры жима стоя: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative standing OHP guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Сгибание в нижней точке",
+          "labelEn": "Elbow bend at bottom",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 90,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Опускайте гриф ближе к ключицам",
+          "actionEn": "Lower the bar closer to clavicles"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Минимальный прогиб корпуса",
+          "labelEn": "Minimal torso lean-back",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 12,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Напрягите кор и ягодицы",
+          "actionEn": "Brace core and glutes"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время жима вверх",
+          "labelEn": "Press-up time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 2800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Жмите ровно вверх",
+          "actionEn": "Press smoothly overhead"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль опускания",
+          "labelEn": "Lowering control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 800,
+          "max": 2800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте гриф под контролем",
+          "actionEn": "Lower the bar under control"
+        }
+      ]
+    },
+    "incline_bench_press_30_45": {
+      "id": "incline_bench_press_30_45",
+      "aliases": ["incline_bench_press"],
+      "titleRu": "Жим штанги на наклонной скамье",
+      "titleEn": "Incline barbell bench press",
+      "anchor": {
+        "primary": "bar",
+        "reference": "chest",
+        "labelRu": "гриф относительно верха груди",
+        "labelEn": "bar vs upper chest"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "press",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры наклонного жима: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative incline press guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда грифа",
+          "labelEn": "Bar travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 25,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Полная амплитуда до верха груди",
+          "actionEn": "Full range to upper chest"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль опускания",
+          "labelEn": "Lowering control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1000,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте плавно без отбива",
+          "actionEn": "Lower smoothly without bouncing"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время жима",
+          "labelEn": "Press time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 2800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Выжимайте уверенно",
+          "actionEn": "Press firmly"
+        }
+      ]
+    },
+    "parallel_bar_dip": {
+      "id": "parallel_bar_dip",
+      "aliases": ["dip_parallel_bar"],
+      "titleRu": "Отжимания на брусьях",
+      "titleEn": "Parallel bar dips",
+      "anchor": {
+        "primary": "shoulder",
+        "reference": "elbow",
+        "labelRu": "плечо относительно локтя",
+        "labelEn": "shoulder vs elbow"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "press",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры отжиманий на брусьях: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative dip guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Глубина сгибания локтя",
+          "labelEn": "Elbow depth at bottom",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 95,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Опускайтесь до контролируемой параллели",
+          "actionEn": "Lower to controlled parallel depth"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль спуска",
+          "labelEn": "Descent control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1000,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Не проваливайтесь в нижней точке",
+          "actionEn": "Avoid dropping into the bottom"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время подъёма",
+          "labelEn": "Push-up time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 2600,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Разгибайтесь ровно вверх",
+          "actionEn": "Press up smoothly"
+        }
+      ]
+    },
+    "pull_up_pronated": {
+      "id": "pull_up_pronated",
+      "aliases": ["pull_up"],
+      "titleRu": "Подтягивания прямым хватом",
+      "titleEn": "Pronated pull-ups",
+      "anchor": {
+        "primary": "handle",
+        "reference": "hip",
+        "labelRu": "перекладина относительно корпуса",
+        "labelEn": "bar vs torso"
+      },
+      "cameraViews": ["front_view", "back_view", "side_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры подтягиваний: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative pull-up guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное выпрямление в висе",
+          "labelEn": "Full hang extension",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 150,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Опускайтесь до полного виса",
+          "actionEn": "Extend fully at the bottom"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Сгибание локтей вверху",
+          "labelEn": "Elbow flexion at top",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 85,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Тяните подбородок выше перекладины",
+          "actionEn": "Pull chin over the bar"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль опускания",
+          "labelEn": "Lowering control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1000,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайтесь плавно",
+          "actionEn": "Lower under control"
+        }
+      ]
+    },
+    "lat_pulldown_chest": {
+      "id": "lat_pulldown_chest",
+      "aliases": ["lat_pulldown"],
+      "titleRu": "Тяга верхнего блока к груди",
+      "titleEn": "Lat pulldown to chest",
+      "anchor": {
+        "primary": "handle",
+        "reference": "chest",
+        "labelRu": "рукоять относительно груди",
+        "labelEn": "handle vs chest"
+      },
+      "cameraViews": ["side_view", "front_view", "back_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры тяги верхнего блока: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative lat pulldown guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное растяжение вверху",
+          "labelEn": "Full stretch at top",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 145,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Вытягивайте руки до конца",
+          "actionEn": "Reach full arm extension"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Тяга до груди",
+          "labelEn": "Pull to chest",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 90,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Сводите лопатки и тяните ниже",
+          "actionEn": "Depress scapulae and pull lower"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Стабильность корпуса",
+          "labelEn": "Torso stability",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 12,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Не отклоняйтесь назад рывком",
+          "actionEn": "Avoid swinging back"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль возврата",
+          "labelEn": "Return control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1200,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Возвращайте рукоять плавно",
+          "actionEn": "Control the eccentric return"
+        }
+      ]
+    },
+    "seated_cable_row": {
+      "id": "seated_cable_row",
+      "titleRu": "Тяга нижнего блока сидя",
+      "titleEn": "Seated cable row",
+      "anchor": {
+        "primary": "handle",
+        "reference": "hip",
+        "labelRu": "рукоять относительно таза",
+        "labelEn": "handle vs hip"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры горизонтальной тяги блока: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative seated cable row guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Растяжение в исходной точке",
+          "labelEn": "Stretch at start",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 145,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Отпускайте плечи вперёд под контролем",
+          "actionEn": "Allow full scapular stretch"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Сгибание локтя в пике",
+          "labelEn": "Elbow bend at peak",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 88,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Ведите локти назад за корпус",
+          "actionEn": "Drive elbows back past torso"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Корпус без раскачки",
+          "labelEn": "Minimal torso swing",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 10,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Фиксируйте поясницу",
+          "actionEn": "Brace the lower back"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль возврата",
+          "labelEn": "Return control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1200,
+          "max": 2800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Возвращайте вес медленнее",
+          "actionEn": "Control the weight back"
+        }
+      ]
+    },
+    "barbell_curl_standing": {
+      "id": "barbell_curl_standing",
+      "aliases": ["barbell_curl", "dumbbell_biceps_curl"],
+      "titleRu": "Сгибание рук на бицепс",
+      "titleEn": "Standing biceps curl",
+      "anchor": {
+        "primary": "handle",
+        "reference": "elbow",
+        "labelRu": "кисть относительно локтя",
+        "labelEn": "hand vs elbow"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры сгибаний на бицепс (строгость корпуса и полная амплитуда локтя): скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative biceps curl guidelines (torso strictness and elbow ROM): screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное разгибание внизу",
+          "labelEn": "Full extension at bottom",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 150,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Опускайте вес до конца",
+          "actionEn": "Lower all the way down"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Пиковое сгибание локтя",
+          "labelEn": "Peak elbow flexion",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 65,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Дожимайте бицепс вверху",
+          "actionEn": "Flex fully at the top"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Без читинга корпусом",
+          "labelEn": "No torso swing",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 8,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Держите корпус неподвижно",
+          "actionEn": "Keep torso still"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Медленное опускание",
+          "labelEn": "Slow eccentric",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1200,
+          "max": 3000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Контролируйте негативную фазу",
+          "actionEn": "Control the eccentric"
+        }
+      ]
+    },
+    "triceps_pushdown_cable": {
+      "id": "triceps_pushdown_cable",
+      "aliases": ["triceps_pushdown"],
+      "titleRu": "Разгибание рук на блоке (трицепс)",
+      "titleEn": "Cable triceps pushdown",
+      "anchor": {
+        "primary": "handle",
+        "reference": "elbow",
+        "labelRu": "рукоять относительно локтя",
+        "labelEn": "handle vs elbow"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "press",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры разгибания на трицепс: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative triceps pushdown guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное разгибание внизу",
+          "labelEn": "Full elbow lockout",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 155,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Разгибайте локти полностью",
+          "actionEn": "Lock elbows out smoothly"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Корпус неподвижен",
+          "labelEn": "Torso still",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 8,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Не наваливайтесь корпусом",
+          "actionEn": "Avoid leaning into the handle"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль подъёма рукояти",
+          "labelEn": "Controlled return",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 900,
+          "max": 2600,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Плавно сгибайте локти вверх",
+          "actionEn": "Control the upward bend"
+        }
+      ]
+    },
+    "hip_thrust_barbell": {
+      "id": "hip_thrust_barbell",
+      "aliases": ["hip_thrust"],
+      "titleRu": "Ягодичный мост со штангой",
+      "titleEn": "Barbell hip thrust",
+      "anchor": {
+        "primary": "bar",
+        "reference": "hip",
+        "labelRu": "гриф относительно таза",
+        "labelEn": "bar vs hip"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "hinge",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры ягодичного моста: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative hip thrust guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда таза",
+          "labelEn": "Hip travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 20,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Доводите таз до полной линии",
+          "actionEn": "Reach full hip extension"
+        },
+        {
+          "id": "squeezeMs",
+          "labelRu": "Фиксация вверху",
+          "labelEn": "Top squeeze hold",
+          "metric": "squeezeMs",
+          "op": ">=",
+          "value": 300,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Удерживайте паузу вверху",
+          "actionEn": "Hold the glute squeeze at the top"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль опускания",
+          "labelEn": "Lowering control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 900,
+          "max": 2800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте таз плавно",
+          "actionEn": "Lower hips under control"
+        }
+      ]
+    },
+    "leg_press_45": {
+      "id": "leg_press_45",
+      "titleRu": "Жим ногами 45°",
+      "titleEn": "45-degree leg press",
+      "anchor": {
+        "primary": "handle",
+        "reference": "hip",
+        "labelRu": "платформа относительно таза",
+        "labelEn": "sled vs hip"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "squat",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры жима ногами: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative leg press guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда платформы",
+          "labelEn": "Sled travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 25,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Используйте полную безопасную амплитуду",
+          "actionEn": "Use full safe range of motion"
+        },
+        {
+          "id": "hipsDisplacementCm",
+          "labelRu": "Таз прижат к спинке",
+          "labelEn": "Hips anchored to pad",
+          "metric": "hipsDisplacementCm",
+          "op": "<=",
+          "value": 5,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Не отрывайте таз в нижней точке",
+          "actionEn": "Keep hips down against the pad"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Контроль спуска",
+          "labelEn": "Descent control",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1000,
+          "max": 3200,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте платформу плавно",
+          "actionEn": "Lower the sled smoothly"
+        }
+      ]
+    },
+    "snatch": {
+      "id": "snatch",
+      "aliases": ["hang_snatch"],
+      "titleRu": "Рывок штанги (ТА)",
+      "titleEn": "Olympic snatch (WL)",
+      "anchor": {
+        "primary": "bar",
+        "reference": "mid_foot",
+        "labelRu": "гриф относительно середины стопы",
+        "labelEn": "bar vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "wl",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры рывка (тайминг подъёма и амплитуда): скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative snatch timing and travel guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Высота траектории грифа",
+          "labelEn": "Bar travel height",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 60,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Дорабатывайте полное выпрямление",
+          "actionEn": "Finish full triple extension"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время тяги и подрыва",
+          "labelEn": "Pull and extension time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 450,
+          "max": 1800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Ускоряйте гриф после колен",
+          "actionEn": "Accelerate sharply past the knees"
+        }
+      ]
+    },
+    "clean": {
+      "id": "clean",
+      "aliases": ["power_clean", "clean_and_jerk", "split_jerk"],
+      "titleRu": "Взятие на грудь / толчок (ТА)",
+      "titleEn": "Clean and jerk (WL)",
+      "anchor": {
+        "primary": "bar",
+        "reference": "mid_foot",
+        "labelRu": "гриф относительно середины стопы",
+        "labelEn": "bar vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "wl",
+      "illustrativeThresholds": true,
+      "noteRu": "Иллюстративные ориентиры взятия на грудь и толчка: скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Illustrative clean and jerk guidelines: screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Высота траектории грифа",
+          "labelEn": "Bar travel height",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 45,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Завершайте подрыв вертикально",
+          "actionEn": "Finish extension vertically"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время тяги",
+          "labelEn": "Pull duration",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 450,
+          "max": 1800,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Держите взрывной ритм после колен",
+          "actionEn": "Drive explosively past the knees"
+        }
+      ]
     }
   }
 }

@@ -6,7 +6,7 @@ import type { FullBodyMotionSpec } from '../full-body';
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, 'src/data/biomechanics/motion-sim');
-const MIN_SPEC_COUNT = 24;
+const MIN_SPEC_COUNT = 36;
 const CATALOG_JOINTS = 35;
 const CATALOG_MUSCLES = 107;
 const NEW_SPEC_SLUGS = [
@@ -32,6 +32,18 @@ const NEW_SPEC_SLUGS = [
   'triceps_pushdown_cable',
   'armwrestling_toproll_right',
   'armwrestling_hook_right',
+  'leg_extension_machine',
+  'leg_curl_seated',
+  'lat_pulldown_chest',
+  'face_pull_cable',
+  'seated_cable_row',
+  'hammer_curl_dumbbell',
+  'skullcrusher_ez',
+  'standing_calf_raise',
+  'barbell_shrug',
+  'hack_squat_machine',
+  'goblet_squat',
+  'hyperextension_45',
 ];
 const ASYMMETRIC_SIDE_SLUGS = [
   'bulgarian_split_squat_dumbbell',
@@ -88,7 +100,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('библиотека содержит 24 спеки: исходные 5 + 19 силовых/ТА/арм паттернов', () => {
+  it('библиотека содержит 36 спек: исходные 5 + 31 силовых/ТА/арм/изоляционных паттернов', () => {
     const slugs = ALL_SPECS.map((entry) => entry.spec.slug);
     for (const slug of NEW_SPEC_SLUGS) expect(slugs, slug).toContain(slug);
     for (const slug of ASYMMETRIC_SIDE_SLUGS) {
@@ -202,7 +214,7 @@ describe('библиотека MovementSimSpec (src/data/biomechanics/motion-sim
     }
   });
 
-  it('все 22 силовые/ТА/арм спеки симулируются без исключений на шаге 5% и дают активные пучки', () => {
+  it('все 34 силовые/ТА/арм/изоляционные спеки симулируются без исключений на шаге 5% и дают активные пучки', () => {
     const bySlug = new Map(ALL_SPECS.map((entry) => [entry.spec.slug, entry]));
     for (const slug of NEW_SPEC_SLUGS) {
       const entry = bySlug.get(slug);

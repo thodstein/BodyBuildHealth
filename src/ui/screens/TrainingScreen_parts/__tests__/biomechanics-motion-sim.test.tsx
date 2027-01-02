@@ -1338,6 +1338,18 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     'triceps_pushdown_cable',
     'armwrestling_toproll_right',
     'armwrestling_hook_right',
+    'leg_extension_machine',
+    'leg_curl_seated',
+    'lat_pulldown_chest',
+    'face_pull_cable',
+    'seated_cable_row',
+    'hammer_curl_dumbbell',
+    'skullcrusher_ez',
+    'standing_calf_raise',
+    'barbell_shrug',
+    'hack_squat_machine',
+    'goblet_squat',
+    'hyperextension_45',
   ] as const;
   const STRAIGHT_PUNCH_TITLE = 'Прямой удар правой рукой (cross) — полная кинематическая цепь';
   const SQUAT_TITLE = 'Приседание со штангой на спине (High-Bar) — полная кинематическая цепь';
@@ -1507,11 +1519,11 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     fireEvent.keyDown(listbox, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(option('step_up_right'));
     fireEvent.keyDown(listbox, { key: 'End' });
-    expect(document.activeElement).toBe(option('armwrestling_hook_right'));
+    expect(document.activeElement).toBe(option('hyperextension_45'));
     fireEvent.keyDown(listbox, { key: 'Home' });
     expect(document.activeElement).toBe(option('straight_punch_right'));
     fireEvent.keyDown(listbox, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(option('armwrestling_hook_right'));
+    expect(document.activeElement).toBe(option('hyperextension_45'));
 
     // Escape закрывает список и возвращает фокус на trigger.
     fireEvent.keyDown(listbox, { key: 'Escape' });

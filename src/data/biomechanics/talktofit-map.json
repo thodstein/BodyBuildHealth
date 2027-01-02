@@ -1484,6 +1484,972 @@
           "region": "knees"
         }
       ]
+    },
+    "goblet_squat": {
+      "clip": "front-squat",
+      "match": "close",
+      "name": "Front Squat",
+      "frames": 120,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Quads",
+          "share": 1
+        },
+        {
+          "name": "Glutes",
+          "share": 0.8
+        },
+        {
+          "name": "Adductors",
+          "share": 0.4
+        },
+        {
+          "name": "Core",
+          "share": 0.4
+        },
+        {
+          "name": "Upper Back",
+          "share": 0.35
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "lean",
+          "label": "Chest falls forward",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Squat is too shallow",
+          "region": "hips"
+        }
+      ]
+    },
+    "hack_squat_machine": {
+      "clip": "barbell-squat",
+      "match": "close",
+      "name": "Barbell Squat",
+      "frames": 120,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Quads",
+          "share": 1
+        },
+        {
+          "name": "Glutes",
+          "share": 0.9
+        },
+        {
+          "name": "Adductors",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.35
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "lean",
+          "label": "Chest falls forward",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Squat is too shallow",
+          "region": "hips"
+        }
+      ]
+    },
+    "walking_lunge_dumbbell": {
+      "clip": "dumbbell-bulgarian-split-squat",
+      "match": "close",
+      "name": "Dumbbell Bulgarian Split Squat",
+      "frames": 114,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Quads",
+          "share": 1
+        },
+        {
+          "name": "Glutes",
+          "share": 0.9
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.45
+        },
+        {
+          "name": "Adductors",
+          "share": 0.4
+        },
+        {
+          "name": "Calves",
+          "share": 0.3
+        },
+        {
+          "name": "Forearms",
+          "share": 0.3
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "lean",
+          "label": "Torso tips over the front leg",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Back knee stays too high",
+          "region": "knees"
+        }
+      ]
+    },
+    "step_up_dumbbell": {
+      "clip": "dumbbell-bulgarian-split-squat",
+      "match": "close",
+      "name": "Dumbbell Bulgarian Split Squat",
+      "frames": 114,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Quads",
+          "share": 1
+        },
+        {
+          "name": "Glutes",
+          "share": 0.9
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.45
+        },
+        {
+          "name": "Adductors",
+          "share": 0.4
+        },
+        {
+          "name": "Calves",
+          "share": 0.3
+        },
+        {
+          "name": "Forearms",
+          "share": 0.3
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "lean",
+          "label": "Torso tips over the front leg",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Back knee stays too high",
+          "region": "knees"
+        }
+      ]
+    },
+    "dumbbell_bench_press_flat": {
+      "clip": "barbell-bench-press",
+      "match": "close",
+      "name": "Barbell Bench Press",
+      "frames": 108,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Chest",
+          "share": 1
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Triceps",
+          "share": 0.6
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "flare",
+          "label": "Elbows flare out",
+          "region": "elbows"
+        },
+        {
+          "id": "half",
+          "label": "Only half of the way down",
+          "region": "chest"
+        },
+        {
+          "id": "hips",
+          "label": "Hips come off the bench",
+          "region": "hips"
+        }
+      ]
+    },
+    "dumbbell_incline_press": {
+      "clip": "barbell-incline-bench-press",
+      "match": "close",
+      "name": "Barbell Incline Bench Press",
+      "frames": 108,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Chest",
+          "share": 0.9
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.8
+        },
+        {
+          "name": "Triceps",
+          "share": 0.6
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "flare",
+          "label": "Elbows flare out",
+          "region": "elbows"
+        },
+        {
+          "id": "half",
+          "label": "Only half of the way down",
+          "region": "chest"
+        }
+      ]
+    },
+    "decline_bench_press": {
+      "clip": "barbell-bench-press",
+      "match": "close",
+      "name": "Barbell Bench Press",
+      "frames": 108,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Chest",
+          "share": 1
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Triceps",
+          "share": 0.6
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "flare",
+          "label": "Elbows flare out",
+          "region": "elbows"
+        },
+        {
+          "id": "half",
+          "label": "Only half of the way down",
+          "region": "chest"
+        },
+        {
+          "id": "hips",
+          "label": "Hips come off the bench",
+          "region": "hips"
+        }
+      ]
+    },
+    "seated_cable_row": {
+      "clip": "barbell-bent-over-row",
+      "match": "close",
+      "name": "Barbell Bent Over Row",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Upper Back",
+          "share": 1
+        },
+        {
+          "name": "Lats",
+          "share": 0.9
+        },
+        {
+          "name": "Rear Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Biceps",
+          "share": 0.6
+        },
+        {
+          "name": "Traps",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "swing",
+          "label": "Body jerks up",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Elbows stop too early",
+          "region": "elbows"
+        }
+      ]
+    },
+    "t_bar_row": {
+      "clip": "barbell-bent-over-row",
+      "match": "close",
+      "name": "Barbell Bent Over Row",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Upper Back",
+          "share": 1
+        },
+        {
+          "name": "Lats",
+          "share": 0.9
+        },
+        {
+          "name": "Rear Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Biceps",
+          "share": 0.6
+        },
+        {
+          "name": "Traps",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "swing",
+          "label": "Body jerks up",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Elbows stop too early",
+          "region": "elbows"
+        }
+      ]
+    },
+    "dumbbell_one_arm_row": {
+      "clip": "barbell-bent-over-row",
+      "match": "close",
+      "name": "Barbell Bent Over Row",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Upper Back",
+          "share": 1
+        },
+        {
+          "name": "Lats",
+          "share": 0.9
+        },
+        {
+          "name": "Rear Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Biceps",
+          "share": 0.6
+        },
+        {
+          "name": "Traps",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "swing",
+          "label": "Body jerks up",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Elbows stop too early",
+          "region": "elbows"
+        }
+      ]
+    },
+    "rear_delt_fly_dumbbell": {
+      "clip": "dumbbell-lateral-raise",
+      "match": "close",
+      "name": "Dumbbell Lateral Raise",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Side Delts",
+          "share": 1
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.4
+        },
+        {
+          "name": "Traps",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "swing",
+          "label": "Body swings to help",
+          "region": "back"
+        },
+        {
+          "id": "high",
+          "label": "Arms go too high",
+          "region": "shoulders"
+        },
+        {
+          "id": "bent",
+          "label": "Elbows bend too much",
+          "region": "elbows"
+        }
+      ]
+    },
+    "upright_row_barbell": {
+      "clip": "barbell-bent-over-row",
+      "match": "close",
+      "name": "Barbell Bent Over Row",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Upper Back",
+          "share": 1
+        },
+        {
+          "name": "Lats",
+          "share": 0.9
+        },
+        {
+          "name": "Rear Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Biceps",
+          "share": 0.6
+        },
+        {
+          "name": "Traps",
+          "share": 0.5
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "swing",
+          "label": "Body jerks up",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Elbows stop too early",
+          "region": "elbows"
+        }
+      ]
+    },
+    "dumbbell_biceps_curl": {
+      "clip": "barbell-curl",
+      "match": "close",
+      "name": "Barbell Curl",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Biceps",
+          "share": 1
+        },
+        {
+          "name": "Forearms",
+          "share": 0.5
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "swing",
+          "label": "Body swings to help",
+          "region": "back"
+        },
+        {
+          "id": "drift",
+          "label": "Elbows drift forward",
+          "region": "elbows"
+        },
+        {
+          "id": "wrists",
+          "label": "Wrists bend back",
+          "region": "wrists"
+        }
+      ]
+    },
+    "hammer_curl_dumbbell": {
+      "clip": "barbell-curl",
+      "match": "close",
+      "name": "Barbell Curl",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Biceps",
+          "share": 1
+        },
+        {
+          "name": "Forearms",
+          "share": 0.5
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "swing",
+          "label": "Body swings to help",
+          "region": "back"
+        },
+        {
+          "id": "drift",
+          "label": "Elbows drift forward",
+          "region": "elbows"
+        },
+        {
+          "id": "wrists",
+          "label": "Wrists bend back",
+          "region": "wrists"
+        }
+      ]
+    },
+    "preacher_curl_ez": {
+      "clip": "barbell-curl",
+      "match": "close",
+      "name": "Barbell Curl",
+      "frames": 96,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Biceps",
+          "share": 1
+        },
+        {
+          "name": "Forearms",
+          "share": 0.5
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "swing",
+          "label": "Body swings to help",
+          "region": "back"
+        },
+        {
+          "id": "drift",
+          "label": "Elbows drift forward",
+          "region": "elbows"
+        },
+        {
+          "id": "wrists",
+          "label": "Wrists bend back",
+          "region": "wrists"
+        }
+      ]
+    },
+    "overhead_triceps_extension_cable": {
+      "clip": "cable-bar-pushdown",
+      "match": "close",
+      "name": "Cable Bar Pushdown",
+      "frames": 90,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Triceps",
+          "share": 1
+        },
+        {
+          "name": "Forearms",
+          "share": 0.25
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "drift",
+          "label": "Elbows drift forward",
+          "region": "elbows"
+        },
+        {
+          "id": "lean",
+          "label": "Leaning on the weight",
+          "region": "torso"
+        },
+        {
+          "id": "half",
+          "label": "Arms do not straighten",
+          "region": "elbows"
+        }
+      ]
+    },
+    "hang_snatch": {
+      "clip": "barbell-snatch",
+      "match": "close",
+      "name": "Barbell Snatch",
+      "frames": 190,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Glutes",
+          "share": 1
+        },
+        {
+          "name": "Quads",
+          "share": 0.8
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.7
+        },
+        {
+          "name": "Traps",
+          "share": 0.9
+        },
+        {
+          "name": "Upper Back",
+          "share": 0.7
+        },
+        {
+          "name": "Side Delts",
+          "share": 0.6
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.4
+        },
+        {
+          "name": "Calves",
+          "share": 0.4
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.6
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds in the pull",
+          "region": "back"
+        },
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "stiff",
+          "label": "Catching with stiff legs",
+          "region": "knees"
+        }
+      ]
+    },
+    "power_clean": {
+      "clip": "power-clean-no-overhead-press",
+      "match": "close",
+      "name": "Power Clean - no overhead press",
+      "frames": 167,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Glutes",
+          "share": 1
+        },
+        {
+          "name": "Quads",
+          "share": 0.9
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.7
+        },
+        {
+          "name": "Traps",
+          "share": 0.8
+        },
+        {
+          "name": "Upper Back",
+          "share": 0.5
+        },
+        {
+          "name": "Front Delts",
+          "share": 0.5
+        },
+        {
+          "name": "Calves",
+          "share": 0.4
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.6
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds in the pull",
+          "region": "back"
+        },
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "stiff",
+          "label": "Catching with stiff legs",
+          "region": "knees"
+        }
+      ]
+    },
+    "push_jerk": {
+      "clip": "split-jerk",
+      "match": "close",
+      "name": "Split Jerk",
+      "frames": 150,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Front Delts",
+          "share": 1
+        },
+        {
+          "name": "Side Delts",
+          "share": 0.7
+        },
+        {
+          "name": "Triceps",
+          "share": 0.8
+        },
+        {
+          "name": "Quads",
+          "share": 0.7
+        },
+        {
+          "name": "Glutes",
+          "share": 0.6
+        },
+        {
+          "name": "Calves",
+          "share": 0.4
+        },
+        {
+          "name": "Core",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "arch",
+          "label": "Lower back arches",
+          "region": "back"
+        },
+        {
+          "id": "knees",
+          "label": "Knees cave in",
+          "region": "knees"
+        },
+        {
+          "id": "stiff",
+          "label": "Catching with stiff legs",
+          "region": "knees"
+        }
+      ]
+    },
+    "apollon_axle_deadlift": {
+      "clip": "barbell-deadlift",
+      "match": "close",
+      "name": "Barbell Deadlift",
+      "frames": 126,
+      "fps": 30,
+      "rig": "body-grip-male",
+      "muscles": [
+        {
+          "name": "Glutes",
+          "share": 1
+        },
+        {
+          "name": "Hamstrings",
+          "share": 0.9
+        },
+        {
+          "name": "Lower Back",
+          "share": 0.75
+        },
+        {
+          "name": "Quads",
+          "share": 0.6
+        },
+        {
+          "name": "Upper Back",
+          "share": 0.45
+        },
+        {
+          "name": "Traps",
+          "share": 0.4
+        },
+        {
+          "name": "Forearms",
+          "share": 0.4
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "back",
+          "label": "Back rounds",
+          "region": "back"
+        },
+        {
+          "id": "squat",
+          "label": "Hips start too low",
+          "region": "hips"
+        },
+        {
+          "id": "over",
+          "label": "Leaning back at the top",
+          "region": "back"
+        }
+      ]
+    },
+    "strongman_log_press": {
+      "clip": "barbell-overhead-press",
+      "match": "close",
+      "name": "Barbell Overhead Press",
+      "frames": 102,
+      "fps": 30,
+      "rig": "body-overhead-male",
+      "muscles": [
+        {
+          "name": "Front Delts",
+          "share": 1
+        },
+        {
+          "name": "Side Delts",
+          "share": 0.7
+        },
+        {
+          "name": "Triceps",
+          "share": 0.7
+        },
+        {
+          "name": "Traps",
+          "share": 0.3
+        }
+      ],
+      "mistakes": [
+        {
+          "id": "arch",
+          "label": "Lower back arches",
+          "region": "back"
+        },
+        {
+          "id": "half",
+          "label": "Arms stop short",
+          "region": "elbows"
+        },
+        {
+          "id": "front",
+          "label": "Weight drifts forward",
+          "region": "arms"
+        }
+      ]
     }
   }
 }

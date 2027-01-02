@@ -96,13 +96,28 @@ function collectNumbers(value: unknown, out: number[] = []): number[] {
 }
 
 describe('cv-rep-analysis: профили видеоанализа (локальный JSON)', () => {
-  it('VIDEO_ANALYSIS_PROFILES: 5 профилей (4 прежних + жим), t_bar_row 8 правил, бенч — 2 правила паузы с источником', () => {
+  it('VIDEO_ANALYSIS_PROFILES: 20 профилей (5 базовых + 15 силовых/ТА/изоляции), t_bar_row 8 правил, бенч — 2 правила паузы с источником', () => {
     expect(Object.keys(VIDEO_ANALYSIS_PROFILES).sort()).toEqual([
       'barbell_back_squat_high_bar',
       'barbell_bench_press_flat',
+      'barbell_curl_standing',
       'barbell_deadlift_conventional',
       'barbell_row_bent_over',
+      'clean',
+      'front_squat',
+      'hip_thrust_barbell',
+      'incline_bench_press_30_45',
+      'lat_pulldown_chest',
+      'leg_press_45',
+      'overhead_press_standing',
+      'parallel_bar_dip',
+      'pull_up_pronated',
+      'romanian_deadlift',
+      'seated_cable_row',
+      'snatch',
+      'sumo_deadlift',
       't_bar_row',
+      'triceps_pushdown_cable',
     ]);
     expect(VIDEO_ANALYSIS_PROFILES_NOTE).toContain('иллюстративные');
     expect(VIDEO_ANALYSIS_PROFILES_NOTE).toContain('docs/2');

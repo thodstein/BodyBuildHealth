@@ -315,4 +315,27 @@ describe('BiomechanicsMediaLibrary — медиатека упражнений (
     expect(cardCount(container)).toBe(24);
     expect(screen.queryByTestId('biomech-media-empty')).toBeNull();
   });
+
+  it('вкладка «Эталонные MP4 (108)» показывает офлайн-клипы SportsReflector, атрибуцию CC BY 4.0 без URL и передаёт MP4 в onAnalyzeVideo', () => {
+    const onAnalyzeVideo = vi.fn();
+    const { container } = render(<BiomechanicsMediaLibrary onAnalyzeVideo={onAnalyzeVideo} />);
+    fireEvent.click(screen.getByTestId('biomech-media-kind-reference_mp4'));
+    expect(countText()).toBe('108 из 108');
+    expect(screen.getByTestId('biomech-media-sr-banner').textContent).toMatch(/CC BY 4\.0/);
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+    expect(screen.getByTestId('biomech-media-sr-grid')).toBeTruthy();
+    const videos = container.querySelectorAll('video');
+    expect(videos.length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByTestId('biomech-media-search'), { target: { value: 'barbell-squat' } });
+    const analyzeBtn = screen.getByTestId('biomech-media-sr-analyze-barbell-squat');
+    fireEvent.click(analyzeBtn);
+    expect(onAnalyzeVideo).toHaveBeenCalledTimes(1);
+    expect(onAnalyzeVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/exercise-media/sportsreflector/videos/barbell-squat.mp4',
+        fileName: 'barbell-squat.mp4',
+      }),
+    );
+  });
 });

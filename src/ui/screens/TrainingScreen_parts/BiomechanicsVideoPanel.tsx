@@ -139,6 +139,12 @@ import {
 } from './BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
 import { BiomechanicsSportsReflectorAdvisory } from './BiomechanicsSportsReflectorAdvisory';
+import {
+  getSportsReflectorMedia,
+  listSportsReflectorMedia,
+  SPORTSREFLECTOR_BME_SLUG_ALIASES,
+  SPORTSREFLECTOR_PROVENANCE,
+} from '../../../engines/studios/sportsreflector-reference.engine';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
 // Общие EN-трансляторы движковых сообщений scoring.ts / safe-zone.ts (RU passthrough).
 import {
@@ -442,6 +448,13 @@ export interface BiomechanicsVideoPanelProps {
    * objectURL видео сохраняются для возврата во вкладку.
    */
   active?: boolean;
+  /** Предзагруженное локальное MP4 из Медиатеки или справочника SportsReflector. */
+  pendingReferenceVideo?: {
+    url: string;
+    fileName: string;
+    exerciseSlug?: string | null;
+    nonce: number;
+  } | null;
 }
 
 type InspectorTab = 'score' | 'defects' | 'metrics' | 'scene3d' | 'whatif' | 'data';
@@ -968,6 +981,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   onOpenAccessory3D,
   onSaved,
   active = true,
+  pendingReferenceVideo = null,
 }) => {
   const { locale, L } = useBiomechT();
   const rehabActive = !!(rehab && (rehab.active ?? (rehab.zones?.length ?? 0) > 0));
@@ -1009,6 +1023,61 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const activeVideoDiscipline = videoDisciplineOverride ?? discipline;
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string>('');
+  const [refPickerOpen, setRefPickerOpen] = useState(false);
+  const [refQuery, setRefQuery] = useState('');
+  const [sideRefOpen, setSideRefOpen] = useState(false);
+  const [activeSideRefSlug, setActiveSideRefSlug] = useState<string | null>(null);
+  const lastPendingNonceRef = useRef<number>(0);
+  const matchingSrSlug = SPORTSREFLECTOR_BME_SLUG_ALIASES[exercise.slug] ?? null;
+  const matchingSrMedia = useMemo(
+    () => (matchingSrSlug ? getSportsReflectorMedia(matchingSrSlug) : null),
+    [matchingSrSlug],
+  );
+  const allSrMedia = useMemo(() => (refPickerOpen ? listSportsReflectorMedia() : []), [refPickerOpen]);
+  const filteredSrMedia = useMemo(() => {
+    if (!refPickerOpen) return [];
+    const q = refQuery.trim().toLowerCase();
+    if (!q) return allSrMedia.slice(0, 18);
+    return allSrMedia
+      .filter(
+        (m) =>
+          m.exercise.toLowerCase().includes(q) ||
+          m.slug.toLowerCase().includes(q) ||
+          m.equipment.toLowerCase().includes(q) ||
+          m.group.toLowerCase().includes(q),
+      )
+      .slice(0, 24);
+  }, [allSrMedia, refPickerOpen, refQuery]);
+  const sideRefMedia = useMemo(() => {
+    const slug = activeSideRefSlug ?? matchingSrSlug;
+    return slug ? getSportsReflectorMedia(slug) : null;
+  }, [activeSideRefSlug, matchingSrSlug]);
+  const loadLocalMp4ForCv = useCallback(
+    (url: string, name: string, srSlug?: string | null) => {
+      setVideoUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setFileName(name);
+      setResult(null);
+      setOrigin('file');
+      setRawFrames([]);
+      setPlaying(false);
+      if (srSlug) setActiveSideRefSlug(srSlug);
+      setStatusMsg(
+        L(
+          `Загружено локальное MP4: ${name}. Нажмите «Анализировать видео» (офлайн, на устройстве).`,
+          `Loaded local MP4: ${name}. Press “Analyze video” (offline, on-device).`,
+        ),
+      );
+    },
+    [L],
+  );
+  useEffect(() => {
+    if (!pendingReferenceVideo || pendingReferenceVideo.nonce === lastPendingNonceRef.current) return;
+    lastPendingNonceRef.current = pendingReferenceVideo.nonce;
+    loadLocalMp4ForCv(pendingReferenceVideo.url, pendingReferenceVideo.fileName);
+  }, [loadLocalMp4ForCv, pendingReferenceVideo]);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string>('');
@@ -1589,8 +1658,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       burnRun?.abort();
       stopLive();
       try {
-        if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
-        if (frontUrlRef.current) URL.revokeObjectURL(frontUrlRef.current);
+        if (videoUrlRef.current && videoUrlRef.current.startsWith('blob:')) URL.revokeObjectURL(videoUrlRef.current);
+        if (frontUrlRef.current && frontUrlRef.current.startsWith('blob:')) URL.revokeObjectURL(frontUrlRef.current);
       } catch {
         /* ignore */
       }
@@ -3819,7 +3888,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  if (videoUrl) URL.revokeObjectURL(videoUrl);
+                  if (videoUrl && videoUrl.startsWith('blob:')) URL.revokeObjectURL(videoUrl);
                   setVideoUrl(URL.createObjectURL(f));
                   setFileName(f.name);
                   setResult(null);
@@ -3944,6 +4013,169 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {L('3 повт. · утомл.', '3 reps · fatigue')}
             </button>
           </div>
+          <div className="bv-tool-row" data-testid="biomech-video-ref-row">
+            <span className="bv-tool-label">{L('Эталон MP4', 'Ref MP4')}</span>
+            {matchingSrMedia && (
+              <button
+                type="button"
+                className="bv-btn bv-btn--ghost"
+                style={{ minHeight: 44 }}
+                onClick={() =>
+                  loadLocalMp4ForCv(matchingSrMedia.videoUrl, `${matchingSrMedia.slug}.mp4`, matchingSrMedia.slug)
+                }
+                data-testid="biomech-video-load-sr-current"
+              >
+                {L('⚡ Загрузить эталон в CV', '⚡ Load ref into CV')}
+              </button>
+            )}
+            {sideRefMedia && (
+              <button
+                type="button"
+                className={sideRefOpen ? 'bv-btn bv-btn--amber' : 'bv-btn bv-btn--ghost'}
+                style={{ minHeight: 44 }}
+                aria-pressed={sideRefOpen}
+                onClick={() => setSideRefOpen((v) => !v)}
+                data-testid="biomech-video-toggle-side-ref"
+              >
+                {sideRefOpen ? L('Скрыть эталон рядом', 'Hide ref video') : L('🎬 Эталон рядом', '🎬 Side ref MP4')}
+              </button>
+            )}
+            <button
+              type="button"
+              className={refPickerOpen ? 'bv-btn bv-btn--amber' : 'bv-btn bv-btn--ghost'}
+              style={{ minHeight: 44 }}
+              aria-pressed={refPickerOpen}
+              onClick={() => setRefPickerOpen((v) => !v)}
+              data-testid="biomech-video-ref-picker-toggle"
+            >
+              {refPickerOpen
+                ? L('Закрыть каталог MP4', 'Close MP4 catalog')
+                : L('📚 Эталонные MP4 (108)', '📚 Reference MP4s (108)')}
+            </button>
+          </div>
+          {refPickerOpen && (
+            <div
+              className="bv-card"
+              data-testid="biomech-video-ref-picker"
+              style={{ marginTop: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <input
+                  type="text"
+                  value={refQuery}
+                  onChange={(e) => setRefQuery(e.target.value)}
+                  placeholder={L(
+                    'Поиск среди 108 MP4 (squat, bench, row, curl)…',
+                    'Search 108 MP4s (squat, bench, row, curl)…',
+                  )}
+                  aria-label={L('Поиск эталонного MP4', 'Search reference MP4')}
+                  data-testid="biomech-video-ref-search"
+                  style={{
+                    flex: '1 1 220px',
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    border: '1px solid var(--bv-line, rgba(96, 165, 250, 0.25))',
+                    background: 'rgba(5, 11, 22, 0.6)',
+                    color: 'var(--bv-text, #e6f0ff)',
+                    fontSize: 12,
+                  }}
+                />
+                <span style={{ fontSize: 11, color: 'var(--bv-muted, #8fa6c5)' }}>
+                  {SPORTSREFLECTOR_PROVENANCE.name} · {SPORTSREFLECTOR_PROVENANCE.license}
+                </span>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gap: 6,
+                  maxHeight: 260,
+                  overflowY: 'auto',
+                }}
+              >
+                {filteredSrMedia.map((m) => (
+                  <button
+                    key={m.slug}
+                    type="button"
+                    data-testid={`biomech-video-ref-pick-${m.slug}`}
+                    onClick={() => {
+                      loadLocalMp4ForCv(m.videoUrl, `${m.slug}.mp4`, m.slug);
+                      setSideRefOpen(true);
+                      setRefPickerOpen(false);
+                    }}
+                    style={{
+                      minHeight: 44,
+                      textAlign: 'left',
+                      padding: '6px 8px',
+                      borderRadius: 10,
+                      border: '1px solid var(--bv-line, rgba(96, 165, 250, 0.2))',
+                      background: 'rgba(11, 22, 40, 0.85)',
+                      color: 'var(--bv-text, #e6f0ff)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <img
+                      src={m.posterUrl}
+                      alt=""
+                      loading="lazy"
+                      style={{ width: 36, height: 48, objectFit: 'cover', borderRadius: 6, flex: '0 0 auto' }}
+                    />
+                    <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, overflowWrap: 'anywhere' }}>{m.exercise}</span>
+                      <span style={{ fontSize: 10, color: 'var(--bv-muted, #8fa6c5)' }}>{m.equipment} · MP4</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {sideRefOpen && sideRefMedia && (
+            <div
+              className="bv-card"
+              data-testid="biomech-video-ref-player"
+              style={{ marginTop: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <strong style={{ fontSize: 12 }}>
+                  {L('Эталонное 3D-видео', 'Reference 3D video')}: {sideRefMedia.exercise}
+                </strong>
+                <span style={{ fontSize: 10.5, color: 'var(--bv-muted, #8fa6c5)' }}>
+                  {SPORTSREFLECTOR_PROVENANCE.name} · {SPORTSREFLECTOR_PROVENANCE.license}
+                </span>
+              </div>
+              <video
+                src={sideRefMedia.videoUrl}
+                poster={sideRefMedia.posterUrl}
+                controls
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label={L(`Эталонное видео ${sideRefMedia.exercise}`, `Reference video ${sideRefMedia.exercise}`)}
+                style={{ width: '100%', maxHeight: 280, borderRadius: 10, background: '#050b16', objectFit: 'contain' }}
+              />
+            </div>
+          )}
           <div className="bv-tool-row">
             <label className="bv-inline-field">
               <span className="bv-field-label">{L('Вес, кг')}</span>
@@ -4678,7 +4910,13 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   )}
                 </div>
               )}
-              {active ? <BiomechanicsSportsReflectorAdvisory exerciseSlug={exercise.slug} className="bv-mt" /> : null}
+              {active ? (
+                <BiomechanicsSportsReflectorAdvisory
+                  exerciseSlug={exercise.slug}
+                  className="bv-mt"
+                  onAnalyzeReference={(p) => loadLocalMp4ForCv(p.url, p.fileName)}
+                />
+              ) : null}
             </div>
 
             {/* ── Метрики ── */}

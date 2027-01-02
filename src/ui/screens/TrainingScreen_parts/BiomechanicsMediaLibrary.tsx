@@ -21,6 +21,12 @@ import {
 } from '../../../data/exercise-catalog-media';
 import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 import { resolveBiomech3DSlugForCatalog } from '../../../data/exercise-biomech-3d-map';
+import {
+  getSportsReflectorFaults,
+  listSportsReflectorMedia,
+  SPORTSREFLECTOR_BME_SLUG_ALIASES,
+  SPORTSREFLECTOR_PROVENANCE,
+} from '../../../engines/studios/sportsreflector-reference.engine';
 import { ExerciseMedia } from './ExerciseMedia';
 import { dispatchTrainingOpenTab } from './training-open-tab';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
@@ -29,7 +35,7 @@ import './BiomechanicsMediaLibrary.css';
 export const MEDIA_LIBRARY_FAV_KEY = 'he_biomech_media_favs_v1';
 const PAGE_SIZE = 24;
 
-export type MediaLibraryKindFilter = 'all' | 'video' | 'animation' | 'photo' | '3d';
+export type MediaLibraryKindFilter = 'all' | 'video' | 'animation' | 'photo' | '3d' | 'reference_mp4';
 export type MediaLibraryClass = 'video' | 'animation' | 'photo';
 
 export interface MediaLibraryItem {
@@ -69,6 +75,7 @@ const MUSCLE_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
 
 const KIND_FILTERS: ReadonlyArray<{ id: MediaLibraryKindFilter; label: string }> = [
   { id: 'all', label: 'Все' },
+  { id: 'reference_mp4', label: 'Эталонные MP4 (108)' },
   { id: 'video', label: 'Видео' },
   { id: 'animation', label: 'Анимации' },
   { id: 'photo', label: 'Фото' },
@@ -199,6 +206,68 @@ function buildMediaLibraryItems(): MediaLibraryItem[] {
 export const MEDIA_LIBRARY_ITEMS: readonly MediaLibraryItem[] = buildMediaLibraryItems();
 const MEDIA_BY_ID: Map<string, MediaLibraryItem> = new Map(MEDIA_LIBRARY_ITEMS.map((it) => [it.id, it]));
 
+const SR_TO_BME_SLUG: ReadonlyMap<string, string> = (() => {
+  const m = new Map<string, string>();
+  for (const [bme, sr] of Object.entries(SPORTSREFLECTOR_BME_SLUG_ALIASES)) {
+    if (!m.has(sr)) m.set(sr, bme);
+  }
+  return m;
+})();
+
+function mapSrGroupToBroad(group: string): string {
+  const g = String(group || '').toLowerCase();
+  if (g.includes('chest') || g.includes('pec')) return 'chest';
+  if (g.includes('back') || g.includes('lat') || g.includes('trap') || g.includes('row')) return 'back';
+  if (g.includes('shoulder') || g.includes('delt')) return 'shoulders';
+  if (g.includes('bicep') || g.includes('tricep') || g.includes('arm') || g.includes('forearm')) return 'arms';
+  if (g.includes('quad') || g.includes('ham') || g.includes('glute') || g.includes('calf') || g.includes('leg'))
+    return 'legs';
+  return 'core';
+}
+
+export interface ReferenceMp4Item {
+  id: string;
+  slug: string;
+  title: string;
+  group: string;
+  groupRu: string;
+  equipment: string;
+  camera: string;
+  primaryHighlight: string;
+  videoUrl: string;
+  posterUrl: string;
+  videoBytes: number;
+  faultCount: number;
+  biomechSlug: string | null;
+  search: string;
+}
+
+export const SPORTSREFLECTOR_MEDIA_LIBRARY: readonly ReferenceMp4Item[] = listSportsReflectorMedia().map((it) => {
+  const broad = mapSrGroupToBroad(it.group || it.category || it.primaryHighlight);
+  const faultCount = getSportsReflectorFaults(it.slug).length;
+  const biomechSlug = SR_TO_BME_SLUG.get(it.slug) ?? null;
+  return {
+    id: `sr:${it.slug}`,
+    slug: it.slug,
+    title: it.exercise,
+    group: broad,
+    groupRu: groupLabelRu(broad),
+    equipment: it.equipment,
+    camera: it.camera,
+    primaryHighlight: it.primaryHighlight,
+    videoUrl: it.videoUrl,
+    posterUrl: it.posterUrl,
+    videoBytes: it.videoBytes,
+    faultCount,
+    biomechSlug,
+    search: normalizeMediaQuery(
+      [it.exercise, it.slug, it.equipment, it.group, it.primaryHighlight, groupLabelRu(broad), biomechSlug || ''].join(
+        ' ',
+      ),
+    ),
+  };
+});
+
 /** Чтение избранного из localStorage: битый JSON/не-массив/не-строки не ломают экран. */
 export function loadMediaFavorites(): string[] {
   try {
@@ -224,9 +293,15 @@ export interface BiomechanicsMediaLibraryProps {
   className?: string;
   /** Открыть 3D-разбор упражнения в хабе (если задан — переключает секцию/упражнение без события). */
   onOpen3D?: (biomechSlug: string) => void;
+  /** Открыть локальное MP4 прямо в CV-анализаторе Видео-студии. */
+  onAnalyzeVideo?: (payload: { url: string; fileName: string; exerciseSlug?: string | null }) => void;
 }
 
-export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> = ({ className, onOpen3D }) => {
+export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> = ({
+  className,
+  onOpen3D,
+  onAnalyzeVideo,
+}) => {
   const { locale, L } = useBiomechT();
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<MediaLibraryKindFilter>('all');
@@ -263,7 +338,21 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
     });
   }, []);
 
+  const isRefMp4 = kindFilter === 'reference_mp4';
+
+  const filteredRefMp4 = useMemo(() => {
+    if (!isRefMp4) return [];
+    const q = normalizeMediaQuery(query);
+    return SPORTSREFLECTOR_MEDIA_LIBRARY.filter((it) => {
+      if (muscleFilter !== 'all' && it.group !== muscleFilter) return false;
+      if (onlyFav && !favSet.has(it.id)) return false;
+      if (q && !it.search.includes(q)) return false;
+      return true;
+    });
+  }, [isRefMp4, query, muscleFilter, onlyFav, favSet]);
+
   const filtered = useMemo(() => {
+    if (isRefMp4) return [];
     const q = normalizeMediaQuery(query);
     return MEDIA_LIBRARY_ITEMS.filter((it) => {
       if (kindFilter === '3d') {
@@ -276,12 +365,15 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
       if (q && !it.search.includes(q)) return false;
       return true;
     });
-  }, [query, kindFilter, muscleFilter, onlyFav, favSet]);
+  }, [isRefMp4, query, kindFilter, muscleFilter, onlyFav, favSet]);
 
+  const activeTotal = isRefMp4 ? SPORTSREFLECTOR_MEDIA_LIBRARY.length : MEDIA_LIBRARY_ITEMS.length;
+  const activeFilteredLength = isRefMp4 ? filteredRefMp4.length : filtered.length;
   const filterKey = [query, kindFilter, muscleFilter, onlyFav ? 'fav' : 'all'].join('|');
   const limit = limitState.key === filterKey ? limitState.limit : PAGE_SIZE;
   const visible = filtered.slice(0, limit);
-  const remaining = filtered.length - visible.length;
+  const visibleRefMp4 = filteredRefMp4.slice(0, limit);
+  const remaining = activeFilteredLength - (isRefMp4 ? visibleRefMp4.length : visible.length);
   const hasActiveFilters = query.trim() !== '' || kindFilter !== 'all' || muscleFilter !== 'all' || onlyFav;
 
   const compareItems = useMemo(
@@ -321,7 +413,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
           </p>
         </div>
         <div className="bm-media-count" data-testid="biomech-media-count" aria-live="polite">
-          {filtered.length} {L('из')} {MEDIA_LIBRARY_ITEMS.length}
+          {activeFilteredLength} {L('из')} {activeTotal}
         </div>
       </div>
 
@@ -464,6 +556,24 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
                   >
                     {L('✕ Убрать')}
                   </button>
+                  {it.media.video && onAnalyzeVideo && (
+                    <button
+                      type="button"
+                      data-testid={`biomech-media-analyze-${it.id}`}
+                      aria-label={L(`Разобрать видео «${it.name}» в студии`, `Analyze video “${it.name}” in studio`)}
+                      className="bm-media-pill"
+                      style={{ minHeight: 44 }}
+                      onClick={() =>
+                        onAnalyzeVideo({
+                          url: `/exercise-catalog-media/${it.media.video}`,
+                          fileName: `${it.id}.mp4`,
+                          exerciseSlug: it.biomechSlug,
+                        })
+                      }
+                    >
+                      {L('▶ В видео-студию', '▶ Open in studio')}
+                    </button>
+                  )}
                   {it.biomechSlug && (
                     <button
                       type="button"
@@ -487,7 +597,16 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
         </section>
       )}
 
-      {filtered.length === 0 ? (
+      {isRefMp4 && (
+        <div className="bm-media-sr-banner" data-testid="biomech-media-sr-banner">
+          {L(
+            `Эталонные офлайн 3D-видео MP4 (${SPORTSREFLECTOR_MEDIA_LIBRARY.length} шт., 720×1280) с постерами и базой ошибок. Источник: ${SPORTSREFLECTOR_PROVENANCE.name} (${SPORTSREFLECTOR_PROVENANCE.license}). Ориентир техники, не диагноз.`,
+            `Offline reference 3D MP4 videos (${SPORTSREFLECTOR_MEDIA_LIBRARY.length} clips, 720×1280) with posters and fault hints. Source: ${SPORTSREFLECTOR_PROVENANCE.name} (${SPORTSREFLECTOR_PROVENANCE.license}). Technique guide, not a diagnosis.`,
+          )}
+        </div>
+      )}
+
+      {activeFilteredLength === 0 ? (
         <div data-testid="biomech-media-empty" className="bm-media-empty" role="status">
           <div className="bm-media-empty-title">
             {emptyBecauseFavorites ? L('В избранном пока пусто') : L('Ничего не найдено')}
@@ -496,8 +615,8 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
             {emptyBecauseFavorites
               ? L('Нажмите ☆ «В избранное» на карточке упражнения — оно появится здесь.')
               : L(
-                  `Измените запрос или сбросьте фильтры — в каталоге ${MEDIA_LIBRARY_ITEMS.length} упражнений с медиа.`,
-                  `Change the query or reset the filters — the catalog has ${MEDIA_LIBRARY_ITEMS.length} exercises with media.`,
+                  `Измените запрос или сбросьте фильтры — в каталоге ${activeTotal} материалов.`,
+                  `Change the query or reset the filters — there are ${activeTotal} items in this view.`,
                 )}
           </div>
           {hasActiveFilters && (
@@ -511,6 +630,96 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               {L('Сбросить фильтры')}
             </button>
           )}
+        </div>
+      ) : isRefMp4 ? (
+        <div className="bm-media-grid" data-testid="biomech-media-sr-grid">
+          {visibleRefMp4.map((it) => {
+            const isFav = favSet.has(it.id);
+            const sizeText = localizeMediaMetaLine(formatBytes(it.videoBytes), locale);
+            return (
+              <article
+                key={it.id}
+                data-testid={`biomech-media-sr-card-${it.slug}`}
+                className="bm-media-card"
+                data-kind="reference_mp4"
+                data-muscle-group={it.group}
+              >
+                <div className="bm-media-card-head">
+                  <h4 className="bm-media-card-title">{it.title}</h4>
+                  <div className="bm-media-badges">
+                    <span className="bm-media-badge bm-media-badge--accent">
+                      MP4 · {SPORTSREFLECTOR_PROVENANCE.license}
+                    </span>
+                    <span className="bm-media-badge">{L(it.groupRu)}</span>
+                    {it.faultCount > 0 ? (
+                      <span className="bm-media-badge">
+                        {it.faultCount} {L('ошиб.', 'faults')}
+                      </span>
+                    ) : null}
+                    {it.biomechSlug ? (
+                      <span className="bm-media-badge bm-media-badge--accent">{L('3D-разбор')}</span>
+                    ) : null}
+                  </div>
+                  <div className="bm-media-target">
+                    {[it.equipment, it.primaryHighlight, sizeText].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+                <div className="bm-media-sr-media">
+                  <video
+                    className="bm-media-sr-video"
+                    src={it.videoUrl}
+                    poster={it.posterUrl}
+                    controls
+                    muted
+                    loop
+                    playsInline
+                    preload="none"
+                    aria-label={L(`Эталонное видео ${it.title}`, `Reference video ${it.title}`)}
+                  />
+                </div>
+                <div className="bm-media-actions">
+                  <button
+                    type="button"
+                    data-testid={`biomech-media-fav-${it.id}`}
+                    aria-pressed={isFav}
+                    className="bm-media-pill"
+                    style={{ minHeight: 44 }}
+                    onClick={() => toggleFav(it.id)}
+                  >
+                    {isFav ? L('★ В избранном') : L('☆ В избранное')}
+                  </button>
+                  {onAnalyzeVideo && (
+                    <button
+                      type="button"
+                      data-testid={`biomech-media-sr-analyze-${it.slug}`}
+                      className="bm-media-pill bm-media-pill--accent"
+                      style={{ minHeight: 44 }}
+                      onClick={() =>
+                        onAnalyzeVideo({
+                          url: it.videoUrl,
+                          fileName: `${it.slug}.mp4`,
+                          exerciseSlug: it.biomechSlug,
+                        })
+                      }
+                    >
+                      {L('▶ В видео-студию', '▶ Open in studio')}
+                    </button>
+                  )}
+                  {it.biomechSlug && (
+                    <button
+                      type="button"
+                      data-testid={`biomech-media-sr-open-3d-${it.slug}`}
+                      className="bm-media-pill"
+                      style={{ minHeight: 44 }}
+                      onClick={() => it.biomechSlug && openExercise3D(it.biomechSlug)}
+                    >
+                      {L('🧬 3D-разбор', '🧬 3D view')}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="bm-media-grid">
@@ -571,6 +780,24 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
                   >
                     {isCompared ? L('✓ В сравнении') : L('⇄ Сравнить')}
                   </button>
+                  {it.media.video && onAnalyzeVideo && (
+                    <button
+                      type="button"
+                      data-testid={`biomech-media-analyze-${it.id}`}
+                      aria-label={L(`Разобрать видео «${it.name}» в студии`, `Analyze video “${it.name}” in studio`)}
+                      className="bm-media-pill"
+                      style={{ minHeight: 44 }}
+                      onClick={() =>
+                        onAnalyzeVideo({
+                          url: `/exercise-catalog-media/${it.media.video}`,
+                          fileName: `${it.id}.mp4`,
+                          exerciseSlug: it.biomechSlug,
+                        })
+                      }
+                    >
+                      {L('▶ В видео-студию', '▶ Open in studio')}
+                    </button>
+                  )}
                   {it.biomechSlug && (
                     <button
                       type="button"

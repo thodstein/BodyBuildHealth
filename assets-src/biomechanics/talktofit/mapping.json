@@ -130,6 +130,90 @@
     "clean_pull": {
       "tf": "hang-clean",
       "match": "close"
+    },
+    "goblet_squat": {
+      "tf": "front-squat",
+      "match": "close"
+    },
+    "hack_squat_machine": {
+      "tf": "barbell-squat",
+      "match": "close"
+    },
+    "walking_lunge_dumbbell": {
+      "tf": "dumbbell-bulgarian-split-squat",
+      "match": "close"
+    },
+    "step_up_dumbbell": {
+      "tf": "dumbbell-bulgarian-split-squat",
+      "match": "close"
+    },
+    "dumbbell_bench_press_flat": {
+      "tf": "barbell-bench-press",
+      "match": "close"
+    },
+    "dumbbell_incline_press": {
+      "tf": "barbell-incline-bench-press",
+      "match": "close"
+    },
+    "decline_bench_press": {
+      "tf": "barbell-bench-press",
+      "match": "close"
+    },
+    "seated_cable_row": {
+      "tf": "barbell-bent-over-row",
+      "match": "close"
+    },
+    "t_bar_row": {
+      "tf": "barbell-bent-over-row",
+      "match": "close"
+    },
+    "dumbbell_one_arm_row": {
+      "tf": "barbell-bent-over-row",
+      "match": "close"
+    },
+    "rear_delt_fly_dumbbell": {
+      "tf": "dumbbell-lateral-raise",
+      "match": "close"
+    },
+    "upright_row_barbell": {
+      "tf": "barbell-bent-over-row",
+      "match": "close"
+    },
+    "dumbbell_biceps_curl": {
+      "tf": "barbell-curl",
+      "match": "close"
+    },
+    "hammer_curl_dumbbell": {
+      "tf": "barbell-curl",
+      "match": "close"
+    },
+    "preacher_curl_ez": {
+      "tf": "barbell-curl",
+      "match": "close"
+    },
+    "overhead_triceps_extension_cable": {
+      "tf": "cable-bar-pushdown",
+      "match": "close"
+    },
+    "hang_snatch": {
+      "tf": "barbell-snatch",
+      "match": "close"
+    },
+    "power_clean": {
+      "tf": "power-clean-no-overhead-press",
+      "match": "close"
+    },
+    "push_jerk": {
+      "tf": "split-jerk",
+      "match": "close"
+    },
+    "apollon_axle_deadlift": {
+      "tf": "barbell-deadlift",
+      "match": "close"
+    },
+    "strongman_log_press": {
+      "tf": "barbell-overhead-press",
+      "match": "close"
     }
   }
 }

@@ -388,6 +388,18 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
   const [section, setSection] = useState<SectionId>(initialSection);
   const [videoMode, setVideoMode] = useState<BiomechanicsVideoMode>(initialVideoMode);
+  const [pendingRefVideo, setPendingRefVideo] = useState<{
+    url: string;
+    fileName: string;
+    exerciseSlug?: string | null;
+    nonce: number;
+  } | null>(null);
+  const openVideoAnalyze = useCallback((payload: { url: string; fileName: string; exerciseSlug?: string | null }) => {
+    if (payload.exerciseSlug) setExerciseSlug(payload.exerciseSlug);
+    setPendingRefVideo((prev) => ({ ...payload, nonce: (prev?.nonce ?? 0) + 1 }));
+    setSection('video');
+    setVideoMode('cv');
+  }, []);
   const prevOpenRequestRef = useRef(openRequestId);
   useEffect(() => {
     if (openRequestId === undefined || openRequestId === prevOpenRequestRef.current) return;
@@ -2645,6 +2657,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           equipmentArchetype={activeEquipmentArchetype}
           rehab={rehab}
           active={section === 'video' && videoMode === 'cv'}
+          pendingReferenceVideo={pendingRefVideo}
           onExerciseChange={(slug) => setExerciseSlug(slug)}
           onOpenAccessory3D={(slug) => {
             setExerciseSlug(slug);
@@ -2656,7 +2669,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       </div>
 
       {/* Медиатека упражнений — монтируется только в подрежиме media. */}
-      {section === 'video' && videoMode === 'media' && <BiomechanicsMediaLibrary onOpen3D={openExercise3D} />}
+      {section === 'video' && videoMode === 'media' && (
+        <BiomechanicsMediaLibrary onOpen3D={openExercise3D} onAnalyzeVideo={openVideoAnalyze} />
+      )}
 
       {/* ══════════════════ СЕКЦИЯ: 3D-РОЛИК · РЕДАКТОР КЛИПА ══════════════════ */}
       {section === 'clip' && <BiomechanicsClipEditor active={section === 'clip'} anthropometry={anthropometry} />}

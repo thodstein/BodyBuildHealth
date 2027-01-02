@@ -66,6 +66,18 @@ import rawCableFlySpec from '../../../data/biomechanics/motion-sim/cable-fly.spe
 import rawTricepsPushdownSpec from '../../../data/biomechanics/motion-sim/triceps-pushdown.spec.json';
 import rawArmwrestlingToprollSpec from '../../../data/biomechanics/motion-sim/armwrestling-toproll.spec.json';
 import rawArmwrestlingHookSpec from '../../../data/biomechanics/motion-sim/armwrestling-hook.spec.json';
+import rawLegExtensionSpec from '../../../data/biomechanics/motion-sim/leg-extension.spec.json';
+import rawSeatedLegCurlSpec from '../../../data/biomechanics/motion-sim/seated-leg-curl.spec.json';
+import rawLatPulldownSpec from '../../../data/biomechanics/motion-sim/lat-pulldown.spec.json';
+import rawFacePullSpec from '../../../data/biomechanics/motion-sim/face-pull.spec.json';
+import rawSeatedCableRowSpec from '../../../data/biomechanics/motion-sim/seated-cable-row.spec.json';
+import rawHammerCurlSpec from '../../../data/biomechanics/motion-sim/hammer-curl.spec.json';
+import rawSkullcrusherSpec from '../../../data/biomechanics/motion-sim/skullcrusher.spec.json';
+import rawStandingCalfRaiseSpec from '../../../data/biomechanics/motion-sim/standing-calf-raise.spec.json';
+import rawBarbellShrugSpec from '../../../data/biomechanics/motion-sim/barbell-shrug.spec.json';
+import rawHackSquatSpec from '../../../data/biomechanics/motion-sim/hack-squat.spec.json';
+import rawGobletSquatSpec from '../../../data/biomechanics/motion-sim/goblet-squat.spec.json';
+import rawHyperextension45Spec from '../../../data/biomechanics/motion-sim/hyperextension-45.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
@@ -196,7 +208,7 @@ function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpec
 }
 
 /**
- * Библиотека MovementSimSpec для Motion Studio: 24 валидированных FULL_BODY-спеки из
+ * Библиотека MovementSimSpec для Motion Studio: 36 валидированных FULL_BODY-спек из
  * `src/data/biomechanics/motion-sim/`. Дефолт — `straight-punch` (первый элемент, slug
  * `straight_punch_right`): счётчики 35/107/8, 31 пучок, 6 фаз и все прежние сводки сохраняются.
  */
@@ -225,6 +237,18 @@ const MOTION_SPEC_LIBRARY: MotionSpecEntry[] = [
   buildMotionSpecEntry(rawTricepsPushdownSpec as unknown as RawSimSpec, 'triceps_pushdown_cable'),
   buildMotionSpecEntry(rawArmwrestlingToprollSpec as unknown as RawSimSpec, 'armwrestling_toproll_right'),
   buildMotionSpecEntry(rawArmwrestlingHookSpec as unknown as RawSimSpec, 'armwrestling_hook_right'),
+  buildMotionSpecEntry(rawLegExtensionSpec as unknown as RawSimSpec, 'leg_extension_machine'),
+  buildMotionSpecEntry(rawSeatedLegCurlSpec as unknown as RawSimSpec, 'leg_curl_seated'),
+  buildMotionSpecEntry(rawLatPulldownSpec as unknown as RawSimSpec, 'lat_pulldown_chest'),
+  buildMotionSpecEntry(rawFacePullSpec as unknown as RawSimSpec, 'face_pull_cable'),
+  buildMotionSpecEntry(rawSeatedCableRowSpec as unknown as RawSimSpec, 'seated_cable_row'),
+  buildMotionSpecEntry(rawHammerCurlSpec as unknown as RawSimSpec, 'hammer_curl_dumbbell'),
+  buildMotionSpecEntry(rawSkullcrusherSpec as unknown as RawSimSpec, 'skullcrusher_ez'),
+  buildMotionSpecEntry(rawStandingCalfRaiseSpec as unknown as RawSimSpec, 'standing_calf_raise'),
+  buildMotionSpecEntry(rawBarbellShrugSpec as unknown as RawSimSpec, 'barbell_shrug'),
+  buildMotionSpecEntry(rawHackSquatSpec as unknown as RawSimSpec, 'hack_squat_machine'),
+  buildMotionSpecEntry(rawGobletSquatSpec as unknown as RawSimSpec, 'goblet_squat'),
+  buildMotionSpecEntry(rawHyperextension45Spec as unknown as RawSimSpec, 'hyperextension_45'),
 ];
 const DEFAULT_MOTION_SPEC_SLUG = MOTION_SPEC_LIBRARY[0]?.slug ?? 'straight_punch_right';
 const DEFAULT_MOTION_SPEC_ENTRY = MOTION_SPEC_LIBRARY[0];

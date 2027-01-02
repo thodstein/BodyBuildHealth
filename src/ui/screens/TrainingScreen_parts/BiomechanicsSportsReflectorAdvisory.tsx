@@ -7,9 +7,10 @@
  * Стили — inline на токенах студии `--bv-*` (fallback — существующие значения токенов),
  * без новых hex-литералов, кнопок и интерактивных элементов (тап-цель 44px не требуется).
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   getSportsReflectorForBiomechanicsSlug,
+  getSportsReflectorMedia,
   SPORTSREFLECTOR_PROVENANCE,
 } from '../../../engines/studios/sportsreflector-reference.engine';
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
@@ -19,6 +20,8 @@ export interface BiomechanicsSportsReflectorAdvisoryProps {
   exerciseSlug?: string | null;
   /** Дополнительный класс контейнера (например, для отступов в конкретной панели). */
   className?: string;
+  /** Загрузить локальное эталонное MP4 в CV-анализатор Видео-студии. */
+  onAnalyzeReference?: (payload: { url: string; fileName: string; exerciseSlug?: string | null }) => void;
 }
 
 const SEVERITY_RU: Record<string, string> = {
@@ -154,9 +157,12 @@ const S = {
 export const BiomechanicsSportsReflectorAdvisory: React.FC<BiomechanicsSportsReflectorAdvisoryProps> = ({
   exerciseSlug,
   className,
+  onAnalyzeReference,
 }) => {
   const { locale, L } = useBiomechT();
+  const [showVideo, setShowVideo] = useState(false);
   const reference = useMemo(() => getSportsReflectorForBiomechanicsSlug(exerciseSlug), [exerciseSlug]);
+  const media = useMemo(() => (reference ? getSportsReflectorMedia(reference.srSlug) : null), [reference]);
   if (!reference) return null;
 
   const { srSlug, exercise, faults, substitutes } = reference;
@@ -179,6 +185,79 @@ export const BiomechanicsSportsReflectorAdvisory: React.FC<BiomechanicsSportsRef
       <div style={S.match} data-testid="biomech-sr-match">
         {exercise.exercise} <span style={S.muted}>· {srSlug}</span>
       </div>
+      {media && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <button
+              type="button"
+              data-testid="biomech-sr-toggle-video"
+              aria-pressed={showVideo}
+              onClick={() => setShowVideo((v) => !v)}
+              style={{
+                minHeight: 44,
+                padding: '6px 10px',
+                borderRadius: 10,
+                border: '1px solid var(--bv-line, rgba(96, 165, 250, 0.28))',
+                background: showVideo ? 'rgba(56, 189, 248, 0.16)' : 'rgba(5, 11, 22, 0.55)',
+                color: 'var(--bv-text, #e6f0ff)',
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {showVideo
+                ? L('Скрыть эталонное MP4', 'Hide reference MP4')
+                : L('▶ Смотреть эталон MP4', '▶ Watch reference MP4')}
+            </button>
+            {onAnalyzeReference && (
+              <button
+                type="button"
+                data-testid="biomech-sr-analyze-video"
+                onClick={() =>
+                  onAnalyzeReference({
+                    url: media.videoUrl,
+                    fileName: `${media.slug}.mp4`,
+                    exerciseSlug: exerciseSlug ?? null,
+                  })
+                }
+                style={{
+                  minHeight: 44,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(245, 185, 66, 0.45)',
+                  background: 'var(--bv-amber-soft, rgba(245, 185, 66, 0.14))',
+                  color: 'var(--bv-amber, #f5b942)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {L('⚡ Разобрать эталон в CV', '⚡ Analyze reference in CV')}
+              </button>
+            )}
+          </div>
+          {showVideo && (
+            <video
+              data-testid="biomech-sr-video"
+              src={media.videoUrl}
+              poster={media.posterUrl}
+              controls
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={L(`Эталонное 3D-видео ${exercise.exercise}`, `Reference 3D video for ${exercise.exercise}`)}
+              style={{
+                width: '100%',
+                maxHeight: 280,
+                borderRadius: 10,
+                background: '#050b16',
+                objectFit: 'contain',
+              }}
+            />
+          )}
+        </div>
+      )}
       {topFaults.length > 0 && (
         <div style={S.block}>
           <div style={S.sub}>

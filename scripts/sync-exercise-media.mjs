@@ -422,6 +422,9 @@ function fromRepo(m) {
         fs.unlinkSync(full);
         removed++;
       } else if (st.isDirectory()) {
+        // Папки sportsreflector/ (108 эталонных MP4 + постеров, CC BY 4.0) и booca/ управляются
+        // отдельными скриптами и НЕ должны удаляться при sync:exercise-media.
+        if (rel === 'sportsreflector' || rel === 'booca') continue;
         clean(full, rel);
         if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
       } else if (!bundleSet.has(rel)) {
