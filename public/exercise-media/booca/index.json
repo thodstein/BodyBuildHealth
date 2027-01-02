@@ -1,0 +1,3399 @@
+{
+  "version": 1,
+  "pack": "booca",
+  "source": {
+    "name": "Booca All Sports",
+    "repo": "marcohildebrandmh-ops/booca-all-sports",
+    "branch": "main",
+    "repoUrl": "https://github.com/marcohildebrandmh-ops/booca-all-sports",
+    "siteUrl": "https://www.booca.org/",
+    "codeLicense": "Apache-2.0",
+    "dataLicense": "CC BY 4.0",
+    "attribution": "Booca (booca.org)",
+    "role": "reference",
+    "roleNote": "ориентир Booca All Sports: метки доказательности из галереи донора; Calculated — расчётная оценка модели, не измерение и не медицинская рекомендация"
+  },
+  "generatedAt": "2027-01-02",
+  "limitMb": 60,
+  "galleryMotions": 375,
+  "downloadedAll": true,
+  "bytes": 31119290,
+  "fileCount": 375,
+  "items": [
+    {
+      "slug": "kniebeuge",
+      "name": "Squat",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/kniebeuge.webp",
+      "bytes": 135458,
+      "sha256": "980e55d96bb7f9666173a66620f239bfdc3d7e6b2950b9c08ffb1349686f1142"
+    },
+    {
+      "slug": "kreuzheben",
+      "name": "Deadlift",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/kreuzheben.webp",
+      "bytes": 132996,
+      "sha256": "4756baa1a7f625a849dfdbc647ffc129d69a2051e67122801c31c937b345cfef"
+    },
+    {
+      "slug": "ausfallschritt",
+      "name": "Lunge",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/ausfallschritt.webp",
+      "bytes": 96724,
+      "sha256": "c6974f7cb73a4e592716fdb52ec2a56b792e025921cddce015b1273ad17346a5"
+    },
+    {
+      "slug": "nordic",
+      "name": "Nordic Curl",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/nordic.webp",
+      "bytes": 122892,
+      "sha256": "660cb44f874dd585568f05c34875e4af7d45a62afca45d6d0423c303f99e331e"
+    },
+    {
+      "slug": "fit_multi_beuge",
+      "name": "Smith Machine Squat",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_multi_beuge.webp",
+      "bytes": 168516,
+      "sha256": "abd4ec538b6da8feae7c71f4a0302925667cd7be024d31bf4cf2adcc7797c693"
+    },
+    {
+      "slug": "fit_trapbar",
+      "name": "Trap Bar Deadlift",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_trapbar.webp",
+      "bytes": 115872,
+      "sha256": "8f1e4bf916b2636dfe2d3f9b1c84a85f1a66eaf7ec8db0da61d5a19e37db89c2"
+    },
+    {
+      "slug": "fit_front",
+      "name": "Front Squat",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_front.webp",
+      "bytes": 131018,
+      "sha256": "dededfe04a5ce68f22d82aeef886fab4ffa1d961180f20833f4f4257deb9fac6"
+    },
+    {
+      "slug": "fit_rdl",
+      "name": "Romanian Deadlift",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_rdl.webp",
+      "bytes": 97528,
+      "sha256": "f01b39b018dbd33cfc74a2938f23dfcf066e71242e72956dd525a5ded94a429a"
+    },
+    {
+      "slug": "fit_beinbeuger",
+      "name": "Lying Leg Curl",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_beinbeuger.webp",
+      "bytes": 40040,
+      "sha256": "43ca6cd1ccd9acd4e4a27215d30c12620fc6b138723bba21ea66fdae1d87626a"
+    },
+    {
+      "slug": "fit_schlingen_curl",
+      "name": "Suspension Leg Curl",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_schlingen_curl.webp",
+      "bytes": 92006,
+      "sha256": "1f82765ed5f7f1627ac8bf8d24853c8d67fa74393a1fd28905b3b84da388f572"
+    },
+    {
+      "slug": "fit_ausfall_vor",
+      "name": "Forward-Leaning Lunge",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_ausfall_vor.webp",
+      "bytes": 73868,
+      "sha256": "1879fc84a39803f3fc48cc68167c935a5b5b9e702ef6fda9864ed97484f45cad"
+    },
+    {
+      "slug": "fit_ausfall_gehen",
+      "name": "Walking Lunge",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_ausfall_gehen.webp",
+      "bytes": 86902,
+      "sha256": "b68f8957fc92374174db89986bc4c098256c043093b1bf8af4117d5b0e7d7e4a"
+    },
+    {
+      "slug": "fit_ueberkopfbeuge",
+      "name": "Overhead Squat",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_ueberkopfbeuge.webp",
+      "bytes": 132144,
+      "sha256": "bac7defaf0bdb035c1b475c229c383ddfd92cdfb7cc25bfe2dcec4498d2aa876"
+    },
+    {
+      "slug": "fit_bein_lieg",
+      "name": "Straight-Leg Raise",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_bein_lieg.webp",
+      "bytes": 39764,
+      "sha256": "bc2eae3e939256296db2a613e5bc9ae197a08ede7d5182d4ca78d1d64da4b948"
+    },
+    {
+      "slug": "fit_reichtest",
+      "name": "Y-Balance Test",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_reichtest.webp",
+      "bytes": 108774,
+      "sha256": "31376cfdf282b38eb19c51c782e56ec9d246aede7e0c9903c5fc54fe84111e44"
+    },
+    {
+      "slug": "fit_bulgar_kg0",
+      "name": "Bodyweight Bulgarian Split Squat",
+      "tier": "verified",
+      "group": "legs",
+      "file": "img/fit_bulgar_kg0.webp",
+      "bytes": 109612,
+      "sha256": "b974d9aca930685dc2d2d7cdd57912367265e3ec03b3fcd81f557b3978d1de87"
+    },
+    {
+      "slug": "fit_revhyper",
+      "name": "Reverse Hyper",
+      "tier": "verified",
+      "group": "glutes",
+      "file": "img/fit_revhyper.webp",
+      "bytes": 102788,
+      "sha256": "d5ac6f47e564b1a962aba8900327eb671c6f02526d252efe329660d01b645a82"
+    },
+    {
+      "slug": "fit_muschel",
+      "name": "Clamshell",
+      "tier": "verified",
+      "group": "glutes",
+      "file": "img/fit_muschel.webp",
+      "bytes": 42010,
+      "sha256": "72dca117472bec293cfe14a1ad4b66b6c2eb300ef8fb1a76172a3b847c0d83bd"
+    },
+    {
+      "slug": "fit_seit_beinheb",
+      "name": "Side-Lying Leg Raise",
+      "tier": "verified",
+      "group": "glutes",
+      "file": "img/fit_seit_beinheb.webp",
+      "bytes": 39044,
+      "sha256": "e23f6743e5d539ae21ec39825cf3bca4f341261dfbdc6180b789d4cdc48b038b"
+    },
+    {
+      "slug": "fit_einbein_rdl",
+      "name": "Single-Leg Deadlift",
+      "tier": "verified",
+      "group": "glutes",
+      "file": "img/fit_einbein_rdl.webp",
+      "bytes": 95760,
+      "sha256": "4c404cafba56b934b5eb48972ba1263a6add656606e30d1e8a616e82c271fa7b"
+    },
+    {
+      "slug": "fit_pullthrough",
+      "name": "Cable Pull-Through",
+      "tier": "verified",
+      "group": "glutes",
+      "file": "img/fit_pullthrough.webp",
+      "bytes": 151178,
+      "sha256": "6074fbb729ae75720d32df28137dbcc0f94b28f7847756e787f651ed56fb50a7"
+    },
+    {
+      "slug": "bankdruecken",
+      "name": "Bench Press",
+      "tier": "verified",
+      "group": "chest",
+      "file": "img/bankdruecken.webp",
+      "bytes": 101076,
+      "sha256": "7cefe72eaf1b3e3020afe30ac73d9dda71b9c51538d538ac8efbc8a73f63d848"
+    },
+    {
+      "slug": "fit_brustpresse",
+      "name": "Chest Press Machine",
+      "tier": "verified",
+      "group": "chest",
+      "file": "img/fit_brustpresse.webp",
+      "bytes": 71876,
+      "sha256": "e9b804d8b1c40e0d83f51c817fd40dce4efd7906c3d2f92e0ba62b0f024a74cb"
+    },
+    {
+      "slug": "fit_liege_plus",
+      "name": "Push-Up Plus",
+      "tier": "verified",
+      "group": "chest",
+      "file": "img/fit_liege_plus.webp",
+      "bytes": 96334,
+      "sha256": "08a0eadf99b529d7a0aeb21be340b1f0743e5e41bda2790805c694b7f4e1c6bd"
+    },
+    {
+      "slug": "fit_negativbank",
+      "name": "Decline Bench Press",
+      "tier": "verified",
+      "group": "chest",
+      "file": "img/fit_negativbank.webp",
+      "bytes": 78896,
+      "sha256": "442d0da45aae862e6b6c0006f8f45564b5b02dda52155c226adc4503b5304ff3"
+    },
+    {
+      "slug": "fit_latzug_unter",
+      "name": "Underhand Lat Pulldown",
+      "tier": "verified",
+      "group": "back",
+      "file": "img/fit_latzug_unter.webp",
+      "bytes": 91414,
+      "sha256": "8e7165e99328fba6f46fd18036924e89928d5da2765ace10872044d3a6b6ae7e"
+    },
+    {
+      "slug": "fit_latzug",
+      "name": "Lat Pulldown",
+      "tier": "verified",
+      "group": "back",
+      "file": "img/fit_latzug.webp",
+      "bytes": 84604,
+      "sha256": "6ba86a648703c9ebf9a5a52f50241cacb50ce17f40b6455cb161adb1fbebf0e5"
+    },
+    {
+      "slug": "fit_kabelrudern",
+      "name": "Seated Cable Row",
+      "tier": "verified",
+      "group": "back",
+      "file": "img/fit_kabelrudern.webp",
+      "bytes": 78402,
+      "sha256": "807b0acbba64aa1aeccf84ba52c8ff043c36bf920828c650896bcf32130cb643"
+    },
+    {
+      "slug": "schulterdruecken",
+      "name": "Overhead Press",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/schulterdruecken.webp",
+      "bytes": 106616,
+      "sha256": "cf993221c7185d0e769f6e8112c1948cb7734135913e13c766ae1442588571cd"
+    },
+    {
+      "slug": "fit_schulterpresse",
+      "name": "Shoulder Press Machine",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_schulterpresse.webp",
+      "bytes": 76868,
+      "sha256": "37ed996bf81f6117f3001f744182399cffcc4fb0111f0830dac2a3c260b9dff0"
+    },
+    {
+      "slug": "fit_seitheben",
+      "name": "Lateral Raise",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_seitheben.webp",
+      "bytes": 107030,
+      "sha256": "7ab3b374e5c97bff16c5b59f92d9e8ea177a95bde2786bfcb4a9daa61b494f26"
+    },
+    {
+      "slug": "fit_frontheben",
+      "name": "Front Raise",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_frontheben.webp",
+      "bytes": 93956,
+      "sha256": "f77ef9741903bb96fdb1994289712d39bea1db546eb065a9c5fbebac76c12ffe"
+    },
+    {
+      "slug": "fit_bauch_y",
+      "name": "Prone Y Raise",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_bauch_y.webp",
+      "bytes": 62356,
+      "sha256": "3bc73cba1b775bbb2af2d838d2b672cbf1834a55371eb9f55ea3d30e19ebb63c"
+    },
+    {
+      "slug": "fit_scaption",
+      "name": "Scaption Raise",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_scaption.webp",
+      "bytes": 94214,
+      "sha256": "362165a0513d2038e6f5a6d1ac02a7f2dfe81a2484186b6bf493d408abc0416b"
+    },
+    {
+      "slug": "fit_wandgleiten",
+      "name": "Forearm Wall Slide",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_wandgleiten.webp",
+      "bytes": 75700,
+      "sha256": "b3aa0faa877e6acb71b77c915a55cde23056c188d20b59dfee63c2db0e77a2e9"
+    },
+    {
+      "slug": "fit_tiefrudern",
+      "name": "Isometric Low Row",
+      "tier": "verified",
+      "group": "shoulders",
+      "file": "img/fit_tiefrudern.webp",
+      "bytes": 46894,
+      "sha256": "f296ca5f9e4632f75d96db2a7a12caa8c556d02dcfe6b31d5de7d932acc68c4d"
+    },
+    {
+      "slug": "bizepscurl",
+      "name": "Biceps Curl",
+      "tier": "verified",
+      "group": "arms",
+      "file": "img/bizepscurl.webp",
+      "bytes": 101874,
+      "sha256": "99057f16d2ae5f89b54ff3f563880139b7a14db7b3a760edd12c471c90396399"
+    },
+    {
+      "slug": "fit_hammer",
+      "name": "Hammer Curl",
+      "tier": "verified",
+      "group": "arms",
+      "file": "img/fit_hammer.webp",
+      "bytes": 111494,
+      "sha256": "670c5ef9d38a6d64dd5e2681efe928a4987bb77a6ac0985b103de176c567a51b"
+    },
+    {
+      "slug": "fit_scott",
+      "name": "Preacher Curl",
+      "tier": "verified",
+      "group": "arms",
+      "file": "img/fit_scott.webp",
+      "bytes": 72162,
+      "sha256": "9f769ddd81b3c85629206439cab020010bc548270897aee96a7020fb6e687cd1"
+    },
+    {
+      "slug": "fit_schraegcurl",
+      "name": "Incline Dumbbell Curl",
+      "tier": "verified",
+      "group": "arms",
+      "file": "img/fit_schraegcurl.webp",
+      "bytes": 63128,
+      "sha256": "9af2aa4f2b66ea56ba063c196584b88fde018e78c0b477c0090e90f09cf004f8"
+    },
+    {
+      "slug": "fit_reversecurl",
+      "name": "Reverse Curl",
+      "tier": "verified",
+      "group": "arms",
+      "file": "img/fit_reversecurl.webp",
+      "bytes": 123230,
+      "sha256": "dbfeda12063803ccc4d2bb5db60483728bae13f36e21eb03d0381191810ad374"
+    },
+    {
+      "slug": "plank",
+      "name": "Forearm Plank",
+      "tier": "verified",
+      "group": "abs",
+      "file": "img/plank.webp",
+      "bytes": 79654,
+      "sha256": "6313bfdbe21e7ea5d179bebc33d3eba24f371a46f8a768cf5e1cc2677bd821e8"
+    },
+    {
+      "slug": "fit_seitstuetz",
+      "name": "Side Plank",
+      "tier": "verified",
+      "group": "abs",
+      "file": "img/fit_seitstuetz.webp",
+      "bytes": 98886,
+      "sha256": "b7df7c24ce0690984aa6124d9abccb082e09086cf3493939220d941772236eb5"
+    },
+    {
+      "slug": "fit_lang_stuetz",
+      "name": "Long-Lever Plank",
+      "tier": "verified",
+      "group": "abs",
+      "file": "img/fit_lang_stuetz.webp",
+      "bytes": 67282,
+      "sha256": "7a74117bd272fc33914f100216f85ee815516f28cfcf53c164bd8c33a29be173"
+    },
+    {
+      "slug": "fit_koffergang",
+      "name": "Suitcase Carry",
+      "tier": "verified",
+      "group": "full-body",
+      "file": "img/fit_koffergang.webp",
+      "bytes": 23060,
+      "sha256": "50722198a75f689de3f2c832a34f0fa199250b8e187615e1043403786b2ee108"
+    },
+    {
+      "slug": "fit_knielauf",
+      "name": "High Knees",
+      "tier": "verified",
+      "group": "full-body",
+      "file": "img/fit_knielauf.webp",
+      "bytes": 20178,
+      "sha256": "0b42fb97dd741c9f8b2a400a84d68fef910d343bb5cf8691764aea3518ca0689"
+    },
+    {
+      "slug": "fit_farmer",
+      "name": "Farmer's Carry",
+      "tier": "verified",
+      "group": "full-body",
+      "file": "img/fit_farmer.webp",
+      "bytes": 21462,
+      "sha256": "6c63818965b1841b59c0d034677792a323c3a620fa75ad8e67a9563a6fb0d4bf"
+    },
+    {
+      "slug": "fit_seilspringen",
+      "name": "Rope Jumping",
+      "tier": "verified",
+      "group": "full-body",
+      "file": "img/fit_seilspringen.webp",
+      "bytes": 23308,
+      "sha256": "e601f9873f7006a26aa2878953b6ad7c331275c84e0c6ab6e4a191874e369045"
+    },
+    {
+      "slug": "fit_swing_hoch",
+      "name": "Overhead Swing",
+      "tier": "verified",
+      "group": "full-body",
+      "file": "img/fit_swing_hoch.webp",
+      "bytes": 43292,
+      "sha256": "09aa9df8e6c97360ea89db6507af717756ddad73dd566b01bb56ec3d8e3f0967"
+    },
+    {
+      "slug": "wadenheben",
+      "name": "Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/wadenheben.webp",
+      "bytes": 68794,
+      "sha256": "8ace41bed8517006a0987cf404b52d537cac481da8ed74d891322c93c52ed0d5"
+    },
+    {
+      "slug": "fit_jefferson",
+      "name": "Jefferson Deadlift",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_jefferson.webp",
+      "bytes": 111890,
+      "sha256": "c12f8c9d0e9732d875ec3f10c60371e4c664eb8d83e22e7c8f4e81a70de72f34"
+    },
+    {
+      "slug": "fit_esel_wade",
+      "name": "Donkey Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_esel_wade.webp",
+      "bytes": 100346,
+      "sha256": "ff7c7edd3a6a3a2830c748ced492ff9bdac20c57ea5577d2f81e29d9f3a45fbf"
+    },
+    {
+      "slug": "fit_lehne_rueck",
+      "name": "Reverse Nordic Curl",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_lehne_rueck.webp",
+      "bytes": 95162,
+      "sha256": "8835757ef0d9b8aaf53855e906cbc15465990c0a0e85bab0aa7e8eaed61b50b0"
+    },
+    {
+      "slug": "fit_step_seit",
+      "name": "Lateral Step-Up",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_step_seit.webp",
+      "bytes": 86360,
+      "sha256": "141060487594e331cf2b790be3ea312a29751843cb9f0afd176f48cbacf79806"
+    },
+    {
+      "slug": "fit_landmine_beuge",
+      "name": "Landmine Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_landmine_beuge.webp",
+      "bytes": 93880,
+      "sha256": "606c6684dd7867e9eae73ca9126b53a4d4addef3daf6e90e9afd13bf547841b7"
+    },
+    {
+      "slug": "fit_hack",
+      "name": "Hack Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_hack.webp",
+      "bytes": 193594,
+      "sha256": "0656f97d6b767c55345b9383823774d4d7d307506bac2b61668e07c1890abcc4"
+    },
+    {
+      "slug": "fit_zercher",
+      "name": "Zercher Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_zercher.webp",
+      "bytes": 132392,
+      "sha256": "b34cec52925b528964fd609d99b0e34cb1f2030c09bcb5d912735b2bf100f832"
+    },
+    {
+      "slug": "fit_split_hoch",
+      "name": "Front-Foot Elevated Split Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_split_hoch.webp",
+      "bytes": 93600,
+      "sha256": "dbbdb28ae3efd027ec63d21202db7ce28837b39bb27f725495fa961b96c00a58"
+    },
+    {
+      "slug": "fit_presse_weit",
+      "name": "Wide-Stance Leg Press",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_presse_weit.webp",
+      "bytes": 101964,
+      "sha256": "fb5b56cf20959c39d379eb60c7f52976b71f3f8111969d54fcf9073c3fac70f2"
+    },
+    {
+      "slug": "fit_beinbeuger_sitz",
+      "name": "Seated Leg Curl",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_beinbeuger_sitz.webp",
+      "bytes": 54688,
+      "sha256": "740850105a0b6295e9e7656fa65b8a30742837223aa50227097451e9db2d8609"
+    },
+    {
+      "slug": "fit_stepdown",
+      "name": "Step-Down",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_stepdown.webp",
+      "bytes": 87068,
+      "sha256": "9069e4ca342b7f93e87fa8f7bf16c4f681551e56120c674d4ea8fbcf09482b73"
+    },
+    {
+      "slug": "fit_adduktor",
+      "name": "Hip Adduction Machine",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_adduktor.webp",
+      "bytes": 62530,
+      "sha256": "e560cdd8b660912436bb23bbf0b9c3bd7b6af9834a78323efa8810d982f1ad96"
+    },
+    {
+      "slug": "fit_ghr",
+      "name": "Glute-Ham Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_ghr.webp",
+      "bytes": 135314,
+      "sha256": "901a27305304d0b05448b995944572a0a35bf519f98a1900730f047bfb6773ce"
+    },
+    {
+      "slug": "fit_copenhagen",
+      "name": "Copenhagen Plank",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_copenhagen.webp",
+      "bytes": 98820,
+      "sha256": "a68ff8785d25ab8080c4d7d8691ab25c0f11e42b80e9efea2be3487e70592f49"
+    },
+    {
+      "slug": "fit_sprungbeuge",
+      "name": "Jump Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_sprungbeuge.webp",
+      "bytes": 58932,
+      "sha256": "a4e411121b1b12b4c634160431ab60abff5c9d187707774d5b62ee918f43f108"
+    },
+    {
+      "slug": "fit_wechselsprung",
+      "name": "Jumping Lunge",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wechselsprung.webp",
+      "bytes": 50824,
+      "sha256": "3e32442969bf557a3bdb20c70987efaff0efa6eb97a2cb5ecf33308513ffbaa0"
+    },
+    {
+      "slug": "fit_skater",
+      "name": "Skater Jump",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_skater.webp",
+      "bytes": 46152,
+      "sha256": "a3da4b5f74984c444ca7a0f9df248d9bec3913b8b12c4260019ebdf154b34685"
+    },
+    {
+      "slug": "fit_weitsprung",
+      "name": "Standing Broad Jump",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_weitsprung.webp",
+      "bytes": 35032,
+      "sha256": "66d750526931ac66dadee5b503180c173b362857671f0c3dfe9529ab8bf7fa8a"
+    },
+    {
+      "slug": "fit_tiefsprung",
+      "name": "Depth Jump",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_tiefsprung.webp",
+      "bytes": 56630,
+      "sha256": "42c49f552c3fbb2945736e533fe9b2fd83cbafca93c0bf3446f8041d52e63a1e"
+    },
+    {
+      "slug": "fit_wade_presse",
+      "name": "Leg Press Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wade_presse.webp",
+      "bytes": 58334,
+      "sha256": "527e1fa7e2d028a8a0bab47eac57a0dd65d4f3b088db8a72ba98794c3748b8ca"
+    },
+    {
+      "slug": "fit_wade_ein",
+      "name": "Single-Leg Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wade_ein.webp",
+      "bytes": 119104,
+      "sha256": "9b4dc5c54d077bd79a1a5aec3b14ba31c4c40049fa93d5ecee5555fa483b0c9e"
+    },
+    {
+      "slug": "fit_kosaken",
+      "name": "Cossack Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_kosaken.webp",
+      "bytes": 98930,
+      "sha256": "16923b06a0dee83989a3fe2140a34a56aa3bede10019828a7ec95a7a93ec6d72"
+    },
+    {
+      "slug": "fit_goblet",
+      "name": "Goblet Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_goblet.webp",
+      "bytes": 99692,
+      "sha256": "269461dc1f65e98faeaae393a7b4490003b7cf270130d7b71043d2126f92267d"
+    },
+    {
+      "slug": "fit_bulgar",
+      "name": "Bulgarian Split Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_bulgar.webp",
+      "bytes": 105996,
+      "sha256": "78bc910bdce1ca0aefa42815c0922998d3869f51110d8e19293219f46d75c03f"
+    },
+    {
+      "slug": "fit_beinpresse",
+      "name": "Leg Press",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_beinpresse.webp",
+      "bytes": 84220,
+      "sha256": "feaf4d57c86d17946aafc7c789fdf52efc9ee9d672c34288b20d1e22296d34e0"
+    },
+    {
+      "slug": "fit_beinstrecker",
+      "name": "Leg Extension",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_beinstrecker.webp",
+      "bytes": 59302,
+      "sha256": "156f0d35b4c04dcb593af99ca06cdf7621757588bb4e6257a4f10c7e272ea6f5"
+    },
+    {
+      "slug": "fit_stepup",
+      "name": "Step-Up",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_stepup.webp",
+      "bytes": 93836,
+      "sha256": "4846e9659755a4ff602c0ffad22fd054993cc461c5bffa576114ad980eb4009e"
+    },
+    {
+      "slug": "fit_einbeuge",
+      "name": "Single-Leg Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_einbeuge.webp",
+      "bytes": 89544,
+      "sha256": "573f49510e5cbd43ce5005b59b8b87b9d4fb84f60d0a9e64168b8eea9292ef58"
+    },
+    {
+      "slug": "fit_razor",
+      "name": "Razor Curl",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_razor.webp",
+      "bytes": 109190,
+      "sha256": "2ba4e5346281ddc920b1002492ebccb983104d6c9f93a885c6365dd3cac715e9"
+    },
+    {
+      "slug": "fit_gleit_curl",
+      "name": "Slider Leg Curl",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_gleit_curl.webp",
+      "bytes": 98508,
+      "sha256": "9dad690146ac51368d23778ca3f97afb50539666f95dc3a5fa65b8609b09e92c"
+    },
+    {
+      "slug": "fit_step_quer",
+      "name": "Crossover Step-Up",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_step_quer.webp",
+      "bytes": 98396,
+      "sha256": "85f62e7d353b8dc5c48506e951d1d80459789751d17d6a412bd807a1c9697683"
+    },
+    {
+      "slug": "fit_fersen_beuge",
+      "name": "Heels-Elevated Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_fersen_beuge.webp",
+      "bytes": 99228,
+      "sha256": "32e5680219e37420aaab41111a6fe14e7ec3eafd850e2cc7cab12dd4ec910b3f"
+    },
+    {
+      "slug": "fit_seitgleiten",
+      "name": "Single-Leg Squat with Side Slide",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_seitgleiten.webp",
+      "bytes": 86688,
+      "sha256": "e5ff5795b977758dc0fef1d6abd3359805e131e4cda071b6959b2f388d882574"
+    },
+    {
+      "slug": "fit_wade_beuge",
+      "name": "Bent-Knee Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wade_beuge.webp",
+      "bytes": 97454,
+      "sha256": "76cd357d793549ee34ac21924e5270b3d48f60e361ac2b4f7cb800d6e112c86f"
+    },
+    {
+      "slug": "fit_strecker_ein",
+      "name": "Single-Leg Extension",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_strecker_ein.webp",
+      "bytes": 53986,
+      "sha256": "bb0dbe1c05b29bf12347a0177eec721ea991ab001166c1855645c17058e5a530"
+    },
+    {
+      "slug": "fit_gurtbeuge",
+      "name": "Belt Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_gurtbeuge.webp",
+      "bytes": 104260,
+      "sha256": "5d59095fa89c8f4e570be5ae6d726918dda0ddb3808ed1de3bb097830ecd84d4"
+    },
+    {
+      "slug": "fit_kasten_ein",
+      "name": "Single-Leg Box Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_kasten_ein.webp",
+      "bytes": 103332,
+      "sha256": "5e8b5843b6143ddf15944b5f70d4f9b1d684594f0ca2f530534980ba0bb7719b"
+    },
+    {
+      "slug": "fit_step_knie",
+      "name": "Step-Up with Knee Drive",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_step_knie.webp",
+      "bytes": 91940,
+      "sha256": "dee81efd5bbf60e29a271680016f89d0b95b3b687d4b0b4ae5192fc5790bb927"
+    },
+    {
+      "slug": "fit_sumo",
+      "name": "Sumo Deadlift",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_sumo.webp",
+      "bytes": 137886,
+      "sha256": "e5282bfb4c62f9b045ac747d0e8e938ce14cce868bc17f6c11c7d01d896ab87b"
+    },
+    {
+      "slug": "fit_goodmorning",
+      "name": "Good Morning",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_goodmorning.webp",
+      "bytes": 101788,
+      "sha256": "094baf5270042a28edffe53cf0e4a018a40b50b7dc8e165beeee7f93901a0e5c"
+    },
+    {
+      "slug": "fit_boxsquat",
+      "name": "Box Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_boxsquat.webp",
+      "bytes": 122712,
+      "sha256": "07d91b501787bf69ff0016cca7b8f9245af3e48c5d082c554f63c8d0c04d2f45"
+    },
+    {
+      "slug": "fit_ausfall_rueck",
+      "name": "Reverse Lunge",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_ausfall_rueck.webp",
+      "bytes": 85334,
+      "sha256": "e3857e9bdbfe399afc85c0eb7eac304d739f691916b0304825fb4e85c6e1a556"
+    },
+    {
+      "slug": "fit_ausfall_seit",
+      "name": "Lateral Lunge",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_ausfall_seit.webp",
+      "bytes": 101946,
+      "sha256": "ab7459f99a24a947f5f4cd95a512f8506b9e189a24a0061efd85955b2a22cf26"
+    },
+    {
+      "slug": "fit_pistol",
+      "name": "Pistol Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_pistol.webp",
+      "bytes": 104998,
+      "sha256": "e68ff7c4bd0491db63ac1646a6ac62d1f3b0f37a6a6f88808dbba4322835f088"
+    },
+    {
+      "slug": "fit_wade_sitz",
+      "name": "Seated Calf Raise",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wade_sitz.webp",
+      "bytes": 108204,
+      "sha256": "633dd51025bb660893219ce90028a2a20db9d0001d82ac3b75525e073e7aef11"
+    },
+    {
+      "slug": "fit_boxsprung",
+      "name": "Box Jump",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_boxsprung.webp",
+      "bytes": 66950,
+      "sha256": "0effd7141747ffaeba13841e47934672aad88b172858ab48af4c8d343d47d572"
+    },
+    {
+      "slug": "fit_wandsitz",
+      "name": "Wall Sit",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_wandsitz.webp",
+      "bytes": 80350,
+      "sha256": "241687d29d626947483da1cca23e47c64a2c062788f77a83658b6f8cce7f3274"
+    },
+    {
+      "slug": "fit_schraegbrett",
+      "name": "Decline Board Squat",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_schraegbrett.webp",
+      "bytes": 101172,
+      "sha256": "88a8f7548336815f82dd941f3fec12d78ef86cac1b4a2452a16a398416fa0046"
+    },
+    {
+      "slug": "fit_fersen_senken",
+      "name": "Eccentric Heel Drop",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_fersen_senken.webp",
+      "bytes": 127430,
+      "sha256": "847e9311a15741038faa283a04ef4c1141967b3c99e32ef5465e7bfaf2c1eae3"
+    },
+    {
+      "slug": "fit_ball_knie",
+      "name": "Knee Ball Squeeze",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_ball_knie.webp",
+      "bytes": 15662,
+      "sha256": "040b9cfc3d2ce7495dbe592f2a56adf35a6ecd18132ffa91556f293200f81501"
+    },
+    {
+      "slug": "fit_ball_knoechel",
+      "name": "Ankle Ball Squeeze",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_ball_knoechel.webp",
+      "bytes": 20294,
+      "sha256": "f5e154915d0d296fe0d2b41166ef2c2b934207b698ff1269b523573eb5c983c7"
+    },
+    {
+      "slug": "fit_oberschenkel_strecker",
+      "name": "Lying Quad Extension",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_oberschenkel_strecker.webp",
+      "bytes": 34100,
+      "sha256": "af82212e7f3f569402b4370a3d18e38e85beae6a490fccdf061f41f3f9651a0c"
+    },
+    {
+      "slug": "fit_taucher",
+      "name": "Standing Diver",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_taucher.webp",
+      "bytes": 78456,
+      "sha256": "438645800d4e541b5ebbd4a25d0c7660f99cc3f2d6f12fb6b384f6fa32f03cd3"
+    },
+    {
+      "slug": "fit_gleiter",
+      "name": "Standing Slider",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_gleiter.webp",
+      "bytes": 102812,
+      "sha256": "248a44f2f79eeaf0c22cfc41b5bce6827b0b725244b463c22f1b520f7fb4d093"
+    },
+    {
+      "slug": "fit_strecker_lehn",
+      "name": "Lean-Back Leg Extension",
+      "tier": "partly",
+      "group": "legs",
+      "file": "img/fit_strecker_lehn.webp",
+      "bytes": 54854,
+      "sha256": "15e474210270c07a45e6add59b6d41bb710dd53dd13a2a48d8d2649090333df9"
+    },
+    {
+      "slug": "hipthrust",
+      "name": "Hip Thrust",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/hipthrust.webp",
+      "bytes": 102020,
+      "sha256": "dfc8569d815e654074f9f1a0c85381ea0ac34b0c3b0d8b5c4d5dccbe5ff03832"
+    },
+    {
+      "slug": "fit_frosch",
+      "name": "Frog Pump",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_frosch.webp",
+      "bytes": 79696,
+      "sha256": "5e21ab6be91d9009c353d469dcc0edd319813859e392cb57256bb49c17b10664"
+    },
+    {
+      "slug": "fit_ball_bruecke",
+      "name": "Stability Ball Glute Bridge",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_ball_bruecke.webp",
+      "bytes": 77784,
+      "sha256": "964171206104047c7a3f60371c7bcabcfba1809a5e8fea331646afb1ce0c0bad"
+    },
+    {
+      "slug": "fit_abduktor",
+      "name": "Hip Abduction Machine",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_abduktor.webp",
+      "bytes": 65976,
+      "sha256": "2e99660b480e08b0c14c01bceb457f2e92b2f53afa8b1ae1b95adda29244c346"
+    },
+    {
+      "slug": "fit_bandgang",
+      "name": "Banded Lateral Walk",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_bandgang.webp",
+      "bytes": 65972,
+      "sha256": "0a3ab0e01d928b893bab25d00d00d30bbb11fb258c67fac2d932518cb0a34e1c"
+    },
+    {
+      "slug": "fit_ballcurl",
+      "name": "Stability Ball Leg Curl",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_ballcurl.webp",
+      "bytes": 101228,
+      "sha256": "0bccb01da6f808817b22737a984660700a0bfcd85686f258e3847482c211b551"
+    },
+    {
+      "slug": "fit_knicks",
+      "name": "Curtsy Lunge",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_knicks.webp",
+      "bytes": 88110,
+      "sha256": "cfed0634056d038cc29dac5fe4b1ab08cb12c28170f70e7f470c0aa3162054ce"
+    },
+    {
+      "slug": "fit_hydrant",
+      "name": "Fire Hydrant",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_hydrant.webp",
+      "bytes": 72434,
+      "sha256": "74af86f4d93d9a164852dce2cff5855c4d8bee61c133dc7054e25bd5e08ea4ac"
+    },
+    {
+      "slug": "fit_kick_vier",
+      "name": "Quadruped Kickback",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_kick_vier.webp",
+      "bytes": 27548,
+      "sha256": "9b445fb9e0e30ec8b7d0ee4286332cbf136c4f8a09c37bf5973c6f6f24dd31f0"
+    },
+    {
+      "slug": "fit_bruecke",
+      "name": "Single-Leg Glute Bridge",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_bruecke.webp",
+      "bytes": 92188,
+      "sha256": "9d83ff565a5e78aa196c9738367c2ab78291859c4aa6ba6161d37af39e84fa6e"
+    },
+    {
+      "slug": "fit_kickback",
+      "name": "Cable Kickback",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_kickback.webp",
+      "bytes": 90272,
+      "sha256": "bbba02ffa91e7d551af813051c4c6d053f39d611441137053f12eed69df9f2b3"
+    },
+    {
+      "slug": "fit_beckenheben",
+      "name": "Standing Hip Hike",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_beckenheben.webp",
+      "bytes": 96916,
+      "sha256": "c29d75667b741e97e9278d842f69c0a52837075d428bd7d343e5d9c4195338be"
+    },
+    {
+      "slug": "fit_monster",
+      "name": "Banded Monster Walk",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_monster.webp",
+      "bytes": 40824,
+      "sha256": "8b3a004ba2018ff6e7b047ddc7279aa56fe2230bf7ed526db72d3cf089037220"
+    },
+    {
+      "slug": "fit_bruecke_nah",
+      "name": "Close-Heel Glute Bridge",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_bruecke_nah.webp",
+      "bytes": 85752,
+      "sha256": "bbd321eddeff66c64c971d2013dbea98a0b5e4cf369e739acb7aa566fba30824"
+    },
+    {
+      "slug": "fit_hipthrust_ein",
+      "name": "Single-Leg Hip Thrust",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_hipthrust_ein.webp",
+      "bytes": 84424,
+      "sha256": "7b549743fd7f13bd9d183e430745d25e47ea5fd28eb04bcce23a545382c65665"
+    },
+    {
+      "slug": "fit_abduktion",
+      "name": "Cable Hip Abduction",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_abduktion.webp",
+      "bytes": 154562,
+      "sha256": "82d262fb69ae92c0313affee04471ddae32ac2ab12f55b1dda81f3b2aa493698"
+    },
+    {
+      "slug": "fit_adduktion",
+      "name": "Cable Hip Adduction",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_adduktion.webp",
+      "bytes": 159276,
+      "sha256": "2bd865d566b6c599bb813dd64294c3fc11bd3e5994e268e4a6f1eaea7bcf8454"
+    },
+    {
+      "slug": "fit_bruecke_zwei",
+      "name": "Glute Bridge",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_bruecke_zwei.webp",
+      "bytes": 81746,
+      "sha256": "1a5f21427bfdf3e734266916f3d025f81e8cabb7884bd6b2c54185870a13afcb"
+    },
+    {
+      "slug": "fit_bauch_abduk",
+      "name": "Prone Hip Abduction",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_bauch_abduk.webp",
+      "bytes": 49686,
+      "sha256": "ad2575eb0eb6f520599a8479b3b1b9d9d2d499f992250e700ee9a4af27ce1c62"
+    },
+    {
+      "slug": "fit_band_hipthrust",
+      "name": "Banded Hip Thrust",
+      "tier": "partly",
+      "group": "glutes",
+      "file": "img/fit_band_hipthrust.webp",
+      "bytes": 94896,
+      "sha256": "ffa884df1100d3d2e72126512a0c17bfb350771d388850072acb32338b75b988"
+    },
+    {
+      "slug": "liegestuetz",
+      "name": "Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/liegestuetz.webp",
+      "bytes": 77792,
+      "sha256": "c4a1175c76ef9b5b79ace6681d713d32af52cb56330f80b337c66ce132fc7037"
+    },
+    {
+      "slug": "fit_multi_schraeg",
+      "name": "Smith Machine Incline Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_multi_schraeg.webp",
+      "bytes": 80828,
+      "sha256": "e865e574d78aa44963688f9130f2a91cb815c9b775922e57b9ff1e443dcfac61"
+    },
+    {
+      "slug": "fit_hantel_eng",
+      "name": "Dumbbell Squeeze Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_hantel_eng.webp",
+      "bytes": 53808,
+      "sha256": "2b3bf1daabff399cf6c6252a498478d3fb42bf661dce6637fc3c96cd1db626a7"
+    },
+    {
+      "slug": "fit_schlingen_flieg",
+      "name": "Suspension Fly",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_schlingen_flieg.webp",
+      "bytes": 87036,
+      "sha256": "aa80caabf7ff079f0c6c251834aa61a037edb450cbf12ad584f2359879338f7e"
+    },
+    {
+      "slug": "fit_ring_dips",
+      "name": "Ring Dip",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_ring_dips.webp",
+      "bytes": 96184,
+      "sha256": "f0534fe27efa88a980f69b4d969cc2c0653a120f4fc28c227e879322dff43fa3"
+    },
+    {
+      "slug": "fit_butterfly",
+      "name": "Pec Deck Fly",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_butterfly.webp",
+      "bytes": 78102,
+      "sha256": "2c78cd7e4d72b285593a22a2d730b507b2cf05573cf1a74da94db13e9ee0c137"
+    },
+    {
+      "slug": "fit_schlingen_liege",
+      "name": "Suspension Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_schlingen_liege.webp",
+      "bytes": 75230,
+      "sha256": "62e0a2b4057f42f43d538cbc929abfad489d502a7562e9bfae5569819d99316d"
+    },
+    {
+      "slug": "fit_kabel_druecken",
+      "name": "Standing Cable Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_kabel_druecken.webp",
+      "bytes": 192694,
+      "sha256": "33c586f9b1393abdb45020af8f9778b64464981cd67dc990c5cdc0de69455d86"
+    },
+    {
+      "slug": "fit_kabel_tief",
+      "name": "Low-to-High Cable Fly",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_kabel_tief.webp",
+      "bytes": 191704,
+      "sha256": "36035ebe456eef6cfec009278d0c515d04056ad6d11b4f440308b16593b3370e"
+    },
+    {
+      "slug": "fit_bodendruecken",
+      "name": "Floor Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_bodendruecken.webp",
+      "bytes": 56400,
+      "sha256": "a8df84a18cfa4438fbef8c5159077edeccdeacf30de9721b2a935339eeb12405"
+    },
+    {
+      "slug": "fit_liege_knie",
+      "name": "Knee Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_knie.webp",
+      "bytes": 84062,
+      "sha256": "4467d1d9409266b358038c7490cbcfa9870213e0109234ac777fd237c70b0c59"
+    },
+    {
+      "slug": "fit_liege_schraeg",
+      "name": "Incline Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_schraeg.webp",
+      "bytes": 81194,
+      "sha256": "fa4dfbf3e6fcbdc192a34df3fe0adacb39898892ec170ea0e59c3a3bc70afd20"
+    },
+    {
+      "slug": "fit_liege_bogen",
+      "name": "Archer Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_bogen.webp",
+      "bytes": 94292,
+      "sha256": "60fdd7415143f8d0ce90fd41d3f15cfff74cd10dd52cb0dc46ac79a4aa759d55"
+    },
+    {
+      "slug": "fit_schraegbank",
+      "name": "Incline Dumbbell Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_schraegbank.webp",
+      "bytes": 70780,
+      "sha256": "4d107912f6028f0c133fcac2b618f4b9d5b0e14ae877c6645f30c6e4db2c3b90"
+    },
+    {
+      "slug": "fit_fliegende",
+      "name": "Dumbbell Fly",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_fliegende.webp",
+      "bytes": 63752,
+      "sha256": "6d4f1992b1b96083f4a4c6ff588b9d31f1e3afd21012c829376e6c53feeda2d1"
+    },
+    {
+      "slug": "fit_dips",
+      "name": "Dip",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_dips.webp",
+      "bytes": 101770,
+      "sha256": "e093fc0709e5d5df6fdd76006db3541295fec657aa82124888625df0e1eb2258"
+    },
+    {
+      "slug": "fit_kabelkreuz",
+      "name": "Cable Crossover",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_kabelkreuz.webp",
+      "bytes": 180340,
+      "sha256": "19659168f2391325f0657988807e48bd998bad71f8b9776820bf4bbdbfb8b3f5"
+    },
+    {
+      "slug": "fit_umarmung",
+      "name": "Banded Hug",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_umarmung.webp",
+      "bytes": 90768,
+      "sha256": "2af5de6177aa2ea5a25efcaea05c6b4f1d6922fffa6cc67f7361821a41947689"
+    },
+    {
+      "slug": "fit_liege_ein",
+      "name": "One-Arm Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_ein.webp",
+      "bytes": 90612,
+      "sha256": "29ab04c22cb32d8d19cf2dd051e225060300104959b9d6ef87e9f9ba69b1ebdd"
+    },
+    {
+      "slug": "fit_liege_versetzt",
+      "name": "Staggered Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_versetzt.webp",
+      "bytes": 78770,
+      "sha256": "bcc13b88b3689b40517c9a9e524606b77f4bdc0f71a1d5feb667120bd2589a97"
+    },
+    {
+      "slug": "fit_ball_liege",
+      "name": "Push-Up, Hands on Ball",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_ball_liege.webp",
+      "bytes": 107432,
+      "sha256": "2c1913d484231f38e239ce2ba71b58143292306501e2688d0d497f69518c5222"
+    },
+    {
+      "slug": "fit_band_druecken",
+      "name": "Banded Chest Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_band_druecken.webp",
+      "bytes": 101598,
+      "sha256": "93707d90fa1f92c7b89f68bbbfa720047100dd90fe230e0d47624035fd38c594"
+    },
+    {
+      "slug": "fit_bank_ein",
+      "name": "One-Arm Bench Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_bank_ein.webp",
+      "bytes": 44766,
+      "sha256": "6a7d71d9080458d7b9775a76749f34c74a18a0e1e2ffbb808899f848789412d8"
+    },
+    {
+      "slug": "fit_liege_ball",
+      "name": "Push-Up, Feet on Ball",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_ball.webp",
+      "bytes": 80678,
+      "sha256": "3ab5815dcbec2d98507e6621cb538dcf28bf68ba3b7a8128030b23f5c2f672ab"
+    },
+    {
+      "slug": "fit_kh_bank",
+      "name": "Dumbbell Bench Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_kh_bank.webp",
+      "bytes": 65872,
+      "sha256": "0c8fda918b5e5d7020bfb45f8fa9bfb73e8f82501526a9e30f51e6992c292736"
+    },
+    {
+      "slug": "fit_engbank",
+      "name": "Close-Grip Bench Press",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_engbank.webp",
+      "bytes": 95564,
+      "sha256": "daa3c80f3b604c14fc48428f562e2f2905da5db5ee633dcae93eab11c82810e5"
+    },
+    {
+      "slug": "fit_kabelfliegen",
+      "name": "Cable Fly",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_kabelfliegen.webp",
+      "bytes": 86500,
+      "sha256": "df6547fac0a8754f047592cbf5dfa132819be54beb6bf6d37b62a7253e79c4f7"
+    },
+    {
+      "slug": "fit_liege_hoch",
+      "name": "Decline Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_hoch.webp",
+      "bytes": 93296,
+      "sha256": "2b931a276472fa80efacbde3b01d9e8c8bed3cca16fd1d08035c1bad507cb996"
+    },
+    {
+      "slug": "fit_liege_pike",
+      "name": "Pike Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_pike.webp",
+      "bytes": 81146,
+      "sha256": "85a6e3f8e5b3c10fa644c148960023f287c326301a63b8f2abc9eb7179c94df3"
+    },
+    {
+      "slug": "fit_liege_klatsch",
+      "name": "Clap Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_klatsch.webp",
+      "bytes": 64182,
+      "sha256": "95b5d57385979bce0e73b8b5d76a2f2d4ad920247854d2281403c4b96bcf8491"
+    },
+    {
+      "slug": "fit_bankwurf",
+      "name": "Smith Machine Bench Throw",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_bankwurf.webp",
+      "bytes": 73036,
+      "sha256": "e15f4289c80d7baf66d3831a49bfc901d608a7d17c1612b458701ae02658cb36"
+    },
+    {
+      "slug": "fit_liege_fall",
+      "name": "Kneeling Drop Push-Up",
+      "tier": "partly",
+      "group": "chest",
+      "file": "img/fit_liege_fall.webp",
+      "bytes": 57328,
+      "sha256": "ca77472178fb8735f76f9fa6bcc3cd06e85b94fa98902cf13cce81f749796a67"
+    },
+    {
+      "slug": "klimmzug",
+      "name": "Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/klimmzug.webp",
+      "bytes": 111502,
+      "sha256": "713b0f414f928c8a0fe024be70074a6b00880ed62bd02ed7a18d86acfeba95ba"
+    },
+    {
+      "slug": "rudern",
+      "name": "Bent-Over Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/rudern.webp",
+      "bytes": 83882,
+      "sha256": "700ab0b5397ae3c436e60ec9bfe9fbdb880f40f07191ed9050a735011457657e"
+    },
+    {
+      "slug": "fit_defizit",
+      "name": "Deficit Deadlift",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_defizit.webp",
+      "bytes": 108018,
+      "sha256": "fcf50802da5c75d59c166a6c59730f64367e3ddbb36a4a7b261bbcd356bf3514"
+    },
+    {
+      "slug": "fit_landmine_rudern",
+      "name": "One-Arm Landmine Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_landmine_rudern.webp",
+      "bytes": 68708,
+      "sha256": "bd9ffda3950bf756d5356001e6d1262442d795aaa15686a950efca2eecb57c2d"
+    },
+    {
+      "slug": "fit_seal",
+      "name": "Seal Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_seal.webp",
+      "bytes": 63072,
+      "sha256": "5ae8bed78f4fcfcda943897fb00f39c41f6986e162a907febce05725e61ad3fc"
+    },
+    {
+      "slug": "fit_boden_rudern",
+      "name": "Pendlay Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_boden_rudern.webp",
+      "bytes": 52952,
+      "sha256": "11a1bff6460d81a126a4da10b0f3794cb25ca09e713e35751202769fcbef3e4f"
+    },
+    {
+      "slug": "fit_band_vorbeuge",
+      "name": "Banded Good Morning",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_band_vorbeuge.webp",
+      "bytes": 83850,
+      "sha256": "96a30f7899f6b882efa8f23711e098997879e824cf383fe338d1fe53cdcafa63"
+    },
+    {
+      "slug": "fit_hohes_rudern",
+      "name": "High Cable Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_hohes_rudern.webp",
+      "bytes": 81176,
+      "sha256": "5e329b8179c05a0cc95eed4aee8e798fe674d4a07981ccd44eef58c1ee83922e"
+    },
+    {
+      "slug": "fit_schlingen_rudern",
+      "name": "Suspension Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_schlingen_rudern.webp",
+      "bytes": 98130,
+      "sha256": "1c818dad91934f8334d848dca797bd8a24a07f6c026c27ed72addad39e47c6da"
+    },
+    {
+      "slug": "fit_superman",
+      "name": "Superman",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_superman.webp",
+      "bytes": 61010,
+      "sha256": "3cef9d0c58764b0e792e6334984671e1be42bc69281dede975b5a92a73534ff5"
+    },
+    {
+      "slug": "fit_bank_rudern",
+      "name": "Chest-Supported Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_bank_rudern.webp",
+      "bytes": 65564,
+      "sha256": "ccbf522b86feffd9f4c9a63bc489f2d9b2acf8411a181d23fece3ec8d5b51313"
+    },
+    {
+      "slug": "fit_knie_latzug",
+      "name": "Kneeling One-Arm Lat Pulldown",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_knie_latzug.webp",
+      "bytes": 139658,
+      "sha256": "ea22f5be0b8c245a175898990076bdf29d622c3064de6aab6602ed36e77ff47b"
+    },
+    {
+      "slug": "fit_gorilla",
+      "name": "Gorilla Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_gorilla.webp",
+      "bytes": 76264,
+      "sha256": "31f4144b95bef6801774f4673eae8a5f1343173763063c8266919d193b8356b8"
+    },
+    {
+      "slug": "fit_ball_ruecken",
+      "name": "Stability Ball Back Extension",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_ball_ruecken.webp",
+      "bytes": 77626,
+      "sha256": "cf9025e4c992409889ea906cca66d36f1e6deedfba25816b182050ebdac03cf5"
+    },
+    {
+      "slug": "fit_kh_rudern",
+      "name": "Dumbbell Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_kh_rudern.webp",
+      "bytes": 65704,
+      "sha256": "089eaf015fabf3c1e32098bb2562b8e741b61954c3650b73aeffeede7c1fb0b1"
+    },
+    {
+      "slug": "fit_facepull",
+      "name": "Face Pull",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_facepull.webp",
+      "bytes": 157658,
+      "sha256": "5722a764be4b3b253fb3449fad1657c063e12622795f304decd77a6535fa7063"
+    },
+    {
+      "slug": "fit_rueckenstrecker",
+      "name": "Back Extension",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_rueckenstrecker.webp",
+      "bytes": 121212,
+      "sha256": "498988c57c79459329db1f45275e17fe8f2ad3c2520b4208d36465ed75acaaa7"
+    },
+    {
+      "slug": "fit_stuetzdr",
+      "name": "Support Press-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_stuetzdr.webp",
+      "bytes": 74668,
+      "sha256": "a7b66828dcd73da3e3b9830a06308b988a3433b24638ff3e0e2d02223a6b6037"
+    },
+    {
+      "slug": "fit_handtuch",
+      "name": "Towel Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_handtuch.webp",
+      "bytes": 114290,
+      "sha256": "091797fed2e79ae97219a9f82be248c61da9bf0e1784ab9136aad38b0711f4f6"
+    },
+    {
+      "slug": "fit_breitgriff",
+      "name": "Snatch-Grip Deadlift",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_breitgriff.webp",
+      "bytes": 121422,
+      "sha256": "32aeee108481170a49f65dcc982a63971b13b4b593005061c0bdcb85bc5601d2"
+    },
+    {
+      "slug": "fit_kh_ueberzug",
+      "name": "Dumbbell Pullover",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_kh_ueberzug.webp",
+      "bytes": 92310,
+      "sha256": "3595fcdec609d032196e29c275d7704219407403129d783c6e0e6c3ab1f1ef2e"
+    },
+    {
+      "slug": "fit_klimm_neutral",
+      "name": "Neutral-Grip Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_klimm_neutral.webp",
+      "bytes": 114522,
+      "sha256": "57cb0e08ea438fae6778c36cf4fac81b5d6326e9f147dd9da55c8d8e04658c9d"
+    },
+    {
+      "slug": "fit_klimm_band",
+      "name": "Band-Assisted Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_klimm_band.webp",
+      "bytes": 116376,
+      "sha256": "2cfc704cc426f87b7fbf3b06159d45d50101f702ca6aaf3b34beb9991d0c7287"
+    },
+    {
+      "slug": "fit_band_rudern",
+      "name": "Banded Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_band_rudern.webp",
+      "bytes": 65966,
+      "sha256": "3929c6ef5cf17b4972200fb45e1e9311399505bbc046ca1ca3ca4be31f9ca334"
+    },
+    {
+      "slug": "fit_schwimmer",
+      "name": "Floor Swimmer",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_schwimmer.webp",
+      "bytes": 25192,
+      "sha256": "282ebb166988dea4fe9259eb6ea471695573774c46f21ca1ded043d87516a7f8"
+    },
+    {
+      "slug": "fit_chinup",
+      "name": "Chin-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_chinup.webp",
+      "bytes": 121352,
+      "sha256": "2fc33e1f98b9497d9f036e6910535d8f074bb7eba98a02c20df49d7f0ea16948"
+    },
+    {
+      "slug": "fit_eng_latzug",
+      "name": "Close-Grip Lat Pulldown",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_eng_latzug.webp",
+      "bytes": 82036,
+      "sha256": "38595bfde4b2ece9017edbeda2abada84e00efbdae121dc59c1d29ed169c9b38"
+    },
+    {
+      "slug": "fit_inverted",
+      "name": "Inverted Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_inverted.webp",
+      "bytes": 136000,
+      "sha256": "6e213cf63e9a91aa33b3acf525c221ab86431577e5858bebc3f93b4805cd00cf"
+    },
+    {
+      "slug": "fit_t_rudern",
+      "name": "T-Bar Row",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_t_rudern.webp",
+      "bytes": 104478,
+      "sha256": "3b82bf2985fba22f1c6820f16699c109e90a61d27551fd1e466da09619ec23e0"
+    },
+    {
+      "slug": "fit_rackpull",
+      "name": "Block Pull",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_rackpull.webp",
+      "bytes": 117740,
+      "sha256": "2f739c2eb51f729fd29dbb649be2121fd5f9faaecdab00c95f45e80f16a39890"
+    },
+    {
+      "slug": "fit_bauch_rueck",
+      "name": "Prone Arm Extension",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_bauch_rueck.webp",
+      "bytes": 59122,
+      "sha256": "594ec0b000b5672ae8fd6815f1a0f32a435908144e6d731e20fa5ecf9f908b27"
+    },
+    {
+      "slug": "fit_klimm_schwung",
+      "name": "Kipping Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_klimm_schwung.webp",
+      "bytes": 46402,
+      "sha256": "cc185fb9fbf786ac4ae9b6ca20ee4f29198e4ad7c90103c525117fc9ac59be13"
+    },
+    {
+      "slug": "fit_klimm_ringe",
+      "name": "Ring Pull-Up",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_klimm_ringe.webp",
+      "bytes": 88290,
+      "sha256": "6a9ba9075c14053b063c19655fba375de5d20ee09bec007f64217d34b3d5b3d1"
+    },
+    {
+      "slug": "fit_nicken",
+      "name": "Lying Chin Tuck",
+      "tier": "partly",
+      "group": "back",
+      "file": "img/fit_nicken.webp",
+      "bytes": 11544,
+      "sha256": "63bed632baa4e3791f9f38f7666acb3ca16c9e3a52d7d1924a42d7f2ba864bde"
+    },
+    {
+      "slug": "fit_scheibe_front",
+      "name": "Plate Front Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_scheibe_front.webp",
+      "bytes": 94614,
+      "sha256": "3b96f924c302288210e1584a5383bfe8bfdd724481bbdc6cfcf27b9092c920e0"
+    },
+    {
+      "slug": "fit_boden_schulter",
+      "name": "Z Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_boden_schulter.webp",
+      "bytes": 99574,
+      "sha256": "80493d6f81f4ddf35c62482a7f74a63913a0540d690d2c6a6b4997001f6994c2"
+    },
+    {
+      "slug": "fit_kabel_front",
+      "name": "Cable Front Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kabel_front.webp",
+      "bytes": 117178,
+      "sha256": "204f660a37d3862ed4ae6c78105efa45d5253686de34a167ede223108d032c33"
+    },
+    {
+      "slug": "fit_seit_lehne",
+      "name": "Leaning Lateral Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_seit_lehne.webp",
+      "bytes": 86770,
+      "sha256": "ad62fce6685513c5efa24d0add4be0557cca17eb6266db088f580258f7b36dc2"
+    },
+    {
+      "slug": "fit_revbutterfly",
+      "name": "Reverse Pec Deck",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_revbutterfly.webp",
+      "bytes": 69892,
+      "sha256": "270e6997d034bad2e9473bb796100c06c5c1233e553c8db7b345a54f55a1a102"
+    },
+    {
+      "slug": "fit_bandzieh",
+      "name": "Band Pull-Apart",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_bandzieh.webp",
+      "bytes": 80878,
+      "sha256": "38edfdd121da8f17ebac2813f01e320095902a34d86b2c81cd1b629969b6749c"
+    },
+    {
+      "slug": "fit_front_wechsel",
+      "name": "Alternating Front Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_front_wechsel.webp",
+      "bytes": 98314,
+      "sha256": "2bbd556590a5861f1bde000f5dbabe59b4a1ef2c2b54d3338a7d2c6a7aa7699f"
+    },
+    {
+      "slug": "fit_aufrecht_kh",
+      "name": "Dumbbell Upright Row",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_aufrecht_kh.webp",
+      "bytes": 98886,
+      "sha256": "7a6df73b62f0bd753d882618f9d75ce096afa3f5136b9a873841214f035ce1f7"
+    },
+    {
+      "slug": "fit_bottomsup",
+      "name": "Bottoms-Up Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_bottomsup.webp",
+      "bytes": 91632,
+      "sha256": "a96371f4bb5000f553272adc8650dfcb8d631cffc27dc859c541a06ba6eed7a4"
+    },
+    {
+      "slug": "fit_cuban",
+      "name": "Cuban Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_cuban.webp",
+      "bytes": 122208,
+      "sha256": "2c77bfa39d36ca7bc6e7355a00bd189a330673adc95eb20e44f2bb2d9d8ee8b0"
+    },
+    {
+      "slug": "fit_kabel_hinten",
+      "name": "Cable Reverse Fly",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kabel_hinten.webp",
+      "bytes": 214370,
+      "sha256": "4960d140b76c37670f6cef2b00af09663e170d96425c27ae0ac537b0be27b9e0"
+    },
+    {
+      "slug": "fit_lenkrad",
+      "name": "Plate Steering Wheel",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_lenkrad.webp",
+      "bytes": 71480,
+      "sha256": "70b3ccebf27a42ee95386e52140c82a03e1d71ee002247246b7256e471fe5763"
+    },
+    {
+      "slug": "fit_wandengel",
+      "name": "Wall Angel",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_wandengel.webp",
+      "bytes": 47174,
+      "sha256": "418a066e20b6b0a8789eebedd9ea7e43d2c83d8327637f0c0df9533527d9a783"
+    },
+    {
+      "slug": "fit_vorgebeugt",
+      "name": "Bent-Over Lateral Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_vorgebeugt.webp",
+      "bytes": 85348,
+      "sha256": "2578f1a10458bc64d655cc6b00ac7f10f8205b3d0716a7f782d69e2141ea9b30"
+    },
+    {
+      "slug": "fit_arnold",
+      "name": "Arnold Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_arnold.webp",
+      "bytes": 75574,
+      "sha256": "425a189db727ed516b01bf32b2cdacc485595d5297a3db7563a4cbcc6f13183d"
+    },
+    {
+      "slug": "fit_shrugs",
+      "name": "Shrug",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_shrugs.webp",
+      "bytes": 77080,
+      "sha256": "6598fa0c35ae28654550e8f9ba386041fba397c8a81cb471ba16366bb5b829c1"
+    },
+    {
+      "slug": "fit_aufrecht",
+      "name": "Upright Row",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_aufrecht.webp",
+      "bytes": 99636,
+      "sha256": "344882e2f6cec42dc3692c39a0281ce951780088accfdccaf017d1c12ca92007"
+    },
+    {
+      "slug": "fit_aussen90",
+      "name": "90° External Rotation",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_aussen90.webp",
+      "bytes": 110240,
+      "sha256": "88fb2cb369e7331d9d7cbd584b5eca1c4e210e3533123523efdf0385a7a57a38"
+    },
+    {
+      "slug": "fit_nackendr",
+      "name": "Behind-the-Neck Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_nackendr.webp",
+      "bytes": 112812,
+      "sha256": "e5e3a15dec7d4ad55424c1664aa53a29428024f7ad6f413ba0476051bbcba84f"
+    },
+    {
+      "slug": "fit_kh_wechsel",
+      "name": "Alternating Shoulder Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kh_wechsel.webp",
+      "bytes": 110010,
+      "sha256": "c0c7c6bff862c277da2b99bc7a07ec67dedc6657b89c2087ed710b44adf659ca"
+    },
+    {
+      "slug": "fit_liege_seitheben",
+      "name": "Side-Lying Lateral Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_liege_seitheben.webp",
+      "bytes": 39092,
+      "sha256": "871a823c86d85a8616a5da7ff743c5105bcf635e40fbe1a32f9e986250510cb9"
+    },
+    {
+      "slug": "fit_schraeg_rueck",
+      "name": "Incline Reverse Fly",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_schraeg_rueck.webp",
+      "bytes": 67368,
+      "sha256": "f38a187d70d10cbc60fb384e4c41dd4497b1fb266b6790f46323ba5d1b3fb093"
+    },
+    {
+      "slug": "fit_kb_druecken",
+      "name": "Kettlebell Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kb_druecken.webp",
+      "bytes": 89864,
+      "sha256": "b9b06844de19f5a132c295441a6d421db46a96dd73a4832fc1ad7a3d2e92ccd7"
+    },
+    {
+      "slug": "fit_liege_aussenrot",
+      "name": "Side-Lying External Rotation",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_liege_aussenrot.webp",
+      "bytes": 39912,
+      "sha256": "6b36dc5d68cc4173e2532348e916eb11821e846a1522edb15b6f2ee5e3d4f184"
+    },
+    {
+      "slug": "fit_military",
+      "name": "Military Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_military.webp",
+      "bytes": 121844,
+      "sha256": "1eb9da01da4db4b3d96bf0678017f68787e382aa828f37a77b9ab85ef5a5f62e"
+    },
+    {
+      "slug": "fit_kh_druecken",
+      "name": "Dumbbell Shoulder Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kh_druecken.webp",
+      "bytes": 71150,
+      "sha256": "7394098e9cd8d2f02c4457abbc366c8422e71f10a4eb4b2fac993ac8f4d6aeaf"
+    },
+    {
+      "slug": "fit_pushpress",
+      "name": "Push Press",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_pushpress.webp",
+      "bytes": 78166,
+      "sha256": "9d2a6d849e7dffe3c715a96be8c71314e77f21474f1b43d7f155287c5bd17cf3"
+    },
+    {
+      "slug": "fit_aussenrot",
+      "name": "Cable External Rotation",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_aussenrot.webp",
+      "bytes": 96604,
+      "sha256": "44d3d6dd3c98792ba947d7740b5e63c3fa2fefca853054ecea4626822cf66c95"
+    },
+    {
+      "slug": "fit_handstanddr",
+      "name": "Handstand Push-Up",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_handstanddr.webp",
+      "bytes": 72094,
+      "sha256": "57a0d3ba1b1aa931c8a5691a2cd3e213fef17fbfb82df825f742a4eafb8ddc22"
+    },
+    {
+      "slug": "fit_kabelseit",
+      "name": "Cable Lateral Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_kabelseit.webp",
+      "bytes": 125824,
+      "sha256": "50f07a27c275942930f2e9bfc9b6298b8db5d89842454f8265a2d634915b6211"
+    },
+    {
+      "slug": "fit_yraise",
+      "name": "Y Raise",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_yraise.webp",
+      "bytes": 70502,
+      "sha256": "834f242d6381269195ed242ae136844b3c6356151a93dba3511eff7bed19ac55"
+    },
+    {
+      "slug": "fit_rasenmaeher",
+      "name": "Lawn Mower Pull",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_rasenmaeher.webp",
+      "bytes": 70404,
+      "sha256": "7a8d6ac187f479d3a5e21ff9c12ccff54a8e9f392490af5e1315a811c07ef325"
+    },
+    {
+      "slug": "fit_ellbogen_tasche",
+      "name": "Scapular Robbery",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_ellbogen_tasche.webp",
+      "bytes": 79602,
+      "sha256": "19dc8e4e0fab91f655b40b6013af2cef37d3f5dd68bea7b2bb107e516db09e89"
+    },
+    {
+      "slug": "fit_seit_armvor",
+      "name": "Side-Lying Arm Flexion",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_seit_armvor.webp",
+      "bytes": 42834,
+      "sha256": "41d8703c5dca39ea603a9ad68bff3440ee687e387ba7840a9896f1fb6caf6aad"
+    },
+    {
+      "slug": "fit_handstand",
+      "name": "Wall Handstand",
+      "tier": "partly",
+      "group": "shoulders",
+      "file": "img/fit_handstand.webp",
+      "bytes": 66822,
+      "sha256": "bc1c5c5e7a651a1b2ee71c5fc3361c8373ad1a16d6bddc78474a957b25550a15"
+    },
+    {
+      "slug": "fit_eng_curl",
+      "name": "Drag Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_eng_curl.webp",
+      "bytes": 82338,
+      "sha256": "85b61db59b7c0cc543b37d6a011566de7c14784be135ccb450f7aa96bcdc6729"
+    },
+    {
+      "slug": "fit_kabel_hinter",
+      "name": "Behind-the-Back Cable Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kabel_hinter.webp",
+      "bytes": 148710,
+      "sha256": "a0fa513f76957006f651347ada9d175da6e54660bb8157deca1e71967461d4c6"
+    },
+    {
+      "slug": "fit_tate",
+      "name": "Tate Press",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_tate.webp",
+      "bytes": 52496,
+      "sha256": "9f98fe84e0a03decb8003ea72d12aa0dfc67a792f0dd73d2bd95ef24d03ba4d4"
+    },
+    {
+      "slug": "fit_koerper_trizeps",
+      "name": "Bodyweight Triceps Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_koerper_trizeps.webp",
+      "bytes": 121314,
+      "sha256": "bff8e5339f98f77fe5498545f1b1320e04f44f694a689e035a78c965d0bcdebe"
+    },
+    {
+      "slug": "fit_kabel_quer",
+      "name": "Cross-Body Triceps Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kabel_quer.webp",
+      "bytes": 144838,
+      "sha256": "03af5040d83c9cdaf50a8f6de9379dc11b5527b03f887eac940ecdffbb799880"
+    },
+    {
+      "slug": "fit_scott_hammer",
+      "name": "Preacher Hammer Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_scott_hammer.webp",
+      "bytes": 74514,
+      "sha256": "4807439db931333e46b862ce96e430508db6445ff70cbe220cf44428b4851969"
+    },
+    {
+      "slug": "fit_kabel_ueberkopf",
+      "name": "Overhead Rope Triceps Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kabel_ueberkopf.webp",
+      "bytes": 124034,
+      "sha256": "05a431f294adc9512de5087a935e09503e5af59fd5eb6ae23eebf5a3aa6b440a"
+    },
+    {
+      "slug": "fit_trizeps_ein",
+      "name": "One-Arm Triceps Pushdown",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_trizeps_ein.webp",
+      "bytes": 100056,
+      "sha256": "f4e3f22b20182d1514b8cf0d3a20a65653884bb47c8047d39f3d03f7a9441f75"
+    },
+    {
+      "slug": "fit_zottman",
+      "name": "Zottman Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_zottman.webp",
+      "bytes": 116608,
+      "sha256": "aee9750ba4a06146daef8563c3736c95bf5809d12d56fea5d8fc95a8be261301"
+    },
+    {
+      "slug": "fit_spider",
+      "name": "Spider Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_spider.webp",
+      "bytes": 59378,
+      "sha256": "6639fae6c73ed7d9a79173b10cb6c5d15ef0abb737c3afb0c0af33dc05529240"
+    },
+    {
+      "slug": "fit_hoch_curl",
+      "name": "High Cable Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_hoch_curl.webp",
+      "bytes": 108710,
+      "sha256": "228a9b4e9507660376a56a36e0d80bf190c8595380b9afbf5ecb55a2fa1e16a7"
+    },
+    {
+      "slug": "fit_kh_ueberkopf",
+      "name": "One-Arm Overhead Dumbbell Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kh_ueberkopf.webp",
+      "bytes": 39882,
+      "sha256": "72e5e33d02c734eb0e4d14623e8d93fe037b503184f8412e46858a668968ac00"
+    },
+    {
+      "slug": "fit_konzentration",
+      "name": "Concentration Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_konzentration.webp",
+      "bytes": 41652,
+      "sha256": "30edf0ff6964a2e5735c88f52f83c500a8163e33f941ff96a328c702638c3a60"
+    },
+    {
+      "slug": "fit_trizeps",
+      "name": "Triceps Pushdown",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_trizeps.webp",
+      "bytes": 132730,
+      "sha256": "a164e6ba8d7785a46d1b6c8c73931d08afb263706fb5e810a5285da7181aeaf5"
+    },
+    {
+      "slug": "fit_french",
+      "name": "Lying Triceps Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_french.webp",
+      "bytes": 56492,
+      "sha256": "5734f3a96ad8240bbdb4a685a10bbf8de437f817f025b674346b2e92a8e5c29b"
+    },
+    {
+      "slug": "fit_enge_liege",
+      "name": "Close-Grip Push-Up",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_enge_liege.webp",
+      "bytes": 85428,
+      "sha256": "3939ced899c22e57d5d28d3df25edcbf72bfc1cf1b55ecb338f36ed489fbf724"
+    },
+    {
+      "slug": "fit_kreuzcurl",
+      "name": "Cross-Body Hammer Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kreuzcurl.webp",
+      "bytes": 96146,
+      "sha256": "ede46eacd609e491b384601bc452472ed0256b65ea936454928efe0f73ff3045"
+    },
+    {
+      "slug": "fit_band_curl",
+      "name": "Banded Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_band_curl.webp",
+      "bytes": 95752,
+      "sha256": "be400dfa018b2519d632c855a962ca5aabde1012b42a1f26adeb958c65834264"
+    },
+    {
+      "slug": "fit_stirn_kh",
+      "name": "Dumbbell Skull Crusher",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_stirn_kh.webp",
+      "bytes": 53340,
+      "sha256": "3675c76d806c29bd26ffc7b6dcd6cc3e6aa0cde6758d633c74cb8643bf76dc51"
+    },
+    {
+      "slug": "fit_sz_curl",
+      "name": "EZ-Bar Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_sz_curl.webp",
+      "bytes": 116690,
+      "sha256": "63a72f329d84e628e0bfc687d7bd3cac224c6dfa57f05c33d7d96cf8591eef9b"
+    },
+    {
+      "slug": "fit_kabelcurl",
+      "name": "Cable Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_kabelcurl.webp",
+      "bytes": 147860,
+      "sha256": "a788840145faee655468271415abfefbff1f0e3fc54ccd554341617b35c39c53"
+    },
+    {
+      "slug": "fit_ueberkopf_tri",
+      "name": "Overhead Triceps Extension",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_ueberkopf_tri.webp",
+      "bytes": 52322,
+      "sha256": "d08e27f59ca264a394dba6a1790a8084fba0fb8378882e4e937364df5c656527"
+    },
+    {
+      "slug": "fit_tri_kick",
+      "name": "Triceps Kickback",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_tri_kick.webp",
+      "bytes": 66010,
+      "sha256": "df82bc6f276bfc2ecda4d2743014a0dbc28a32b71118f8c239d06f58e650d9e2"
+    },
+    {
+      "slug": "fit_bankdips",
+      "name": "Bench Dip",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_bankdips.webp",
+      "bytes": 90804,
+      "sha256": "9b0417aa16ffe37bce2f3089e05bbafa6a7f11f8dfb78007095b368ecac8a49f"
+    },
+    {
+      "slug": "fit_chincurl_h",
+      "name": "Rope Hammer Curl",
+      "tier": "partly",
+      "group": "arms",
+      "file": "img/fit_chincurl_h.webp",
+      "bytes": 151762,
+      "sha256": "eee5a5bc3b6606966c39b9b4e58acbfcff290169270064baa58b40f100a782a7"
+    },
+    {
+      "slug": "crunch",
+      "name": "Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/crunch.webp",
+      "bytes": 74070,
+      "sha256": "48059ac6b5a8c1c74d65eb1c423518dd12e0bf129f69dac411f7e27362e6ad18"
+    },
+    {
+      "slug": "fit_ausfallen",
+      "name": "Suspension Rollout",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ausfallen.webp",
+      "bytes": 94608,
+      "sha256": "c52843195441729dd2bd24358e3fe43aa2f79295d44aa881b904fe8ecad0ac8b"
+    },
+    {
+      "slug": "fit_ball_kniezug",
+      "name": "Stability Ball Knee Tuck",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ball_kniezug.webp",
+      "bytes": 89880,
+      "sha256": "fa374b0f63e6623bd2138933410387681b99940069edef4d8d48bb6bf0f6bb0d"
+    },
+    {
+      "slug": "fit_negativ_crunch",
+      "name": "Decline Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_negativ_crunch.webp",
+      "bytes": 40026,
+      "sha256": "902def3a2a8489e05eb6bd3f02ba0475c31130a192fd3d456fbd2f595111ce78"
+    },
+    {
+      "slug": "fit_landmine_dreh",
+      "name": "Landmine Rotation",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_landmine_dreh.webp",
+      "bytes": 69254,
+      "sha256": "6f40e185ad7d4a115fd8806223efe7045ee76ed11e79f412c3c39edbd8a74787"
+    },
+    {
+      "slug": "fit_stuetz_bein",
+      "name": "Plank Leg Raise",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_stuetz_bein.webp",
+      "bytes": 36620,
+      "sha256": "df12b206bcfcd5bb9482ae2e178314b05e24f235ae4d853fa7371f2835dc44ac"
+    },
+    {
+      "slug": "fit_sitz_kniezug",
+      "name": "Seated Knee Tuck",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_sitz_kniezug.webp",
+      "bytes": 81190,
+      "sha256": "d66f02b0de117f30d6940bfa5906d92dfbf57e43f5f386d3e3110b8c6f53d9e0"
+    },
+    {
+      "slug": "fit_knieheben",
+      "name": "Hanging Knee Raise",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_knieheben.webp",
+      "bytes": 96250,
+      "sha256": "168478ea7aebd01b00aceca2b35d7b06f249e32279bf34f61b4f99de3fcee294"
+    },
+    {
+      "slug": "fit_lsit",
+      "name": "L-Sit",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_lsit.webp",
+      "bytes": 77544,
+      "sha256": "d00777808d10eea6e5f1762007d657461e33d0b5eeeb69a1c80bd32c208f8617"
+    },
+    {
+      "slug": "fit_seitstuetz_dips",
+      "name": "Side Plank Hip Dip",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_seitstuetz_dips.webp",
+      "bytes": 90780,
+      "sha256": "f8fe9ed4ddde9e631e37883262c4aafe08a5e6177f46a682a7cc0b77d8a5cb34"
+    },
+    {
+      "slug": "fit_ballcrunch",
+      "name": "Stability Ball Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ballcrunch.webp",
+      "bytes": 65732,
+      "sha256": "6c86cfe6b1ff8c98b1392ca88b5f0b901d53b023616fb6be0eb77f5f0cbb6347"
+    },
+    {
+      "slug": "fit_ballpike",
+      "name": "Stability Ball Pike",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ballpike.webp",
+      "bytes": 97778,
+      "sha256": "559d02ed3313744cd92251cb8b74786f5cff098848023420d9c9d91723653622"
+    },
+    {
+      "slug": "fit_beinschere",
+      "name": "Flutter Kicks",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_beinschere.webp",
+      "bytes": 14424,
+      "sha256": "8133c8dbd759f2914c617d36e794da4e38b8de2a6c64b0ebab6650a5c1a20dec"
+    },
+    {
+      "slug": "fit_fersentippen",
+      "name": "Heel Taps",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_fersentippen.webp",
+      "bytes": 27274,
+      "sha256": "c445c0fb4555f67c39e565b5066a8679ca6b06ce6ee56f37624b2dc1d7853428"
+    },
+    {
+      "slug": "fit_zehentippen",
+      "name": "Toe Touches",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_zehentippen.webp",
+      "bytes": 60068,
+      "sha256": "55ddb2ee822a00bd3a28fc63eff1ef4802708ff344dfeee1d98df9faffe84ab7"
+    },
+    {
+      "slug": "fit_kabel_diagonal",
+      "name": "Low-to-High Cable Chop",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_kabel_diagonal.webp",
+      "bytes": 145226,
+      "sha256": "ca990b89cdf1082ab46bd276ea64331e70665872df3e1082978049384dec7bf0"
+    },
+    {
+      "slug": "fit_stuetzwechsel",
+      "name": "Plank Up-Down",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_stuetzwechsel.webp",
+      "bytes": 92556,
+      "sha256": "a4192e258531752a1f34fba01258af5ae15156e548d769a17a482bce3baf82bb"
+    },
+    {
+      "slug": "fit_schultertippen",
+      "name": "Plank Shoulder Tap",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_schultertippen.webp",
+      "bytes": 66154,
+      "sha256": "8fc63f9920a26089dfd45934e49900fb2f6bc6fbe7fe28bf1d36c1e466dc4f32"
+    },
+    {
+      "slug": "fit_knieheb_stuetz",
+      "name": "Captain's Chair Knee Raise",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_knieheb_stuetz.webp",
+      "bytes": 91682,
+      "sha256": "266eabceea6be7dd23545a67b5081aa592d70397013a497078cfff0545877838"
+    },
+    {
+      "slug": "fit_beinheben",
+      "name": "Hanging Leg Raise",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_beinheben.webp",
+      "bytes": 100238,
+      "sha256": "ce7baf7498047e2b9e1c6e585718ab9ef7b133983ec17cf40d27cda5af3a61e1"
+    },
+    {
+      "slug": "fit_russian",
+      "name": "Russian Twist",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_russian.webp",
+      "bytes": 38878,
+      "sha256": "6265eec53c870db481026143c76c581c9c8f4a9b5e81d458441e0f0ca0f02b08"
+    },
+    {
+      "slug": "fit_bauchrad",
+      "name": "Ab Wheel Rollout",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_bauchrad.webp",
+      "bytes": 95274,
+      "sha256": "da5cdf0eabafb73e09b346e9fdc2bbb5064f6518c07eaf76e8505c47592c4550"
+    },
+    {
+      "slug": "fit_fahrrad",
+      "name": "Bicycle Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_fahrrad.webp",
+      "bytes": 60832,
+      "sha256": "e8ea445e817d5e5c7954289e6b59bfc345fcd1b6049808520a54625938b273e9"
+    },
+    {
+      "slug": "fit_climber",
+      "name": "Mountain Climber",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_climber.webp",
+      "bytes": 19164,
+      "sha256": "14de180911b00d4cf3ed09221343e5a545ab965c50751e39bf0ad2f8cac3a7ea"
+    },
+    {
+      "slug": "fit_ball_rollen",
+      "name": "Stability Ball Rollout",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ball_rollen.webp",
+      "bytes": 103040,
+      "sha256": "25557a9985dffec84fa3f86790703e4e5c14cf8dd92dec42a44659a350b15169"
+    },
+    {
+      "slug": "fit_rad_pike",
+      "name": "Ab Wheel Pike",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_rad_pike.webp",
+      "bytes": 85854,
+      "sha256": "064f51b43d00122a361b5a67efad1dc6543a726a3a2c76ae33d7fb5cb463d121"
+    },
+    {
+      "slug": "fit_curlup",
+      "name": "Curl-Up",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_curlup.webp",
+      "bytes": 27646,
+      "sha256": "ca0ad441d7dcb12dbe08b1f8230b42e8562854419d6e6e650b9b333ba75e195c"
+    },
+    {
+      "slug": "fit_ball_marsch",
+      "name": "Stability Ball March",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ball_marsch.webp",
+      "bytes": 74320,
+      "sha256": "3d36d02ab4b03d35e3a198318b01b67d621bf7179bd4f968904c979b9b78e6d7"
+    },
+    {
+      "slug": "fit_ball_ski",
+      "name": "Stability Ball Skier",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_ball_ski.webp",
+      "bytes": 81212,
+      "sha256": "a685a88a99254a74aba87bcaf567fc241c08dce128a2bf4ab8b4a51284f13e52"
+    },
+    {
+      "slug": "fit_schlingen_gr",
+      "name": "Suspension Straddle",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_schlingen_gr.webp",
+      "bytes": 80264,
+      "sha256": "43993d59dc04f4523134b2b854e5c6e70093fee07799f84a5244631c7033d1f6"
+    },
+    {
+      "slug": "fit_kreuzcrunch",
+      "name": "Cross-Body Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_kreuzcrunch.webp",
+      "bytes": 82026,
+      "sha256": "219870d4c2334e4122f623c29fa14fd210145a76127fdbab281717ed4e447b57"
+    },
+    {
+      "slug": "fit_stuetz_saege",
+      "name": "Body Saw",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_stuetz_saege.webp",
+      "bytes": 60776,
+      "sha256": "94c03813d48bcb29f4f583cddd5330ef8ff659dd43cfa49990c3c9552a74b133"
+    },
+    {
+      "slug": "fit_kabel_dreh",
+      "name": "Cable Trunk Rotation",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_kabel_dreh.webp",
+      "bytes": 146162,
+      "sha256": "cb689d2546be435f0ba8e78612e89f71ef95d406858853d701d3bfd6ed9c5150"
+    },
+    {
+      "slug": "fit_haenge_wischer",
+      "name": "Hanging Windshield Wiper",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_haenge_wischer.webp",
+      "bytes": 86862,
+      "sha256": "2dc19da37de423e42b2e6538e5cb1dde192ad12d46b123a166b731707e478233"
+    },
+    {
+      "slug": "fit_stern_stuetz",
+      "name": "Star Side Plank",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_stern_stuetz.webp",
+      "bytes": 82648,
+      "sha256": "59faf5a56f570e781d720c77ac66baf457824512f52712ae9b2f6a782c38d2e8"
+    },
+    {
+      "slug": "fit_durchziehen",
+      "name": "Plank Pull-Through",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_durchziehen.webp",
+      "bytes": 82510,
+      "sha256": "201f515cd088a8afd6c344861a0f626f2874920935b7adc5d53ebcd6892ab8d3"
+    },
+    {
+      "slug": "fit_situp",
+      "name": "Sit-Up",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_situp.webp",
+      "bytes": 97162,
+      "sha256": "1724948fbb3f915613fc3258a6a86f7a50b275c0a6447a392f34a3434de32f61"
+    },
+    {
+      "slug": "fit_revcrunch",
+      "name": "Reverse Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_revcrunch.webp",
+      "bytes": 82000,
+      "sha256": "737d52eef2733f4bc5055238bff6ab9cee8f497a5b0cd1528ba6e03b4cd3ade0"
+    },
+    {
+      "slug": "fit_kabelcrunch",
+      "name": "Cable Crunch",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_kabelcrunch.webp",
+      "bytes": 113664,
+      "sha256": "700b9659738cf68c4a8d061c3f47da0ec07c5ef16dfc45ee5f6f86622e75e902"
+    },
+    {
+      "slug": "fit_seitbeuge",
+      "name": "Side Bend",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_seitbeuge.webp",
+      "bytes": 96298,
+      "sha256": "0f194334b73cbc3406e1df189f5f74fd52ac9f7f044c10446234396c8c2b922b"
+    },
+    {
+      "slug": "fit_holzhacker",
+      "name": "Cable Woodchopper",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_holzhacker.webp",
+      "bytes": 173842,
+      "sha256": "627d2fb6000477a5ef348cff5476af7053a6f9e3bc1a1b24517da3b7b9cdcbbf"
+    },
+    {
+      "slug": "fit_deadbug",
+      "name": "Dead Bug",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_deadbug.webp",
+      "bytes": 70340,
+      "sha256": "1d37d5cb862253d05f3554dbf09b1591f05da5712fac3772c73f2eb8ba1c475c"
+    },
+    {
+      "slug": "fit_vup",
+      "name": "V-Up",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_vup.webp",
+      "bytes": 74614,
+      "sha256": "ef880c13502025e502143df7b64551d6e381eae0b9b842690e4ec3a9c96fdc9b"
+    },
+    {
+      "slug": "fit_hollow",
+      "name": "Hollow Hold",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_hollow.webp",
+      "bytes": 76502,
+      "sha256": "d6b4e92cadf3e468514c3c927e494fd49b794a9ab6e74afe5cf41c4e0e53c156"
+    },
+    {
+      "slug": "fit_beinheb_lieg",
+      "name": "Lying Leg Raise",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_beinheb_lieg.webp",
+      "bytes": 49910,
+      "sha256": "5fadaf0b2271f395481cf40ba4ac2c0f6c49c78166930675eff61345ed6b3245"
+    },
+    {
+      "slug": "fit_birddog",
+      "name": "Bird Dog",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_birddog.webp",
+      "bytes": 71292,
+      "sha256": "739f6af4aab1a5706ca15191fec6df48481e54d81fd9e31ad05db9b9d51fdf57"
+    },
+    {
+      "slug": "fit_klapp_ball",
+      "name": "Double Crunch with Ball",
+      "tier": "partly",
+      "group": "abs",
+      "file": "img/fit_klapp_ball.webp",
+      "bytes": 66292,
+      "sha256": "668192d766d0c3c234e240b7e118014bb9edbcc3bf78267e6c557541022be8a4"
+    },
+    {
+      "slug": "fit_berggehen",
+      "name": "Incline Treadmill Walk",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_berggehen.webp",
+      "bytes": 42850,
+      "sha256": "e0f581457fbe78d021becc9735ca2de660689550e06c34cbf79060bd1e03e64e"
+    },
+    {
+      "slug": "fit_anfersen",
+      "name": "Butt Kicks",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_anfersen.webp",
+      "bytes": 14414,
+      "sha256": "dec8fa3001a7e4db0642b0cfe57c6161946073fc03943287449b9e8f02621ae2"
+    },
+    {
+      "slug": "fit_liege_dreh",
+      "name": "Push-Up with Rotation",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_liege_dreh.webp",
+      "bytes": 109442,
+      "sha256": "a86e9483e871293fb7edd488670b56b6a83b934993f579cf77d3530b9af58904"
+    },
+    {
+      "slug": "fit_swing_ein",
+      "name": "One-Arm Swing",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_swing_ein.webp",
+      "bytes": 33282,
+      "sha256": "56a1710c159162f3ab5a0db80c72e41e59f8c67dc6337cb463eeaa88153f4eb6"
+    },
+    {
+      "slug": "fit_luftrad",
+      "name": "Air Bike",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_luftrad.webp",
+      "bytes": 38194,
+      "sha256": "152aacb950767ac46cc6f1b1ec56290fdce782dc5cd76ae77ee0c77750f9d8ee"
+    },
+    {
+      "slug": "fit_kb_clean",
+      "name": "Kettlebell Clean",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_kb_clean.webp",
+      "bytes": 55930,
+      "sha256": "4ed86b0dded718d19c6675ab227ecd8335ba590151e936a83b47ec49f02b1f9a"
+    },
+    {
+      "slug": "fit_sandsack",
+      "name": "Sandbag Clean",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_sandsack.webp",
+      "bytes": 80998,
+      "sha256": "9ef9919581aa7468914bbcedda981731d00d1ddb2045fefc5427f54b10d95395"
+    },
+    {
+      "slug": "fit_box_ueber",
+      "name": "Box Step-Over",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_box_ueber.webp",
+      "bytes": 86924,
+      "sha256": "a4a1f786fdc060b13c58fad26823994b4df0c3e3beac5428f6be686a5e8e4cc7"
+    },
+    {
+      "slug": "fit_laufband",
+      "name": "Treadmill Run",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_laufband.webp",
+      "bytes": 31232,
+      "sha256": "15f2844eeaec74b07602aad115f88a5187a66c832b2719e01e7aaac92b90dad8"
+    },
+    {
+      "slug": "fit_crosstrainer",
+      "name": "Elliptical Trainer",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_crosstrainer.webp",
+      "bytes": 48820,
+      "sha256": "9a6adb3051f62da74a47aaaaa7d8335778241606c154965dbf578e237fa1fab3"
+    },
+    {
+      "slug": "fit_treppe",
+      "name": "Stair Climber",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_treppe.webp",
+      "bytes": 41134,
+      "sha256": "c777c0d00d21bc8317fd474f0748d727e056e3dba1193b8ed60e1ba2968dd34c"
+    },
+    {
+      "slug": "fit_sumo_zug",
+      "name": "Kettlebell Sumo High Pull",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_sumo_zug.webp",
+      "bytes": 59276,
+      "sha256": "df6f86ca3323c4637590dbeb1546e30d6d0a2eb58b5afcd5ba0e5c5070e89008"
+    },
+    {
+      "slug": "fit_brustpass",
+      "name": "Medicine Ball Chest Pass",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_brustpass.webp",
+      "bytes": 41690,
+      "sha256": "e4c1dca08b8f3bc159f3affe4f50a961d06bd31cc407860b62f36c5d5cd767cb"
+    },
+    {
+      "slug": "fit_hocksprung",
+      "name": "Tuck Jump",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_hocksprung.webp",
+      "bytes": 55272,
+      "sha256": "296bd08828e6b4c59df49835207b7fa39270cdfef6a606dc1b0da66bf1ad8a4d"
+    },
+    {
+      "slug": "fit_krebsgang",
+      "name": "Crab Walk",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_krebsgang.webp",
+      "bytes": 24150,
+      "sha256": "b67583b39a1c6f061c3d58d5e9791f4022bd059ff1e6d8214f167fbe81a5c354"
+    },
+    {
+      "slug": "fit_ueberkopfgang",
+      "name": "Overhead Carry",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_ueberkopfgang.webp",
+      "bytes": 31594,
+      "sha256": "59cd3c6a473e6533e7339bc9dc800c1a397a87b31beccdd7e894ca1e24f25fd7"
+    },
+    {
+      "slug": "fit_swing",
+      "name": "Kettlebell Swing",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_swing.webp",
+      "bytes": 38752,
+      "sha256": "6e899106afb3eb9dafcb10e00c6b223bd28e4f7615ede12f7b05f6f7ed7a48a6"
+    },
+    {
+      "slug": "fit_thruster",
+      "name": "Thruster",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_thruster.webp",
+      "bytes": 95944,
+      "sha256": "e87ecdbac919773f1d0e92181ed1ffc01e626f6d8406f13afb6091daf0833726"
+    },
+    {
+      "slug": "fit_sprungshrug",
+      "name": "Jump Shrug",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_sprungshrug.webp",
+      "bytes": 76994,
+      "sha256": "271ce47d74635f1bfcc50ba10ed16cf9557f2646c901d33cbc8ddc06f4c820c9"
+    },
+    {
+      "slug": "fit_hochziehen",
+      "name": "Hang High Pull",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_hochziehen.webp",
+      "bytes": 95818,
+      "sha256": "d171178296bdaeca5db2b1ceabe968bcd4b1cbc2f7c5a78c4f45f0c79a2f6f1a"
+    },
+    {
+      "slug": "fit_hex_sprung",
+      "name": "Trap Bar Jump",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_hex_sprung.webp",
+      "bytes": 87688,
+      "sha256": "a17db8a792450446ed5d211b87bdadfa234ccdfe896389b718d14f88d06b0cce"
+    },
+    {
+      "slug": "fit_mb_sitz",
+      "name": "Seated Medicine Ball Throw",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_mb_sitz.webp",
+      "bytes": 35286,
+      "sha256": "845fc988ee961151895f92f9b56527ff8278772d84bb314f0653fb480fff5c1a"
+    },
+    {
+      "slug": "fit_rueckgang",
+      "name": "Backward Treadmill Walk",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_rueckgang.webp",
+      "bytes": 46236,
+      "sha256": "5059f78029638f9bb0fbcb404318390bf94ad4b4cfa0be28087c47fae44f95ca"
+    },
+    {
+      "slug": "fit_sternsprung",
+      "name": "Star Jump",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_sternsprung.webp",
+      "bytes": 58558,
+      "sha256": "9c2a142ef4218dc53a09be8ddbaf9c60b0dad3c7dfb5e72297428b84c6ad1954"
+    },
+    {
+      "slug": "fit_raupe",
+      "name": "Inchworm",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_raupe.webp",
+      "bytes": 61652,
+      "sha256": "31d34960866fc9ae4f27b2f9e1bfdd2d9c95d9fbd4812ed5d4470b06088d745f"
+    },
+    {
+      "slug": "fit_kh_umsetzen",
+      "name": "Clean and Press",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_kh_umsetzen.webp",
+      "bytes": 106228,
+      "sha256": "b9f840022bb0e298ba1e65665585320d6c67f5542c63d77122e1432956998a2f"
+    },
+    {
+      "slug": "fit_rack_gang",
+      "name": "Front Rack Carry",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_rack_gang.webp",
+      "bytes": 30118,
+      "sha256": "9f24a614ee2a5dfa9950c341843244210f049bac919e34b269a20fe7a7e518d1"
+    },
+    {
+      "slug": "fit_kniebeuge_dreh",
+      "name": "Squat with Rotation",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_kniebeuge_dreh.webp",
+      "bytes": 91210,
+      "sha256": "f591291ab657a58219b391d6a5f1de99ec865a6c455edb797c7dbb5bd0541995"
+    },
+    {
+      "slug": "fit_burpee",
+      "name": "Burpee",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_burpee.webp",
+      "bytes": 74666,
+      "sha256": "ece40297d5bec6d93b042e6513f6dab430904a1a02f70fd639d09cdbb4993e4b"
+    },
+    {
+      "slug": "fit_battle",
+      "name": "Battle Ropes",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_battle.webp",
+      "bytes": 20986,
+      "sha256": "74e00177844a640952b934810eb6131241537702e2d1ca98c4a46d3972b47252"
+    },
+    {
+      "slug": "fit_hampelmann",
+      "name": "Jumping Jack",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_hampelmann.webp",
+      "bytes": 29560,
+      "sha256": "6f7a99b3db3f2d513f67e5d69ff3fb17cd1240fc954eb3bc95194aebed47127a"
+    },
+    {
+      "slug": "fit_zug_fest",
+      "name": "Isometric Pull",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_zug_fest.webp",
+      "bytes": 93000,
+      "sha256": "e2ecaead496457af5a7739a27fab752d3a980342865bad746621504c0b53fc54"
+    },
+    {
+      "slug": "fit_skilang",
+      "name": "Single-Leg Ski Stride",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_skilang.webp",
+      "bytes": 30854,
+      "sha256": "c4b3d80a010cbc320df474e951e6818b5fa6287eea22db25ce739864e7c2b334"
+    },
+    {
+      "slug": "fit_huerden",
+      "name": "Hurdle Hops",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_huerden.webp",
+      "bytes": 49768,
+      "sha256": "a01383fd7a09f42fc9cb7444755804e0d371e9aba9160908e80fe93aa0f8b7a8"
+    },
+    {
+      "slug": "fit_einbein_weit",
+      "name": "Single-Leg Broad Jump",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_einbein_weit.webp",
+      "bytes": 36618,
+      "sha256": "99315421d92832a60c82d0b3ae710e5d1bdbb591f9985509b3379f34e7658072"
+    },
+    {
+      "slug": "fit_jochgang",
+      "name": "Yoke Walk",
+      "tier": "partly",
+      "group": "full-body",
+      "file": "img/fit_jochgang.webp",
+      "bytes": 48058,
+      "sha256": "30705bfdeb5f31f3982df0c7d4cc7ff73c01db0b1ec78a31ed6d4ca442cdc2ff"
+    },
+    {
+      "slug": "fit_kabel_knie",
+      "name": "Cable Knee Raise",
+      "tier": "calculated",
+      "group": "legs",
+      "file": "img/fit_kabel_knie.webp",
+      "bytes": 131402,
+      "sha256": "285125e8476536bcc7d0bfff27d3e54603d76805cd033f66f4c931fe76e755ef"
+    },
+    {
+      "slug": "fit_sissy",
+      "name": "Sissy Squat",
+      "tier": "calculated",
+      "group": "legs",
+      "file": "img/fit_sissy.webp",
+      "bytes": 93630,
+      "sha256": "13fca4000bd13e544694cd0b1c1ca3459ef5eaef9f321a48a68e1408e5477f8a"
+    },
+    {
+      "slug": "fit_schienbein",
+      "name": "Wall Tibialis Raise",
+      "tier": "calculated",
+      "group": "legs",
+      "file": "img/fit_schienbein.webp",
+      "bytes": 52032,
+      "sha256": "3275c724be8d4f6d0c2646eccc2fcff3c9e6821aff62d4600d2ae8a6081c4cfe"
+    },
+    {
+      "slug": "fit_spanisch",
+      "name": "Spanish Squat",
+      "tier": "calculated",
+      "group": "legs",
+      "file": "img/fit_spanisch.webp",
+      "bytes": 90288,
+      "sha256": "09e5a1a049a119df2582e6e1a8490e5114fb01f219b7bb8456596ad8fbd10201"
+    },
+    {
+      "slug": "fit_beincurl_steh",
+      "name": "Standing Cable Leg Curl",
+      "tier": "calculated",
+      "group": "legs",
+      "file": "img/fit_beincurl_steh.webp",
+      "bytes": 106752,
+      "sha256": "feb1f4b311f8852a51d1ba5f62aeb3396bf308eac8464824aae898d2fc85af10"
+    },
+    {
+      "slug": "fit_dips_hilfe",
+      "name": "Assisted Dip",
+      "tier": "calculated",
+      "group": "chest",
+      "file": "img/fit_dips_hilfe.webp",
+      "bytes": 121626,
+      "sha256": "c4c612fc91c3eef8765e2ad3b9eed8f87f1c482bc204513c17a91a531a80bb23"
+    },
+    {
+      "slug": "fit_scheibe_druecken",
+      "name": "Plate Press",
+      "tier": "calculated",
+      "group": "chest",
+      "file": "img/fit_scheibe_druecken.webp",
+      "bytes": 90882,
+      "sha256": "e961b96f55862a8547830407cb5d6e60601dcb642d5acfcc48f92ce95448de3c"
+    },
+    {
+      "slug": "fit_ueberzug_masch",
+      "name": "Pullover Machine",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_ueberzug_masch.webp",
+      "bytes": 87738,
+      "sha256": "8ba0292ea04fd7e73ae58c41d326d1cfcf0ac8c7f11b850a153cfd823de5f552"
+    },
+    {
+      "slug": "fit_einarm_kabel",
+      "name": "One-Arm Cable Row",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_einarm_kabel.webp",
+      "bytes": 89800,
+      "sha256": "52d988b0c6daaf8474afc21a45c8809466c7839ad1885e70104cce9d34d56868"
+    },
+    {
+      "slug": "fit_ueberzug",
+      "name": "Pullover",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_ueberzug.webp",
+      "bytes": 71558,
+      "sha256": "f459789f7fcc26adb39b40e0a3a4e04ae5074d4172dcb3394eccd5a7101afa03"
+    },
+    {
+      "slug": "fit_stangenueberzug",
+      "name": "Straight-Arm Cable Pulldown",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_stangenueberzug.webp",
+      "bytes": 146020,
+      "sha256": "c6be420080c8e37a01bd9628bbe2800066eae27a6f0bec36eec542873639ba0f"
+    },
+    {
+      "slug": "fit_renegade",
+      "name": "Renegade Row",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_renegade.webp",
+      "bytes": 136052,
+      "sha256": "da470a58bd0b909234d0abe73f42caa5bfc058e1fa2d9ab6cfbf26b9238407d5"
+    },
+    {
+      "slug": "fit_scap",
+      "name": "Scapular Pull-Up",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_scap.webp",
+      "bytes": 88298,
+      "sha256": "f4818001b24c4d2123de68c88b320443276c457de26f175768bc44adaa8f91c2"
+    },
+    {
+      "slug": "fit_nacken_band",
+      "name": "Banded Neck Isometric",
+      "tier": "calculated",
+      "group": "back",
+      "file": "img/fit_nacken_band.webp",
+      "bytes": 63794,
+      "sha256": "443613657602c8e283883105d6c9a5ca100363e13c02f07e586fba4bfb8da1bb"
+    },
+    {
+      "slug": "fit_landmine",
+      "name": "Landmine Press",
+      "tier": "calculated",
+      "group": "shoulders",
+      "file": "img/fit_landmine.webp",
+      "bytes": 88044,
+      "sha256": "d6af5809ca1b4f0e889d09c7338471699b2cae9d72a044cdd2e0958ad40036f5"
+    },
+    {
+      "slug": "fit_halo",
+      "name": "Kettlebell Halo",
+      "tier": "calculated",
+      "group": "shoulders",
+      "file": "img/fit_halo.webp",
+      "bytes": 122382,
+      "sha256": "5847364cf6b4a4473bff3e00cf9da3b81d01bb5b02b10569adf32a538876a9ed"
+    },
+    {
+      "slug": "fit_shrug_hoch",
+      "name": "Overhead Shrug",
+      "tier": "calculated",
+      "group": "shoulders",
+      "file": "img/fit_shrug_hoch.webp",
+      "bytes": 53546,
+      "sha256": "5ffc00ec2ced1419ea7f64b95e2fb2635916278c5296fa974c6474d6fc795b80"
+    },
+    {
+      "slug": "fit_armkreisen",
+      "name": "Arm Circles",
+      "tier": "calculated",
+      "group": "shoulders",
+      "file": "img/fit_armkreisen.webp",
+      "bytes": 27862,
+      "sha256": "6c7f4b54f314bc753fc400733e0f33347c96bda51df8c793e1cd7e5e180b6139"
+    },
+    {
+      "slug": "fit_innenrot",
+      "name": "Cable Internal Rotation",
+      "tier": "calculated",
+      "group": "shoulders",
+      "file": "img/fit_innenrot.webp",
+      "bytes": 66520,
+      "sha256": "5e5acacbb5580d137bd9770f9e8a4510003e6d90e2def91ebe2a4be4378dada0"
+    },
+    {
+      "slug": "fit_handroller",
+      "name": "Wrist Roller",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_handroller.webp",
+      "bytes": 90672,
+      "sha256": "5644ab8446f565ab9101255bc281938eb478d1daf4abb285f67f6d7b3941785c"
+    },
+    {
+      "slug": "fit_unterarm_dreh",
+      "name": "Forearm Rotation",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_unterarm_dreh.webp",
+      "bytes": 48770,
+      "sha256": "b69dd4bbd6b7966ea566c3622a8347c22ba7c79d86196fc9654f1ae99b14316e"
+    },
+    {
+      "slug": "fit_haengen",
+      "name": "Dead Hang",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_haengen.webp",
+      "bytes": 69338,
+      "sha256": "8936d465bf475a68f9faa64939b8bc22aa80078529bc25dddc4bb7cb910f0c43"
+    },
+    {
+      "slug": "fit_scheibe_halten",
+      "name": "Plate Pinch Hold",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_scheibe_halten.webp",
+      "bytes": 74150,
+      "sha256": "39eeccd27c07f8c61f546bbacbf60fda9078a30f1269cf5865cc926128312897"
+    },
+    {
+      "slug": "fit_handbeuge",
+      "name": "Wrist Curl",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_handbeuge.webp",
+      "bytes": 34882,
+      "sha256": "b17ea9dfb9077f54e07c39aa2e980f931a636b9d9a61501ea8c53cca73c79686"
+    },
+    {
+      "slug": "fit_handstreck",
+      "name": "Reverse Wrist Curl",
+      "tier": "calculated",
+      "group": "arms",
+      "file": "img/fit_handstreck.webp",
+      "bytes": 38244,
+      "sha256": "fe92292f0d617d426bed2344014a6187c9d6993c0b7f888e79bc4843f7c5b706"
+    },
+    {
+      "slug": "fit_wischer",
+      "name": "Windshield Wiper",
+      "tier": "calculated",
+      "group": "abs",
+      "file": "img/fit_wischer.webp",
+      "bytes": 66358,
+      "sha256": "33958d2ad6d81bb935ef1bbf938358f9db8b9ba01af1c1ade9c4d1d3a282d5ca"
+    },
+    {
+      "slug": "fit_dragonflag",
+      "name": "Dragon Flag",
+      "tier": "calculated",
+      "group": "abs",
+      "file": "img/fit_dragonflag.webp",
+      "bytes": 103582,
+      "sha256": "279fa2c2ebdd9960048507088747f1d582469c8fb0b0d505e5740b0bd7a245d1"
+    },
+    {
+      "slug": "fit_pallof",
+      "name": "Pallof Press",
+      "tier": "calculated",
+      "group": "abs",
+      "file": "img/fit_pallof.webp",
+      "bytes": 126262,
+      "sha256": "a03fe896946383139784b6849e7f42ca6d3d4fe7a8a0fb451719b33074f0d9ff"
+    },
+    {
+      "slug": "fit_getup",
+      "name": "Turkish Get-Up",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_getup.webp",
+      "bytes": 125316,
+      "sha256": "bb4b1dd2cc7fe338e49edb31197bc91764f4e616f25f58538031db3f3c647ab0"
+    },
+    {
+      "slug": "fit_slam",
+      "name": "Medicine Ball Slam",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_slam.webp",
+      "bytes": 57730,
+      "sha256": "8e26eeeb6458fe8e1b85f70f2a69c2984566688e55efcc4d47c666118c95f380"
+    },
+    {
+      "slug": "fit_rotwurf",
+      "name": "Rotational Throw",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_rotwurf.webp",
+      "bytes": 54402,
+      "sha256": "5cd2a852d75c3ab116dae5574500b7d849ad13009596a66c169130dc1ece3051"
+    },
+    {
+      "slug": "fit_achter",
+      "name": "Kettlebell Figure Eight",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_achter.webp",
+      "bytes": 52632,
+      "sha256": "514d5ad81e4a064b41c70873dd1c1260e02a979fb90a21ee82dccc4d3179d3d7"
+    },
+    {
+      "slug": "fit_mb_rueck",
+      "name": "Backward Medicine Ball Throw",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_mb_rueck.webp",
+      "bytes": 55430,
+      "sha256": "fa243768198b87e70dfb8177bf5ec0fba7f144aecb1641c52e23bc1fbce04846"
+    },
+    {
+      "slug": "fit_bottoms_gang",
+      "name": "Bottoms-Up Carry",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_bottoms_gang.webp",
+      "bytes": 33212,
+      "sha256": "14cfeffa2b51d6ea356401a6a125e4240106fdbc382d4a9fc918ebd1ea9c7524"
+    },
+    {
+      "slug": "fit_seitsprung",
+      "name": "Lateral Hops",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_seitsprung.webp",
+      "bytes": 37720,
+      "sha256": "a76196280eb8c504d2f482bb704b2d74b083306920357149ffd72bbe3163ef45"
+    },
+    {
+      "slug": "fit_mb_ueberkopf",
+      "name": "Overhead Medicine Ball Throw",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_mb_ueberkopf.webp",
+      "bytes": 46250,
+      "sha256": "4fc31cd65bfd7d31b5474462d88dee5e5db28b969d4e80389b6d5c9eb97e43b3"
+    },
+    {
+      "slug": "fit_kniestand",
+      "name": "Kneeling Get-Up",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_kniestand.webp",
+      "bytes": 108586,
+      "sha256": "22fc4b482e8da1ac7150f27886adb0e5081fcc5ee0d908c15b115500a5aa7366"
+    },
+    {
+      "slug": "fit_windmill",
+      "name": "Windmill",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_windmill.webp",
+      "bytes": 109708,
+      "sha256": "00dd25c1b43db4f04c76d0c0eaf6ac2a78ff37208e4afcad99ad65c53d5d2cdf"
+    },
+    {
+      "slug": "fit_wallball",
+      "name": "Wall Ball",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_wallball.webp",
+      "bytes": 45362,
+      "sha256": "b9dfc1c04b66799549ee3e6b6fc5375ca2c94010531e38dbbce776bf3a4c5cee"
+    },
+    {
+      "slug": "fit_baerengang",
+      "name": "Bear Crawl",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_baerengang.webp",
+      "bytes": 28574,
+      "sha256": "8126504f4b251055adda0520332d1749d6efbb0a46e93d68a5f904b7b1ca1250"
+    },
+    {
+      "slug": "fit_hocke_sprung",
+      "name": "Paused Squat Jump",
+      "tier": "calculated",
+      "group": "full-body",
+      "file": "img/fit_hocke_sprung.webp",
+      "bytes": 46810,
+      "sha256": "d8f960175fe87ba5b9ff398ee12935b7e34d856d283a330e4a3f30b09f31f550"
+    }
+  ]
+}

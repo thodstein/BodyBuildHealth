@@ -19,6 +19,16 @@ import {
   equipmentListOf,
 } from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
+import {
+  SPORTSREFLECTOR_PROVENANCE,
+  getSportsReflectorExercise,
+  getSportsReflectorFaults,
+  getSportsReflectorMedia,
+  getSportsReflectorSubstitutions,
+  listSportsReflectorMedia,
+  searchSportsReflector,
+  sportsReflectorStats,
+} from '../../../engines/studios/sportsreflector-reference.engine';
 import { ExerciseMedia } from './ExerciseMedia';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
 import type { Exercise } from '../../../core/types';
@@ -100,6 +110,336 @@ const CATEGORY_RU: Record<string, string> = {
 
 const RISK_COLOR: Record<string, string> = { low: '#22c55e', medium: '#f59e0b', high: '#ef4444' };
 const LOAD_COLOR: Record<string, string> = { low: '#22c55e', medium: '#f59e0b', high: '#ef4444' };
+
+// ── VX-02/VX-03: справочник SportsReflector Open (108 упражнений, ориентир) ──
+const SR_JOINT_RU: Record<string, string> = {
+  left_knee: 'Левое колено',
+  right_knee: 'Правое колено',
+  left_hip: 'Левый тазобедренный',
+  right_hip: 'Правый тазобедренный',
+  left_elbow: 'Левый локоть',
+  right_elbow: 'Правый локоть',
+  left_shoulder: 'Левое плечо',
+  right_shoulder: 'Правое плечо',
+  torso_lean: 'Наклон корпуса',
+};
+const SR_SEVERITY_RU: Record<string, string> = { low: 'низкая', medium: 'средняя', high: 'высокая' };
+const SR_SWAP_TAG_RU: Record<string, string> = {
+  same_movement_pattern: 'тот же паттерн',
+  dumbbell_only_swap: 'только гантели',
+  knee_friendly: 'щадит колени',
+  beginner_regression: 'регрессия для новичка',
+  machine_guided_swap: 'замена на тренажёр',
+  lower_back_friendly: 'щадит поясницу',
+  home_bodyweight_swap: 'дом / свой вес',
+  cable_constant_tension: 'блок / постоянное натяжение',
+  shoulder_friendly: 'щадит плечи',
+  load_progression: 'прогрессия нагрузки',
+};
+
+function srDeg(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function srSeverityBadge(severity: string): string {
+  if (severity === 'high') return 'lib-badge lib-badge-danger';
+  if (severity === 'medium') return 'lib-badge lib-badge-warn';
+  if (severity === 'low') return 'lib-badge lib-badge-accent';
+  return 'lib-badge';
+}
+
+const SportsReflectorReference: React.FC = () => {
+  const [srQuery, setSrQuery] = useState('');
+  const [srSlug, setSrSlug] = useState<string | null>(null);
+  const [srMediaErrorSlug, setSrMediaErrorSlug] = useState<string | null>(null);
+  const stats = useMemo(() => sportsReflectorStats(), []);
+  const mediaCount = useMemo(() => listSportsReflectorMedia().length, []);
+  const srResults = useMemo(() => searchSportsReflector(srQuery), [srQuery]);
+  const srSelected = useMemo(() => (srSlug ? getSportsReflectorExercise(srSlug) : null), [srSlug]);
+  const srFaults = useMemo(() => (srSlug ? getSportsReflectorFaults(srSlug) : []), [srSlug]);
+  const srSubs = useMemo(() => (srSlug ? getSportsReflectorSubstitutions(srSlug, { limit: 5 }) : []), [srSlug]);
+  const srMedia = useMemo(() => (srSlug ? getSportsReflectorMedia(srSlug) : null), [srSlug]);
+
+  return (
+    <section
+      data-sr-reference="true"
+      aria-labelledby="sr-reference-title"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: 12,
+        borderRadius: 16,
+        border: '1px solid var(--lz-border)',
+        background: 'var(--lz-surface)',
+      }}
+    >
+      <div id="sr-reference-title" style={{ fontSize: 13, fontWeight: 800, color: 'var(--lz-text)' }}>
+        Справочник SportsReflector Open: {stats.exercises} упражнений
+      </div>
+      <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--lz-text-2)' }}>
+        {SPORTSREFLECTOR_PROVENANCE.disclaimer} Данные: {stats.faults} правил ошибок, {stats.substitutions} замен,{' '}
+        {stats.patterns} паттернов движения. Локальное медиа: {mediaCount} клипов (оригиналы MP4 + постеры; ленивая
+        загрузка preload=none, вне PWA precache).
+      </div>
+      <input
+        className="lib-input"
+        type="text"
+        value={srQuery}
+        onChange={(e) => setSrQuery(e.target.value)}
+        placeholder="Поиск по справочнику: squat, bench, deadlift, valgus…"
+        aria-label="Поиск в справочнике SportsReflector Open (108 упражнений)"
+        data-sr-search="true"
+        autoComplete="off"
+      />
+      <div style={{ fontSize: 11, color: 'var(--lz-text-3)' }}>
+        Найдено: {srResults.length} из {stats.exercises}
+      </div>
+      {srResults.length === 0 ? (
+        <div data-sr-empty="true" className="lib-exnote" style={{ color: 'var(--lz-text-2)' }}>
+          Ничего не найдено. Измените запрос — в справочнике {stats.exercises} упражнений (например, squat, bench, row).
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label="Упражнения справочника SportsReflector Open"
+          data-sr-list="true"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 6,
+            maxHeight: 196,
+            overflowY: 'auto',
+            padding: 6,
+            borderRadius: 12,
+            border: '1px solid var(--lz-border)',
+            background: 'var(--lz-surface-2)',
+          }}
+        >
+          {srResults.map((ex) => {
+            const active = ex.slug === srSlug;
+            return (
+              <button
+                key={ex.slug}
+                type="button"
+                data-sr-slug={ex.slug}
+                data-testid={`sr-ex-${ex.slug}`}
+                aria-pressed={active}
+                title={`${ex.slug} · ${ex.group || ex.equipment || ex.movement_pattern}`}
+                onClick={() => setSrSlug(ex.slug)}
+                style={{
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${active ? 'var(--lz-accent-line)' : 'var(--lz-border)'}`,
+                  background: active ? 'var(--lz-accent-soft)' : 'var(--lz-surface)',
+                  color: active ? 'var(--lz-accent)' : 'var(--lz-text)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {ex.exercise}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {srSelected ? (
+        <div data-sr-detail="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="lib-exbadges">
+            <span className="lib-badge lib-badge-accent">{srSelected.exercise}</span>
+            {srSelected.equipment && <span className="lib-badge">{srSelected.equipment}</span>}
+            {srSelected.group && <span className="lib-badge">{srSelected.group}</span>}
+            {srSelected.movement_pattern && <span className="lib-badge">{srSelected.movement_pattern}</span>}
+            {srSelected.primary_highlight && (
+              <span className="lib-badge lib-badge-violet">{srSelected.primary_highlight}</span>
+            )}
+          </div>
+
+          <div className="lib-exnote" data-sr-rom="true">
+            <b>Golden ROM (диапазон углов, ориентир):</b>
+            {Object.keys(srSelected.golden_rom_deg).length === 0 ? (
+              <div>Нет данных ROM для этого упражнения.</div>
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                  gap: 4,
+                  marginTop: 4,
+                }}
+              >
+                {Object.entries(srSelected.golden_rom_deg).map(([joint, range]) => (
+                  <div key={joint} data-sr-rom-joint={joint}>
+                    {SR_JOINT_RU[joint] ?? joint}: {srDeg(range.min)}–{srDeg(range.max)}°, ROM {srDeg(range.rom)}°
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lib-exnote" data-sr-faults="true">
+            <b>Типовые ошибки техники (ориентир): {srFaults.length}</b>
+            {srFaults.length === 0 ? (
+              <div>Для этого упражнения ошибки не описаны.</div>
+            ) : (
+              srFaults.map((fault) => (
+                <div
+                  key={`${fault.fault_id}-${fault.name}`}
+                  data-sr-fault={fault.fault_id}
+                  style={{
+                    marginTop: 6,
+                    paddingTop: 6,
+                    borderTop: '1px solid var(--lz-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontWeight: 700 }}>{fault.name || fault.fault_id}</span>
+                    <span className={srSeverityBadge(fault.severity)}>
+                      тяжесть: {SR_SEVERITY_RU[fault.severity] ?? (fault.severity || '—')}
+                    </span>
+                    {fault.primary_joint && <span className="lib-badge">сустав: {fault.primary_joint}</span>}
+                  </div>
+                  {fault.detection_rule && (
+                    <div>
+                      <b>Правило детекции (ориентир):</b> {fault.detection_rule}
+                    </div>
+                  )}
+                  {fault.visual_cue && (
+                    <div>
+                      <b>Визуальный признак:</b> {fault.visual_cue}
+                    </div>
+                  )}
+                  {fault.coaching_fix && (
+                    <div>
+                      <b>Коррекция:</b> {fault.coaching_fix}
+                    </div>
+                  )}
+                  {fault.injury_risk_area && (
+                    <div data-sr-risk-area="true">
+                      <b>Зона риска (ориентир):</b> {fault.injury_risk_area}
+                    </div>
+                  )}
+                  {fault.regression_slug && (
+                    <div data-sr-regression="true">
+                      <b>Регрессия (ориентир):</b> {fault.regression_slug}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="lib-exnote" data-sr-subs="true">
+            <b>Замены (до 5, ориентир):</b>
+            {srSubs.length === 0 ? (
+              <div>Замены не найдены.</div>
+            ) : (
+              srSubs.map((sub) => (
+                <div
+                  key={sub.slug}
+                  data-sr-sub={sub.slug}
+                  style={{
+                    marginTop: 6,
+                    paddingTop: 6,
+                    borderTop: '1px solid var(--lz-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                  }}
+                >
+                  <div style={{ fontWeight: 700 }}>
+                    {sub.exercise} <span style={{ color: 'var(--lz-text-3)', fontWeight: 400 }}>({sub.slug})</span>
+                  </div>
+                  <div style={{ color: 'var(--lz-text-2)' }}>
+                    сходство {sub.similarity_score.toFixed(3)} · ROM {sub.biomechanical_rom_similarity.toFixed(3)} ·
+                    мышцы {sub.muscle_overlap_score.toFixed(3)}
+                  </div>
+                  {sub.swap_tags.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
+                      {sub.swap_tags.map((tag) => (
+                        <span key={tag} className="lib-badge" title={tag}>
+                          {SR_SWAP_TAG_RU[tag] ?? tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="lib-exnote" data-sr-media="true">
+            <b>3D-анимация SportsReflector (CC BY 4.0):</b>
+            {srMedia ? (
+              <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {srMediaErrorSlug === srMedia.slug ? (
+                  <img
+                    data-sr-media-poster="true"
+                    src={srMedia.posterUrl}
+                    loading="lazy"
+                    decoding="async"
+                    alt={`Постер 3D-анимации SportsReflector: ${srSelected.exercise}`}
+                    style={{
+                      width: '100%',
+                      maxWidth: 190,
+                      aspectRatio: '9 / 16',
+                      borderRadius: 10,
+                      border: '1px solid var(--lz-border)',
+                      background: 'var(--lz-surface)',
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : (
+                  <video
+                    key={srMedia.slug}
+                    data-sr-media-video="true"
+                    src={srMedia.videoUrl}
+                    poster={srMedia.posterUrl}
+                    controls
+                    preload="none"
+                    muted
+                    loop
+                    playsInline
+                    onError={() => setSrMediaErrorSlug(srMedia.slug)}
+                    aria-label={`3D-анимация SportsReflector: ${srSelected.exercise}`}
+                    style={{
+                      width: '100%',
+                      maxWidth: 190,
+                      aspectRatio: '9 / 16',
+                      borderRadius: 10,
+                      border: '1px solid var(--lz-border)',
+                      background: 'var(--lz-surface)',
+                      objectFit: 'contain',
+                    }}
+                  />
+                )}
+                <div style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--lz-text-3)' }}>
+                  {SPORTSREFLECTOR_PROVENANCE.attribution}
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginTop: 4, color: 'var(--lz-text-2)' }}>
+                Локальный клип для этого упражнения не загружен — выполните{' '}
+                <code>node scripts/import-sportsreflector.mjs --media</code>.
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div data-sr-placeholder="true" className="lib-exnote" style={{ color: 'var(--lz-text-2)' }}>
+          Выберите упражнение из списка — покажем golden ROM (ориентир), типовые ошибки, замены и локальное медиа, если
+          оно загружено.
+        </div>
+      )}
+    </section>
+  );
+};
 
 const ExerciseLabCatalog: React.FC<{
   onSelectExercise?: (ex: Exercise) => void;
@@ -442,6 +782,9 @@ const ExerciseLabCatalog: React.FC<{
           />
         </div>
       </div>
+
+      {/* VX-02/VX-03: справочник SportsReflector Open (ориентир, CC BY 4.0) */}
+      <SportsReflectorReference />
 
       {/* Список упражнений */}
       <div className="lib-list">

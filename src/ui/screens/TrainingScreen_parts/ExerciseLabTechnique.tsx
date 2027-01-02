@@ -44,6 +44,304 @@ import {
 } from './ExerciseLabShared';
 import { applyToPlanner } from './planner-bridge';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, type LabAthleteCtx } from './lab-athlete-ctx';
+import {
+  BOOCA_DISCLAIMER,
+  BOOCA_PROVENANCE,
+  BOOCA_TIER_HINTS,
+  boocaPhasesForPack,
+  boocaStats,
+  boocaTierLabel,
+  listBoocaGroups,
+  listBoocaMotions,
+  listBoocaPacks,
+  type BoocaTier,
+} from '../../../engines/studios/booca-reference.engine';
+
+const BOOCA_TIERS: readonly BoocaTier[] = ['verified', 'partly', 'calculated'];
+const BOOCA_LIST_LIMIT = 24;
+const BOOCA_TIER_COLORS: Record<BoocaTier, { color: string; background: string; border: string }> = {
+  verified: {
+    color: 'var(--accent, #00e68a)',
+    background: 'var(--accent-dim, rgba(0,230,138,0.12))',
+    border: 'var(--accent-line, rgba(0,230,138,0.45))',
+  },
+  partly: {
+    color: 'var(--warning, #f59e0b)',
+    background: 'var(--warning-dim, rgba(245,158,11,0.12))',
+    border: 'var(--warning, #f59e0b)',
+  },
+  calculated: {
+    color: 'var(--info, #60a5fa)',
+    background: 'var(--info-dim, rgba(96,165,250,0.12))',
+    border: 'var(--info, #60a5fa)',
+  },
+};
+
+/**
+ * VX-01: справочный слой Booca All Sports (fitness, 375 движений / 8 групп / 8 паков) — «ориентир».
+ * Числа и метки — из донора; Calculated помечается как расчётная оценка, не измерение.
+ */
+const BoocaReferenceBlock: React.FC = () => {
+  const groups = useMemo(() => listBoocaGroups(), []);
+  const packs = useMemo(() => listBoocaPacks(), []);
+  const stats = useMemo(() => boocaStats(), []);
+  const [query, setQuery] = useState('');
+  const [tier, setTier] = useState<'all' | BoocaTier>('all');
+  const [group, setGroup] = useState('all');
+  const filtered = useMemo(
+    () =>
+      listBoocaMotions({
+        group: group === 'all' ? undefined : group,
+        tier: tier === 'all' ? undefined : tier,
+        query,
+      }),
+    [group, tier, query],
+  );
+  const visible = filtered.slice(0, BOOCA_LIST_LIMIT);
+  const groupLabelOf = (id?: string) => {
+    if (!id) return '';
+    const found = groups.find((g) => g.id === id);
+    return found ? found.label : id;
+  };
+  const chipStyle = (active: boolean): React.CSSProperties => ({
+    ...filterBtn(active),
+    minHeight: 44,
+    padding: '0 12px',
+    fontSize: 11,
+    display: 'inline-flex',
+    alignItems: 'center',
+  });
+  return (
+    <section
+      data-booca-reference
+      aria-label="Справочник движений Booca All Sports"
+      style={{ ...CARD, marginTop: 16, display: 'grid', gap: 10 }}
+    >
+      <div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #fff)' }}>
+          Справочник Booca All Sports · силовые движения (ориентир)
+        </div>
+        <div data-booca-stats style={{ fontSize: 11, color: DIM, marginTop: 4, lineHeight: 1.5 }}>
+          Движений: {stats.total} · {boocaTierLabel('verified')}: {stats.verified} · {boocaTierLabel('partly')}:{' '}
+          {stats.partly} · {boocaTierLabel('calculated')}: {stats.calculated} · групп: {stats.groups}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gap: 8 }}>
+        <input
+          data-booca-search
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Поиск движения: hip thrust, squat, ягодицы…"
+          aria-label="Поиск движений Booca All Sports"
+          style={{
+            minHeight: 44,
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-2, rgba(255,255,255,0.04))',
+            color: 'var(--text, #fff)',
+            fontSize: 12,
+            boxSizing: 'border-box',
+            width: '100%',
+          }}
+        />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Фильтр по тиру">
+          <button
+            type="button"
+            data-booca-tier="all"
+            aria-pressed={tier === 'all'}
+            onClick={() => setTier('all')}
+            style={chipStyle(tier === 'all')}
+          >
+            Все тиры
+          </button>
+          {BOOCA_TIERS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              data-booca-tier={t}
+              aria-pressed={tier === t}
+              onClick={() => setTier(t)}
+              style={{
+                ...chipStyle(tier === t),
+                color: BOOCA_TIER_COLORS[t].color,
+              }}
+            >
+              {boocaTierLabel(t)}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Фильтр по группе">
+          <button
+            type="button"
+            data-booca-group="all"
+            aria-pressed={group === 'all'}
+            onClick={() => setGroup('all')}
+            style={chipStyle(group === 'all')}
+          >
+            Все группы
+          </button>
+          {groups.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              data-booca-group={g.id}
+              aria-pressed={group === g.id}
+              onClick={() => setGroup(g.id)}
+              style={chipStyle(group === g.id)}
+            >
+              {g.label} ({g.motions.length})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div data-booca-empty style={{ fontSize: 12, color: DIM, padding: '12px 0' }}>
+          Ничего не найдено — измените запрос или фильтр.
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+            {visible.map((m) => {
+              const colors = BOOCA_TIER_COLORS[m.tier];
+              const packGroup = packs.find((p) => p.id === m.pack)?.group;
+              const groupLabel = groupLabelOf(packGroup);
+              return (
+                <div
+                  key={m.slug}
+                  data-booca-motion={m.slug}
+                  style={{
+                    ...CARD,
+                    padding: 8,
+                    display: 'grid',
+                    gap: 6,
+                    alignContent: 'start',
+                  }}
+                >
+                  {m.image && (
+                    <img
+                      loading="lazy"
+                      src={`/exercise-media/booca/${m.image}`}
+                      alt={m.name}
+                      width={280}
+                      height={210}
+                      style={{
+                        width: '100%',
+                        height: 'auto',
+                        aspectRatio: '4 / 3',
+                        objectFit: 'cover',
+                        borderRadius: 8,
+                        background: 'var(--surface-2, rgba(255,255,255,0.04))',
+                        display: 'block',
+                      }}
+                    />
+                  )}
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #fff)', lineHeight: 1.3 }}>
+                    {m.name}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                    <span
+                      data-booca-tier-badge={m.tier}
+                      title={BOOCA_TIER_HINTS[m.tier]}
+                      style={{
+                        ...pill,
+                        marginRight: 0,
+                        marginBottom: 0,
+                        background: colors.background,
+                        color: colors.color,
+                        border: `1px solid ${colors.border}`,
+                      }}
+                    >
+                      {boocaTierLabel(m.tier)}
+                    </span>
+                    {groupLabel && (
+                      <span
+                        style={{
+                          ...pill,
+                          marginRight: 0,
+                          marginBottom: 0,
+                          background: 'var(--surface-2, rgba(255,255,255,0.04))',
+                          color: DIM,
+                        }}
+                      >
+                        {groupLabel}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {filtered.length > visible.length && (
+            <div data-booca-more style={{ fontSize: 11, color: DIM }}>
+              Показано {visible.length} из {filtered.length} — уточните поиск или фильтр.
+            </div>
+          )}
+        </>
+      )}
+
+      <div style={{ display: 'grid', gap: 6 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #fff)' }}>
+          Паки движений: фазы и оборудование (без бинарных кадров)
+        </div>
+        {packs.map((pack) => {
+          const phases = boocaPhasesForPack(pack.id);
+          return (
+            <div
+              key={pack.id}
+              data-booca-pack={pack.id}
+              style={{
+                ...CARD,
+                padding: 8,
+                border: `1px solid ${BORDER}`,
+                display: 'grid',
+                gap: 3,
+                fontSize: 11,
+                color: DIM,
+              }}
+            >
+              <div style={{ color: 'var(--text, #fff)', fontWeight: 700 }}>
+                {pack.id}
+                {pack.group ? ` · ${groupLabelOf(pack.group)}` : ''}
+              </div>
+              <div>
+                Кадры: {pack.frames} · {pack.fps} fps · {pack.durationSec} с
+                {pack.motionCount !== undefined ? ` · движений: ${pack.motionCount}` : ''}
+              </div>
+              <div>
+                Фазы:{' '}
+                {phases.length > 0
+                  ? phases.map((ph) => `${ph.label}: ${ph.startSec}–${ph.endSec} с`).join(' · ')
+                  : 'нет данных'}
+              </div>
+              <div>Оборудование: {pack.equipment.length > 0 ? pack.equipment.join(', ') : '—'}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div
+        data-booca-disclaimer
+        role="note"
+        style={{
+          fontSize: 11,
+          color: DIM,
+          lineHeight: 1.5,
+          paddingTop: 6,
+          borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        }}
+      >
+        {BOOCA_DISCLAIMER}. Источник: {BOOCA_PROVENANCE.name} — {BOOCA_PROVENANCE.repoUrl}; код{' '}
+        {BOOCA_PROVENANCE.codeLicense}, данные {BOOCA_PROVENANCE.dataLicense}, атрибуция {BOOCA_PROVENANCE.attribution}.
+        Метки: проверено — исследования измерили мышцы в этом движении; частично подтверждено — часть мышц/родственное
+        движение; расчётная оценка — без исследования. {BOOCA_PROVENANCE.roleNote}.
+      </div>
+    </section>
+  );
+};
 
 /**
  * Epic F: блок «Коррекция техники под ваш диагноз» (только при jointRisk —
@@ -981,6 +1279,9 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
           В этой группе нет упражнений с указанной целевой мышцей.
         </div>
       )}
+
+      {/* VX-01: справочный слой Booca All Sports (ориентир; Calculated помечается как расчёт) */}
+      <BoocaReferenceBlock />
 
       {/* Apply to planner — from TargetMuscleCalcTab */}
       <div
